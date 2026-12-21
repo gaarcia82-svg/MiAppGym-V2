@@ -1,0 +1,10 @@
+{
+  "name": "MiAppGym V2",
+  "short_name": "Gym V2",
+  "description": "Versión refactorizada y local de MiAppGym",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb"
+}
