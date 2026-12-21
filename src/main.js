@@ -4,11 +4,21 @@ import {
   saveDatabase,
   subscribeToDatabaseChanges
 } from './services/localDatabase.js';
+import {
+  listenToCloudDatabase,
+  pushDatabaseToCloud
+} from './services/firebaseSync.js';
 import { createThemeFeature } from './features/themeFeature.js';
 import { bindNavigation, showScreen } from './ui/navigation.js';
 
 const dashboardContainer = document.getElementById('dashboard-stats');
 const feedback = document.getElementById('app-feedback');
+const statusLabel = document.querySelector('.local-only-status');
+
+/** Actualiza la etiqueta de estado en la cabecera. */
+function setSyncStatus(text) {
+  if (statusLabel) statusLabel.textContent = text;
+}
 
 /** Lee la base local y delega el renderizado a los módulos registrados. */
 function renderCurrentData() {
@@ -39,10 +49,22 @@ function clearActionError() {
   feedback.textContent = '';
 }
 
-/** Actualiza todos los módulos y expone cualquier error de datos al usuario. */
-function refresh() {
+/** Actualiza todos los módulos y, si el cambio fue local, lo sube a Firebase. */
+function refresh(info = { sync: false }) {
   try {
     renderCurrentData();
+    if (info.sync) {
+      const database = loadDatabase();
+      if (database) {
+        setSyncStatus('⏳ Guardando en la nube...');
+        pushDatabaseToCloud(database)
+          .then(() => setSyncStatus('☁️ Sincronizado'))
+          .catch((error) => {
+            console.error('Error al sincronizar con Firebase:', error);
+            setSyncStatus('⚠️ Solo local (sin nube)');
+          });
+      }
+    }
   } catch (error) {
     renderStorageError(error);
   }
@@ -71,3 +93,15 @@ try {
 }
 
 subscribeToDatabaseChanges(refresh);
+
+// Escucha cambios en tiempo real desde Firebase (tablet, PC, portátil, móvil)
+listenToCloudDatabase(
+  (remoteDatabase) => {
+    saveDatabase(remoteDatabase, window.localStorage, { sync: false });
+    setSyncStatus('☁️ Sincronizado');
+  },
+  (error) => {
+    console.error('Error al escuchar Firebase:', error);
+    setSyncStatus('⚠️ Solo local (sin nube)');
+  }
+);
