@@ -1,0 +1,37 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { calculateWorkoutSummary, createWorkoutRecord, formatWorkoutClock } from '../src/domain/workout.js';
+
+test('calculates load, counting unilateral work twice and timed work without load', () => {
+  const summary = calculateWorkoutSummary([
+    {
+      modo: 'unilateral',
+      musculo: 'Pierna',
+      sets: [{ done: true, peso: 12, reps: 8 }, { done: false, peso: 12, reps: 8 }]
+    },
+    { modo: 'tiempo', musculo: 'Core', sets: [{ done: true, peso: 0, reps: 40 }] }
+  ]);
+
+  assert.deepEqual(summary, { volume: 192, muscles: { Pierna: 1, Core: 1 } });
+});
+
+test('creates a local session record with the legacy field names', () => {
+  const record = createWorkoutRecord({
+    name: 'Rutina A',
+    elapsedSeconds: 90,
+    exercises: [{ modo: 'bilateral', musculo: 'Empuje', sets: [{ done: true, peso: 20, reps: 5 }] }]
+  }, new Date(2026, 11, 21, 17, 5));
+
+  assert.equal(record.fecha, '2026-12-21');
+  assert.equal(record.hora, '17:05');
+  assert.equal(record.minutos, 2);
+  assert.equal(record.segundos, 90);
+  assert.equal(record.volumen, 100);
+  assert.deepEqual(record.musculos, { Empuje: 1 });
+  assert.equal(record.notas, 'Sesión en vivo (01:30)');
+});
+
+test('formats elapsed seconds as MM:SS', () => {
+  assert.equal(formatWorkoutClock(65), '01:05');
+  assert.equal(formatWorkoutClock(-4), '00:00');
+});

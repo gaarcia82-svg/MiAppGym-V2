@@ -1,0 +1,335 @@
+import { getDashboardStats } from '../domain/dashboard.js';
+import { createAgendaFeature } from './agenda/agendaFeature.js';
+import { createAnatomyFeature } from './anatomy/anatomyFeature.js';
+import { createBreathingFeature } from './breathing/breathingFeature.js';
+import { createBjjFeature } from './bjj/bjjFeature.js';
+import { createCatalogFeature } from './catalog/catalogFeature.js';
+import { createCoreFeature } from './core/coreFeature.js';
+import { createCoreTrainingFeature } from './core/coreTrainingFeature.js';
+import { renderDashboard } from './dashboard/renderDashboard.js';
+import { createDiaryFeature } from './diary/diaryFeature.js';
+import { createIntimateFeature } from './intimate/intimateFeature.js';
+import { createHypopressiveFeature } from './hypopressiveFeature.js';
+import { createFasciaFeature } from './fasciaFeature.js';
+import { createMindNavigationFeature } from './mindNavigationFeature.js';
+import { createReportFeature } from './report/reportFeature.js';
+import { createRoutinesFeature } from './routines/routinesFeature.js';
+import { createShiftsFeature } from './shifts/shiftsFeature.js';
+import { createStudyFeature } from './study/studyFeature.js';
+import { createWorkoutFeature } from './workout/workoutFeature.js';
+import { createWodsFeature } from './wodsFeature.js';
+import { addAgendaReminder, deleteAgendaReminder, toggleAgendaReminder } from '../services/agendaRepository.js';
+import { addWeightRecord } from '../services/reportRepository.js';
+import { addDiaryEntry } from '../services/diaryRepository.js';
+import {
+  addIntimateRecord,
+  deleteIntimateRecord,
+  saveIntimateCycle,
+  saveIntimateNote,
+  toggleIntimateDayRecord
+} from '../services/intimateRepository.js';
+import {
+  addShiftAnnotation,
+  deleteShiftAnnotation,
+  saveShiftCycle,
+  saveShiftOverride
+} from '../services/shiftRepository.js';
+import { loadTrainingData, saveTrainingData } from '../services/trainingRepository.js';
+import { saveCompletedWorkout } from '../services/workoutRepository.js';
+import { saveStudyBlock } from '../services/studyRepository.js';
+import { saveBreathingSession } from '../services/breathingRepository.js';
+import {
+  deleteBjjClass,
+  deleteBjjExtraLesson,
+  deleteBjjReel,
+  deleteBjjTechnique,
+  logBjjPractice,
+  saveBjjClass,
+  saveBjjExtraLesson,
+  saveBjjLessonProgress,
+  saveBjjReel,
+  saveBjjTechnique
+} from '../services/bjjRepository.js';
+import { saveHypopressiveWeek } from '../services/hypopressiveRepository.js';
+import {
+  deleteFasciaEntry,
+  saveFasciaEntry,
+  toggleFasciaFavorite
+} from '../services/fasciaRepository.js';
+import {
+  deleteCoreExercise,
+  deleteCoreRoutine,
+  removeCorePhoto,
+  deleteCoreVideoLink,
+  saveCoreAssessment,
+  saveCoreExercise,
+  saveCorePhoto,
+  saveCoreRoutine,
+  saveCoreVideoLink,
+  saveCoreWorkoutSession,
+  saveCoreQuizScore
+} from '../services/coreRepository.js';
+import { deleteAnatomyCard, saveAnatomyCard, saveAnatomyPhoto } from '../services/anatomyRepository.js';
+import { loadDatabase } from '../services/localDatabase.js';
+import {
+  downloadOpenExerciseImage,
+  searchOpenExerciseLibrary
+} from '../services/openExerciseLibrary.js';
+import { createDictationService } from '../services/dictation.js';
+import { createActionRunner } from '../ui/actionRunner.js';
+import {
+  deleteWodAttempt,
+  saveCustomWod,
+  saveWodAttempt,
+  saveWodExercisePhoto
+} from '../services/wodsRepository.js';
+
+/** Centraliza la creación, dependencias y renderizado de los módulos de la app. */
+export function createFeatureRegistry({ dashboardContainer, showScreen, reportError, clearError }) {
+  const runAction = createActionRunner({ reportError, clearError });
+  const getTrainingData = () => loadTrainingData();
+  const catalogFeature = createCatalogFeature({
+    getTrainingData,
+    saveTrainingData,
+    searchOpenLibrary: searchOpenExerciseLibrary,
+    downloadOpenImage: downloadOpenExerciseImage,
+    runAction
+  });
+  const mindNavigationFeature = createMindNavigationFeature();
+  const anatomyFeature = createAnatomyFeature({
+    getDatabase: loadDatabase,
+    saveCard: saveAnatomyCard,
+    deleteCard: deleteAnatomyCard,
+    savePhoto: saveAnatomyPhoto,
+    selectMentePanel: mindNavigationFeature.select,
+    showScreen,
+    showExercisesByMuscle(muscle) {
+      showScreen('ejercicios');
+      catalogFeature.filterByMuscle(muscle);
+    },
+    runAction
+  });
+  const workoutFeature = createWorkoutFeature({
+    getTrainingData,
+    saveWorkout: saveCompletedWorkout,
+    /** Abre la anatomía relacionada manteniendo disponible la vuelta al entrenamiento. */
+    showAnatomy(muscle) {
+      anatomyFeature.showForMuscle(muscle, { returnToWorkout: true });
+    },
+    showScreen,
+    runAction
+  });
+  const routinesFeature = createRoutinesFeature({
+    getTrainingData,
+    saveTrainingData,
+    startWorkout: workoutFeature.start,
+    runAction
+  });
+  const agendaFeature = createAgendaFeature({
+    addReminder: addAgendaReminder,
+    toggleReminder: toggleAgendaReminder,
+    deleteReminder: deleteAgendaReminder,
+    showScreen,
+    runAction
+  });
+  const reportFeature = createReportFeature({
+    saveWeight: addWeightRecord,
+    runAction
+  });
+  const dictation = createDictationService({ reportError });
+  const diaryFeature = createDiaryFeature({
+    saveEntry: addDiaryEntry,
+    dictate: dictation.start,
+    runAction
+  });
+  const shiftsFeature = createShiftsFeature({
+    saveOverride: saveShiftOverride,
+    saveCycle: saveShiftCycle,
+    addAnnotation: addShiftAnnotation,
+    deleteAnnotation: deleteShiftAnnotation,
+    runAction
+  });
+  const intimateFeature = createIntimateFeature({
+    saveCycle: saveIntimateCycle,
+    saveNote: saveIntimateNote,
+    addRecord: addIntimateRecord,
+    toggleDayRecord: toggleIntimateDayRecord,
+    deleteRecord: deleteIntimateRecord,
+    dictate: dictation.start,
+    runAction
+  });
+  const studyFeature = createStudyFeature({
+    saveBlock: saveStudyBlock,
+    runAction
+  });
+  const breathingFeature = createBreathingFeature({
+    saveSession: saveBreathingSession,
+    runAction
+  });
+  const bjjFeature = createBjjFeature({
+    saveLessonProgress: saveBjjLessonProgress,
+    saveExtraLesson: saveBjjExtraLesson,
+    deleteExtraLesson: deleteBjjExtraLesson,
+    saveTechnique: saveBjjTechnique,
+    deleteTechnique: deleteBjjTechnique,
+    saveReel: saveBjjReel,
+    deleteReel: deleteBjjReel,
+    saveClass: saveBjjClass,
+    deleteClass: deleteBjjClass,
+    logPractice: logBjjPractice,
+    runAction,
+    showScreen
+  });
+  const hypopressiveFeature = createHypopressiveFeature({
+    saveWeek: saveHypopressiveWeek,
+    runAction
+  });
+  const fasciaFeature = createFasciaFeature({
+    toggleFavorite: toggleFasciaFavorite,
+    saveEntry: saveFasciaEntry,
+    deleteEntry: deleteFasciaEntry,
+    runAction
+  });
+  const coreFeature = createCoreFeature({
+    saveAssessment: saveCoreAssessment,
+    saveQuizScore: saveCoreQuizScore,
+    saveExercise: saveCoreExercise,
+    deleteExercise: deleteCoreExercise,
+    savePhoto: saveCorePhoto,
+    removePhoto: removeCorePhoto,
+    saveVideoLink: saveCoreVideoLink,
+    deleteVideoLink: deleteCoreVideoLink,
+    runAction
+  });
+  const coreTrainingFeature = createCoreTrainingFeature({
+    saveRoutine: saveCoreRoutine,
+    deleteRoutine: deleteCoreRoutine,
+    saveSession: saveCoreWorkoutSession,
+    runAction
+  });
+  const wodsFeature = createWodsFeature({
+    saveCustomWod,
+    saveAttempt: saveWodAttempt,
+    deleteAttempt: deleteWodAttempt,
+    saveExercisePhoto: saveWodExercisePhoto,
+    runAction,
+    showScreen
+  });
+
+  /** Actualiza el resumen principal con la base local ya leída. */
+  function renderDashboardFeature({ database }) {
+    renderDashboard(dashboardContainer, getDashboardStats(database));
+  }
+
+  /** Renderiza catálogo y grupos con el conjunto normalizado de entrenamiento. */
+  function renderCatalogFeature({ trainingData }) {
+    catalogFeature.render(trainingData);
+  }
+
+  /** Renderiza la lista y el detalle de rutinas disponibles. */
+  function renderRoutinesFeature({ trainingData }) {
+    routinesFeature.render(trainingData);
+  }
+
+  /** Actualiza calendario y tareas usando los datos locales de la agenda. */
+  function renderAgendaFeature({ database }) {
+    agendaFeature.render(database);
+  }
+
+  /** Renderiza las entradas nocturnas desde la base local. */
+  function renderDiaryFeature({ database }) {
+    diaryFeature.render(database);
+  }
+
+  /** Renderiza la cadencia y las anotaciones del calendario de turnos. */
+  function renderShiftsFeature({ database }) {
+    shiftsFeature.render(database);
+  }
+
+  /** Renderiza el ciclo y los registros privados dentro de una única pestaña Íntimo. */
+  function renderIntimateFeature({ database }) {
+    intimateFeature.render(database);
+  }
+
+  /** Renderiza el historial de estudio dentro de Mente con la base local actual. */
+  function renderStudyFeature({ database }) {
+    studyFeature.render(database);
+  }
+
+  /** Renderiza la selección respiratoria sin alterar los datos de estudio. */
+  function renderBreathingFeature() {
+    breathingFeature.render();
+  }
+
+  /** Renderiza cursos, biblioteca de técnicas y actividad local del módulo BJJ. */
+  function renderBjjFeature({ database }) {
+    bjjFeature.render(database);
+  }
+
+  /** Renderiza posturas y progreso del bloque local de Hipopresivos. */
+  function renderHypopressiveFeature({ database }) {
+    hypopressiveFeature.render(database);
+  }
+
+  /** Renderiza prácticas, favoritos y diario desde el bloque local de Fascia. */
+  function renderFasciaFeature({ database }) {
+    fasciaFeature.render(database);
+  }
+
+  /** Renderiza la academia de Core junto a su historial y nota local. */
+  function renderCoreFeature({ database }) {
+    coreFeature.render(database);
+    coreTrainingFeature.render(database);
+  }
+
+  /** Renderiza el catálogo, temporizador e historial local de CrossFit/WODs. */
+  function renderWodsFeature({ database }) {
+    wodsFeature.render(database);
+  }
+
+  /** Renderiza la tarjeta anatómica desde la misma fotografía local que el resto. */
+  function renderAnatomyFeature({ database }) {
+    anatomyFeature.render(database);
+  }
+
+  /** Mantiene sincronizado el estado de las pestañas internas de Mente. */
+  function renderMindNavigationFeature() {
+    mindNavigationFeature.render();
+  }
+
+  /** Actualiza métricas, filtros, peso e historial de sesiones. */
+  function renderReportFeature({ database }) {
+    reportFeature.render(database);
+  }
+
+  const renderers = [
+    renderDashboardFeature,
+    renderCatalogFeature,
+    renderRoutinesFeature,
+    renderAgendaFeature,
+    renderDiaryFeature,
+    renderShiftsFeature,
+    renderIntimateFeature,
+    renderMindNavigationFeature,
+    renderBreathingFeature,
+    renderBjjFeature,
+    renderHypopressiveFeature,
+    renderFasciaFeature,
+    renderCoreFeature,
+    renderWodsFeature,
+    renderAnatomyFeature,
+    renderStudyFeature,
+    renderReportFeature
+  ];
+
+  return {
+    /** Renderiza todos los módulos con una única fotografía de la base local. */
+    render(database) {
+      const context = {
+        database,
+        trainingData: loadTrainingData(database)
+      };
+      renderers.forEach((renderFeature) => renderFeature(context));
+    }
+  };
+}

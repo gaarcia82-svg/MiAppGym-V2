@@ -1,0 +1,1393 @@
+<!doctype html>
+<html lang="es" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#2563eb">
+  <title>MiAppGym · Nueva versión</title>
+  <link rel="stylesheet" href="../estilos.css">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./src/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge" aria-hidden="true">MG</div>
+      <div>
+        <h1>MiAppGym</h1>
+        <span class="local-only-status">Solo en este dispositivo</span>
+      </div>
+    </div>
+    <div class="topbar-actions">
+      <button class="btn-theme" type="button" data-action="toggle-theme" aria-label="Cambiar tema">🌙</button>
+    </div>
+  </header>
+
+  <p id="app-feedback" class="app-feedback" role="alert" hidden></p>
+
+  <main id="app-container">
+    <section class="view active" id="view-inicio" data-screen="inicio" aria-labelledby="inicio-title">
+      <div class="hero-banner">
+        <div class="hero-top">
+          <div>
+            <span class="hero-tag">CONTADOR DIARIO · HOY</span>
+            <h2 id="inicio-title">Tu Centro Personal</h2>
+          </div>
+        </div>
+        <div class="hero-stats" id="dashboard-stats" aria-live="polite"></div>
+      </div>
+      <div class="quick-strip">
+        <button class="quick-chip" type="button" data-navigate="rutinas">🏋️ Rutinas</button>
+        <button class="quick-chip" type="button" data-navigate="ejercicios">📋 Ejercicios</button>
+        <button class="quick-chip" type="button" data-navigate="core">💪 Core</button>
+        <button class="quick-chip" type="button" data-navigate="bjj">🥋 BJJ</button>
+        <button class="quick-chip" type="button" data-navigate="wods">🔥 WODs</button>
+      </div>
+      <p class="migration-note">
+        Nueva versión en construcción. Tus datos se leen desde el almacenamiento local existente;
+        esta pantalla no sincroniza ni envía información.
+      </p>
+    </section>
+
+    <section class="view" id="view-catalogo-ejercicios" data-screen="ejercicios" aria-labelledby="ejercicios-title">
+      <div class="routine-blue-header">
+        <div class="flex-between">
+          <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
+          <button class="btn-glass" type="button" data-catalog-action="new-exercise">+ Nuevo Ejercicio</button>
+        </div>
+        <h2 id="ejercicios-title">Lista de Ejercicios</h2>
+        <p>Busca, filtra y organiza tu catálogo local.</p>
+        <div class="segmented-control">
+          <button class="seg-btn active" type="button" data-catalog-tab="exercises">🏋️ Ejercicios</button>
+          <button class="seg-btn" type="button" data-catalog-tab="groups">💪 Grupos</button>
+          <button class="seg-btn" type="button" data-catalog-tab="open-library">🌐 GIFs</button>
+        </div>
+      </div>
+      <div id="catalog-exercises-panel" class="card">
+        <div class="form-grid">
+          <input id="catalog-search" type="search" placeholder="🔍 Buscar ejercicios..." autocomplete="off">
+          <select id="catalog-muscle-filter" aria-label="Filtrar por grupo muscular"></select>
+        </div>
+        <div id="catalog-exercise-list" class="list-stack mt-1"></div>
+      </div>
+      <div id="catalog-groups-panel" class="card" hidden>
+        <h3>Grupos musculares / zonas</h3>
+        <form id="catalog-group-form" class="voice-row mt-1">
+          <label class="sr-only" for="catalog-new-group">Nuevo grupo muscular</label>
+          <input id="catalog-new-group" type="text" placeholder="Nombre del nuevo grupo...">
+          <button class="btn-pill" type="submit">+ Añadir</button>
+        </form>
+        <div id="catalog-group-list" class="list-stack mt-1"></div>
+      </div>
+      <section id="catalog-open-library-panel" class="card" hidden aria-labelledby="catalog-open-library-title">
+        <h3 id="catalog-open-library-title">Biblioteca abierta de ejercicios</h3>
+        <p class="muted">Busca ejercicios e ilustraciones de repositorios públicos. Al descargar uno, sus datos y la imagen se guardan en este dispositivo (GIFs de hasta 350 KB). Si la descarga no es posible, puedes añadirlo con un enlace externo.</p>
+        <form id="catalog-open-library-form" class="form-grid">
+          <label for="catalog-open-library-muscle">Grupo muscular
+            <select id="catalog-open-library-muscle"></select>
+          </label>
+          <button id="catalog-open-library-search" class="btn-primary-full" type="submit">Buscar ejercicios</button>
+        </form>
+        <label for="catalog-open-library-filter" class="mt-1">Filtrar resultados cargados
+          <input id="catalog-open-library-filter" type="search" placeholder="Nombre, músculo o instrucciones" disabled>
+        </label>
+        <p id="catalog-open-library-status" class="muted mt-1" role="status" aria-live="polite"></p>
+        <div id="catalog-open-library-results" class="list-stack mt-1"></div>
+      </section>
+      <dialog id="exercise-dialog" class="editor-dialog" aria-labelledby="exercise-dialog-title">
+        <form id="exercise-form">
+          <div class="flex-between">
+            <h2 id="exercise-dialog-title">Nuevo ejercicio</h2>
+            <button class="btn-ghost-sm" type="button" data-catalog-action="close-exercise">Cerrar ✕</button>
+          </div>
+          <input id="exercise-id" type="hidden">
+          <label for="exercise-name">Nombre</label>
+          <input id="exercise-name" name="nombre" required maxlength="120">
+          <div class="form-grid">
+            <div>
+              <label for="exercise-discipline">Disciplina</label>
+              <input id="exercise-discipline" name="disciplina" value="Hipertrofia">
+            </div>
+            <div>
+              <label for="exercise-muscle">Grupo muscular</label>
+              <select id="exercise-muscle" name="musculo"></select>
+            </div>
+          </div>
+          <div class="form-grid">
+            <div>
+              <label for="exercise-mode">Modo</label>
+              <select id="exercise-mode" name="modo">
+                <option value="bilateral">Bilateral</option>
+                <option value="unilateral">Por lado (unilateral)</option>
+                <option value="tiempo">Por tiempo</option>
+              </select>
+            </div>
+            <div>
+              <label for="exercise-image-1">Imagen 1 (URL o ruta local)</label>
+              <input id="exercise-image-1" name="img1" type="text">
+            </div>
+          </div>
+          <label for="exercise-image-2">Imagen 2 (URL o ruta local)</label>
+          <input id="exercise-image-2" name="img2" type="text">
+          <label for="exercise-notes">Notas</label>
+          <textarea id="exercise-notes" name="notas" rows="3"></textarea>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" type="submit">Guardar ejercicio</button>
+            <button class="btn-outline-full" type="button" data-catalog-action="close-exercise">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
+      <p class="migration-note">
+        Los importadores externos y el registro de un ejercicio suelto se migrarán en otra etapa.
+      </p>
+    </section>
+
+    <section class="view" id="view-rutinas" data-screen="rutinas" aria-labelledby="rutinas-title">
+      <div class="routine-blue-header">
+        <div class="flex-between">
+          <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
+          <button class="btn-glass" type="button" data-routine-action="new">+ Nueva Rutina</button>
+        </div>
+        <h2 id="rutinas-title">Rutinas</h2>
+        <p>Selecciona una rutina para revisar, ordenar o editar sus ejercicios.</p>
+      </div>
+      <div id="routine-list" class="list-stack"></div>
+      <div id="routine-detail"></div>
+      <dialog id="routine-dialog" class="editor-dialog" aria-labelledby="routine-dialog-title">
+        <form id="routine-form">
+          <div class="flex-between">
+            <h2 id="routine-dialog-title">Editar rutina</h2>
+            <button class="btn-ghost-sm" type="button" data-routine-action="close-editor">Cerrar ✕</button>
+          </div>
+          <label for="routine-name">Nombre</label>
+          <input id="routine-name" name="nombre" required maxlength="100">
+          <div class="form-grid mt-1">
+            <div>
+              <label for="routine-add-exercise">Añadir desde el catálogo</label>
+              <select id="routine-add-exercise"></select>
+            </div>
+            <div class="routine-editor-add-actions">
+              <button class="btn-outline-full" type="button" data-routine-action="add-selected">Añadir ejercicio</button>
+              <button class="btn-ghost-sm" type="button" data-routine-action="add-manual">Añadir manual</button>
+            </div>
+          </div>
+          <div class="card routine-scheme-actions">
+            <strong>Aplicar esquema a ejercicios que no sean por tiempo</strong>
+            <div class="quick-strip mt-1">
+              <button class="quick-chip" type="button" data-routine-action="scheme" data-sets="3" data-reps="8">3×8</button>
+              <button class="quick-chip" type="button" data-routine-action="scheme" data-sets="3" data-reps="10">3×10</button>
+              <button class="quick-chip" type="button" data-routine-action="scheme" data-sets="4" data-reps="12">4×12</button>
+            </div>
+          </div>
+          <div id="routine-editor-rows" class="list-stack"></div>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" type="submit">Guardar rutina</button>
+            <button class="btn-outline-full" type="button" data-routine-action="close-editor">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
+      <p class="migration-note">
+        Puedes iniciar una sesión local desde una rutina. La versión nueva no conecta con Firebase.
+      </p>
+    </section>
+
+    <section class="view" id="view-bjj" data-screen="bjj" aria-labelledby="bjj-title">
+      <div class="routine-blue-header">
+        <button class="btn-back-white" type="button" data-bjj-action="go-home">← Inicio</button>
+        <h2 id="bjj-title">🥋 BJJ · Formación y Tatami</h2>
+        <p>Seis cursos, apuntes de academia, clips y diario de clases. Todo queda en este dispositivo.</p>
+        <div class="segmented-control" aria-label="Secciones de BJJ">
+          <button class="seg-btn active" type="button" data-bjj-action="select-tab" data-bjj-tab="courses" aria-pressed="true">📚 Cursos</button>
+          <button class="seg-btn" type="button" data-bjj-action="select-tab" data-bjj-tab="academy" aria-pressed="false">🏫 Zfight</button>
+          <button class="seg-btn" type="button" data-bjj-action="select-tab" data-bjj-tab="reels" aria-pressed="false">📱 Clips</button>
+          <button class="seg-btn" type="button" data-bjj-action="select-tab" data-bjj-tab="diary" aria-pressed="false">📓 Diario</button>
+        </div>
+      </div>
+      <p id="bjj-feedback" class="migration-note" aria-live="polite"></p>
+      <div class="card">
+        <label for="bjj-search">Buscar cursos, técnicas, clips o clases
+          <input id="bjj-search" type="search" maxlength="120">
+        </label>
+      </div>
+      <section data-bjj-panel="courses">
+        <div class="card bjj-video-folder-card">
+          <div class="flex-between">
+            <div>
+              <strong>Vídeos de una carpeta local</strong>
+              <p id="bjj-video-folder-info" class="muted">Vincula una carpeta para buscar los archivos por nombre.</p>
+            </div>
+            <button class="btn-ghost-sm" type="button" data-bjj-action="pick-video-folder">📂 Vincular carpeta</button>
+          </div>
+          <small class="muted">Se buscan también sus subcarpetas. Por seguridad, tendrás que volver a vincularla al reabrir la app.</small>
+        </div>
+        <div class="card">
+          <div class="flex-between">
+            <strong>Progreso total de cursos</strong>
+            <span id="bjj-progress-text" class="muted"></span>
+          </div>
+          <div class="progress-bar-bg" role="progressbar" aria-label="Progreso de cursos BJJ" aria-valuemin="0" aria-valuemax="100">
+            <div id="bjj-progress-bar" class="progress-bar-fill" style="width:0%"></div>
+          </div>
+        </div>
+        <div id="bjj-courses" class="list-stack"></div>
+      </section>
+      <section data-bjj-panel="academy" hidden>
+        <form id="bjj-technique-form" class="card">
+          <h3>🏫 Técnica vista en Zfight Dénia</h3>
+          <label for="bjj-technique-title">Técnica
+            <input id="bjj-technique-title" name="titulo" maxlength="140" required>
+          </label>
+          <div class="form-grid">
+            <label for="bjj-technique-position">Posición
+              <select id="bjj-technique-position" name="posicion" required>
+                <option>Guardia Cerrada</option>
+                <option>Media Guardia</option>
+                <option>Guardia Abierta / DLR</option>
+                <option>Pasaje de Guardia</option>
+                <option>100 Kilos / KoB</option>
+                <option>Monta</option>
+                <option>Espalda</option>
+                <option>Derribos</option>
+                <option>Defensa / Escapes</option>
+                <option>Sumisiones</option>
+              </select>
+            </label>
+            <label for="bjj-technique-date">Fecha
+              <input id="bjj-technique-date" name="fecha" type="date" required>
+            </label>
+            <label for="bjj-technique-video">Enlace de vídeo (opcional)
+              <input id="bjj-technique-video" name="video" type="url" maxlength="1000">
+            </label>
+          </div>
+          <label for="bjj-technique-notes">Apuntes
+            <textarea id="bjj-technique-notes" name="notas" maxlength="2000" rows="3"></textarea>
+          </label>
+          <button class="btn-primary-full mt-1" type="submit">Guardar técnica</button>
+        </form>
+        <div id="bjj-techniques" class="list-stack"></div>
+      </section>
+      <section data-bjj-panel="reels" hidden>
+        <form id="bjj-reel-form" class="card">
+          <h3>📱 Guardar Reel o clip</h3>
+          <div class="form-grid">
+            <label for="bjj-reel-title">Título
+              <input id="bjj-reel-title" name="titulo" maxlength="140" required>
+            </label>
+            <label for="bjj-reel-tag">Etiqueta
+              <input id="bjj-reel-tag" name="tag" maxlength="60" placeholder="Ej. guardia, pase">
+            </label>
+            <label for="bjj-reel-url">Enlace
+              <input id="bjj-reel-url" name="url" type="url" maxlength="1000">
+            </label>
+          </div>
+          <label for="bjj-reel-notes">Nota técnica
+            <textarea id="bjj-reel-notes" name="notas" maxlength="1000" rows="2"></textarea>
+          </label>
+          <button class="btn-primary-full mt-1" type="submit">Guardar clip</button>
+        </form>
+        <div id="bjj-reels" class="list-stack"></div>
+      </section>
+      <section data-bjj-panel="diary" hidden>
+        <form id="bjj-class-form" class="card">
+          <h3>📓 Registrar clase</h3>
+          <div class="form-grid">
+            <label for="bjj-class-date">Fecha
+              <input id="bjj-class-date" name="fecha" type="date" required>
+            </label>
+            <label for="bjj-class-type">Modalidad
+              <select id="bjj-class-type" name="tipo">
+                <option value="Gi">Gi (Kimono)</option>
+                <option value="No-Gi">No-Gi</option>
+                <option value="Open Mat / Sparring">Open Mat / Sparring</option>
+                <option value="Competición">Competición</option>
+              </select>
+            </label>
+            <label for="bjj-class-minutes">Minutos
+              <input id="bjj-class-minutes" name="minutos" type="number" min="1" max="480" value="90" required>
+            </label>
+          </div>
+          <div class="form-grid">
+            <label for="bjj-class-position">Posición trabajada
+              <input id="bjj-class-position" name="posicion" maxlength="160">
+            </label>
+            <label for="bjj-class-reference">Referencia de clase o curso
+              <input id="bjj-class-reference" name="vinculo" maxlength="500">
+            </label>
+          </div>
+          <label for="bjj-class-notes">Notas
+            <textarea id="bjj-class-notes" name="notas" maxlength="2000" rows="3"></textarea>
+          </label>
+          <button class="btn-primary-full mt-1" type="submit">Guardar clase y sumar a actividad</button>
+        </form>
+        <div class="card mt-1">
+          <h3>Asistencia</h3>
+          <p id="bjj-diary-summary" class="muted"></p>
+          <div id="bjj-diary" class="list-stack"></div>
+        </div>
+      </section>
+      <dialog id="bjj-video-dialog" class="editor-dialog" aria-labelledby="bjj-video-title">
+        <div class="flex-between">
+          <h2 id="bjj-video-title">Vídeo local</h2>
+          <button class="btn-ghost-sm" type="button" data-bjj-action="close-video">Cerrar ✕</button>
+        </div>
+        <video id="bjj-video-player" class="bjj-video-player" controls playsinline></video>
+      </dialog>
+    </section>
+
+    <section class="view" id="view-wods" data-screen="wods" aria-labelledby="wods-title">
+      <div class="routine-blue-header">
+        <div class="flex-between">
+          <button class="btn-back-white" type="button" data-wods-action="go-home">← Inicio</button>
+          <button class="btn-glass" type="button" data-wods-action="new-wod">+ Crear WOD</button>
+        </div>
+        <h2 id="wods-title">🔥 WODs y Ejercicios</h2>
+        <p>42 WODs · 49 ejercicios · Temporizador · Registro de marcas</p>
+        <div class="segmented-control" aria-label="Secciones de WODs">
+          <button class="seg-btn active" type="button" data-wods-action="select-tab" data-wods-tab="wods" aria-pressed="true">🔥 WODs</button>
+          <button class="seg-btn" type="button" data-wods-action="select-tab" data-wods-tab="exercises" aria-pressed="false">🏋️ Ejercicios</button>
+          <button class="seg-btn" type="button" data-wods-action="select-tab" data-wods-tab="glossary" aria-pressed="false">📖 Aprender</button>
+        </div>
+      </div>
+      <p id="wods-feedback" class="migration-note" role="status" aria-live="polite"></p>
+      <section data-wods-panel="wods">
+        <div class="card">
+          <label for="wods-search">Buscar WOD
+            <input id="wods-search" type="search" placeholder="Fran, Murph, Cindy, DT..." maxlength="120">
+          </label>
+          <div class="quick-strip mt-1" aria-label="Filtrar WODs por grupo">
+            <button class="quick-chip active" type="button" data-wods-action="filter-group" data-group="Todos">Todos</button>
+            <button class="quick-chip" type="button" data-wods-action="filter-group" data-group="Girls">👩 Chicas</button>
+            <button class="quick-chip" type="button" data-wods-action="filter-group" data-group="Heroes">🎖️ Héroes</button>
+            <button class="quick-chip" type="button" data-wods-action="filter-group" data-group="Mis WODs">⭐ Mis WODs</button>
+          </div>
+          <div id="wods-list" class="list-stack mt-1"></div>
+        </div>
+        <div id="wods-workspace" class="list-stack"></div>
+      </section>
+      <section data-wods-panel="exercises" hidden>
+        <div class="card">
+          <div class="form-grid">
+            <label for="wods-exercise-search">Buscar ejercicios o consejos
+              <input id="wods-exercise-search" type="search" maxlength="120">
+            </label>
+            <label for="wods-exercise-zone">Zona
+              <select id="wods-exercise-zone">
+                <option value="">Todas las zonas</option>
+                <option>Pierna Anterior</option>
+                <option>Cadena Posterior</option>
+                <option>Empuje</option>
+                <option>Tracción</option>
+                <option>Core / Facial / Cuello</option>
+                <option>General</option>
+              </select>
+            </label>
+          </div>
+          <small id="wods-exercise-count" class="muted"></small>
+        </div>
+        <div id="wods-exercise-list" class="list-stack"></div>
+      </section>
+      <section data-wods-panel="glossary" hidden>
+        <div id="wods-glossary-list" class="list-stack"></div>
+      </section>
+      <dialog id="wods-create-dialog" class="editor-dialog" aria-labelledby="wods-create-title">
+        <form id="wods-create-form">
+          <div class="flex-between">
+            <h2 id="wods-create-title">Crear WOD propio</h2>
+            <button class="btn-ghost-sm" type="button" data-wods-action="close-create">Cerrar ✕</button>
+          </div>
+          <label for="wods-create-name">Nombre
+            <input id="wods-create-name" name="nombre" required maxlength="120">
+          </label>
+          <div class="form-grid">
+            <label for="wods-create-format">Formato
+              <select id="wods-create-format" name="formato">
+                <option>AFAP / For Time</option>
+                <option>AMRAP</option>
+                <option>EMOM</option>
+                <option>Rondas + Descanso</option>
+              </select>
+            </label>
+            <label for="wods-create-minutes">Tiempo / Cap (min)
+              <input id="wods-create-minutes" name="minutos" type="number" min="1" max="600" value="20" required>
+            </label>
+            <label for="wods-create-rounds">Rondas
+              <input id="wods-create-rounds" name="rondas" type="number" min="0" max="999" value="3" required>
+            </label>
+            <label for="wods-create-rest">Descanso entre rondas (seg)
+              <input id="wods-create-rest" name="descansoSeg" type="number" min="0" max="7200" value="0" required>
+            </label>
+            <label for="wods-create-weight">Peso sugerido (kg)
+              <input id="wods-create-weight" name="pesoKg" type="number" min="0" max="1000" step="0.5" value="0" required>
+            </label>
+          </div>
+          <label for="wods-create-prescription">Prescripción
+            <textarea id="wods-create-prescription" name="prescripcion" rows="3" maxlength="4000" required></textarea>
+          </label>
+          <div id="wods-create-exercises" class="checklist-picker-box wods-create-exercise"></div>
+          <button class="btn-primary-full mt-1" type="submit">Guardar WOD</button>
+        </form>
+      </dialog>
+    </section>
+
+    <section class="view" id="view-core" data-screen="core" aria-labelledby="core-title">
+      <div class="routine-blue-header">
+        <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
+        <h2 id="core-title">💪 Core</h2>
+        <p>Consulta la academia, la biblioteca, las rutinas y tu videoteca de Core.</p>
+        <div class="segmented-control" aria-label="Secciones de Core">
+          <button class="seg-btn active" type="button" data-core-action="select-tab" data-core-tab="academia">🎓 Academia</button>
+          <button class="seg-btn" type="button" data-core-action="select-tab" data-core-tab="biblioteca">📚 Biblioteca</button>
+          <button class="seg-btn" type="button" data-core-action="select-tab" data-core-tab="rutinas">⏱️ Rutinas</button>
+          <button class="seg-btn" type="button" data-core-action="select-tab" data-core-tab="videos">🎬 Vídeos</button>
+        </div>
+      </div>
+
+      <div id="core-panel-academia">
+        <section class="card" aria-labelledby="core-layers-title">
+        <h3 id="core-layers-title">Capas y control del tronco</h3>
+        <div id="core-layer-list" class="quick-strip" aria-label="Seleccionar grupo muscular"></div>
+        <div id="core-layer-detail" class="mt-1" aria-live="polite"></div>
+        </section>
+
+        <section class="card" aria-labelledby="core-theory-title">
+          <h3 id="core-theory-title">Principios para entrenar con control</h3>
+          <div id="core-theory-list"></div>
+        </section>
+
+        <section class="card" aria-labelledby="core-assessment-title">
+          <h3 id="core-assessment-title">Autotest orientativo</h3>
+          <p class="muted">No es una evaluación médica. Detente si aparece dolor, mareo o malestar.</p>
+          <form id="core-assessment-form">
+            <div class="form-grid">
+              <label for="core-test-plank">Plancha (segundos)
+                <input id="core-test-plank" name="plankSeconds" type="number" min="0" step="1" value="0" required>
+              </label>
+              <label for="core-test-lateral">Plancha lateral (segundos)
+                <input id="core-test-lateral" name="lateralSeconds" type="number" min="0" step="1" value="0" required>
+              </label>
+              <label for="core-test-control">Control del abdomen
+                <select id="core-test-control" name="control">
+                  <option value="bajo">Me cuesta mantener el control</option>
+                  <option value="medio">Lo mantengo en una variante sencilla</option>
+                  <option value="alto">Lo mantengo con comodidad</option>
+                </select>
+              </label>
+              <label for="core-test-birddog">Control en Bird Dog
+                <select id="core-test-birddog" name="birdDog">
+                  <option value="inestable">Me cuesta mantener el equilibrio</option>
+                  <option value="firme">Mantengo la postura estable</option>
+                </select>
+              </label>
+            </div>
+            <button class="btn-primary-full mt-1" type="submit">Guardar autotest</button>
+            <p id="core-assessment-feedback" class="muted" role="status" aria-live="polite"></p>
+          </form>
+          <h4>Resultados recientes</h4>
+          <div id="core-assessment-history" class="list-stack"></div>
+        </section>
+
+        <section class="card" aria-labelledby="core-quiz-title">
+          <div class="flex-between">
+            <h3 id="core-quiz-title">Cuestionario</h3>
+            <span id="core-quiz-score" class="badge-blue"></span>
+          </div>
+          <form id="core-quiz-form">
+            <div id="core-quiz-questions"></div>
+            <button class="btn-primary-full mt-1" type="submit">Corregir cuestionario</button>
+            <p id="core-quiz-feedback" class="muted" role="status" aria-live="polite"></p>
+          </form>
+        </section>
+      </div>
+
+      <section class="card" id="core-panel-videos" aria-labelledby="core-videos-title" hidden>
+        <h3 id="core-videos-title">Videoteca personal de Core</h3>
+        <p class="muted">Guarda enlaces de YouTube o páginas web con una categoría y una nota opcional.</p>
+        <form id="core-video-form" class="card">
+          <div class="form-grid">
+            <label for="core-video-title">Título
+              <input id="core-video-title" name="titulo" type="text" maxlength="300" required>
+            </label>
+            <label for="core-video-category">Categoría
+              <select id="core-video-category" name="cat">
+                <option value="Técnica">🧭 Técnica</option>
+                <option value="Rutina Oblicuos">🔄 Rutina Oblicuos</option>
+                <option value="Transverso / Bracing">🛡️ Transverso / Bracing</option>
+                <option value="Core BJJ / Funcional">🥋 Core Funcional</option>
+              </select>
+            </label>
+          </div>
+          <label for="core-video-url">Enlace
+            <input id="core-video-url" name="url" type="text" inputmode="url" maxlength="2048" placeholder="Pega aquí el enlace de YouTube o web" required>
+          </label>
+          <label for="core-video-note">Apunte o minuto clave (opcional)
+            <textarea id="core-video-note" name="nota" maxlength="2000" rows="2"></textarea>
+          </label>
+          <button class="btn-primary-full mt-1" type="submit">Guardar enlace</button>
+        </form>
+        <p id="core-video-feedback" class="muted" role="status" aria-live="polite"></p>
+        <div id="core-video-list" class="list-stack mt-1"></div>
+      </section>
+
+      <section class="card" id="core-panel-biblioteca" aria-labelledby="core-library-title" hidden>
+        <h3 id="core-library-title">Biblioteca de ejercicios</h3>
+        <p class="muted">Si aparece dolor, mareo o malestar, detén el ejercicio. La guía no sustituye orientación profesional.</p>
+        <div class="form-grid">
+          <label for="core-library-search">Buscar
+            <input id="core-library-search" type="search" placeholder="Nombre, zona, función o instrucciones">
+          </label>
+          <label for="core-library-zone">Zona
+            <select id="core-library-zone">
+              <option value="Todas">Todas las zonas</option>
+              <option>Transverso</option>
+              <option>Oblicuos</option>
+              <option>Core Global</option>
+              <option>Inferior / Retroversión</option>
+              <option>Superior / Flexión</option>
+              <option>Espalda / Glúteo</option>
+            </select>
+          </label>
+          <label for="core-library-level">Nivel
+            <select id="core-library-level">
+              <option value="Todos">Todos los niveles</option>
+              <option>1 - Aprendiz</option>
+              <option>2 - Intermedio</option>
+              <option>3 - Maestro</option>
+            </select>
+          </label>
+          <label for="core-library-equipment">Material
+            <select id="core-library-equipment">
+              <option value="Todos">Todo el material</option>
+              <option>Sin material</option>
+              <option>Pelota suiza</option>
+              <option>Mancuernas / Kettlebell</option>
+              <option>Barra / TRX</option>
+              <option>Rueda abdominal</option>
+            </select>
+          </label>
+        </div>
+        <details class="guia-box mt-1">
+          <summary>Añadir ejercicio propio</summary>
+          <form id="core-new-exercise-form" class="mt-1">
+            <div class="form-grid">
+              <label for="core-new-name">Nombre
+                <input id="core-new-name" name="nombre" maxlength="100" required>
+              </label>
+              <label for="core-new-search">Nombre de búsqueda de imagen (opcional)
+                <input id="core-new-search" name="buscarFoto" maxlength="160">
+              </label>
+              <label for="core-new-zone">Zona
+                <select id="core-new-zone" name="zona">
+                  <option>Transverso</option>
+                  <option>Oblicuos</option>
+                  <option>Core Global</option>
+                  <option>Inferior / Retroversión</option>
+                  <option>Superior / Flexión</option>
+                  <option>Espalda / Glúteo</option>
+                </select>
+              </label>
+              <label for="core-new-function">Función
+                <select id="core-new-function" name="funcion">
+                  <option>Anti-extensión</option>
+                  <option>Anti-rotación</option>
+                  <option>Anti-inclinación</option>
+                  <option>Flexión controlada</option>
+                  <option>Estabilidad</option>
+                </select>
+              </label>
+              <label for="core-new-level">Nivel
+                <select id="core-new-level" name="nivel">
+                  <option>1 - Aprendiz</option>
+                  <option>2 - Intermedio</option>
+                  <option>3 - Maestro</option>
+                </select>
+              </label>
+              <label for="core-new-equipment">Material
+                <select id="core-new-equipment" name="equipo">
+                  <option>Sin material</option>
+                  <option>Pelota suiza</option>
+                  <option>Mancuernas / Kettlebell</option>
+                  <option>Barra / TRX</option>
+                  <option>Rueda abdominal</option>
+                </select>
+              </label>
+              <label for="core-new-mode">Modo
+                <select id="core-new-mode" name="modo">
+                  <option value="tiempo">Por tiempo</option>
+                  <option value="unilateral">Por lado</option>
+                  <option value="bilateral">Repeticiones</option>
+                </select>
+              </label>
+            </div>
+            <label for="core-new-instructions">Cómo hacerlo
+              <textarea id="core-new-instructions" name="comoHacerlo" maxlength="1500" required></textarea>
+            </label>
+            <label for="core-new-errors">Errores que evitar (opcional)
+              <input id="core-new-errors" name="errores" maxlength="500">
+            </label>
+            <button class="btn-primary-full mt-1" type="submit">Guardar en la biblioteca</button>
+          </form>
+        </details>
+        <p id="core-library-feedback" class="muted" role="status" aria-live="polite"></p>
+        <p id="core-library-count" class="muted" aria-live="polite"></p>
+        <div id="core-exercise-list" class="list-stack mt-1"></div>
+      </section>
+      <section class="card" id="core-panel-rutinas" aria-labelledby="core-routines-title" hidden>
+        <h3 id="core-routines-title">Rutinas y entrenador de Core</h3>
+        <p class="muted">Ajusta el trabajo a una ejecución cómoda. Detente si aparece dolor, mareo o malestar.</p>
+
+        <section class="card" aria-labelledby="core-generator-title">
+          <h4 id="core-generator-title">Generador rápido sin material</h4>
+          <div class="form-grid">
+            <label for="core-generator-focus">Enfoque
+              <select id="core-generator-focus">
+                <option>Core Global</option>
+                <option>Transverso</option>
+                <option>Oblicuos</option>
+                <option>Inferior / Retroversión</option>
+                <option>Espalda / Glúteo</option>
+              </select>
+            </label>
+            <label for="core-generator-level">Nivel máximo
+              <select id="core-generator-level">
+                <option value="Todos">Cualquier nivel</option>
+                <option>1 - Aprendiz</option>
+                <option>2 - Intermedio</option>
+                <option>3 - Maestro</option>
+              </select>
+            </label>
+          </div>
+          <button class="btn-primary-full mt-1" type="button" data-core-training-action="generate-routine">⚡ Generar y entrenar</button>
+        </section>
+
+        <details class="guia-box mt-1">
+          <summary>Crear mi propia rutina de Core</summary>
+          <form id="core-routine-form" class="mt-1">
+            <div class="form-grid">
+              <label for="core-routine-name">Nombre
+                <input id="core-routine-name" name="nombre" maxlength="100" required>
+              </label>
+              <label for="core-routine-focus">Enfoque
+                <select id="core-routine-focus" name="enfoque">
+                  <option>Oblicuos</option>
+                  <option>Transverso</option>
+                  <option>Core Global</option>
+                  <option>Espalda Sana</option>
+                  <option>Inferior / Retroversión</option>
+                </select>
+              </label>
+              <label for="core-routine-work">Trabajo (segundos)
+                <input id="core-routine-work" name="trabajoSeg" type="number" min="10" max="300" value="30" required>
+              </label>
+              <label for="core-routine-rest">Descanso (segundos)
+                <input id="core-routine-rest" name="descansoSeg" type="number" min="5" max="300" value="15" required>
+              </label>
+              <label for="core-routine-rounds">Rondas
+                <input id="core-routine-rounds" name="rondas" type="number" min="1" max="10" value="3" required>
+              </label>
+            </div>
+            <fieldset class="core-routine-exercise-picker">
+              <legend>Ejercicios de la rutina</legend>
+              <div id="core-routine-exercises" class="list-stack"></div>
+            </fieldset>
+            <button class="btn-primary-full mt-1" type="submit">Guardar rutina propia</button>
+          </form>
+        </details>
+
+        <p id="core-routine-feedback" class="muted" role="status" aria-live="polite"></p>
+        <div id="core-routine-list" class="list-stack mt-1"></div>
+
+        <section class="card core-trainer-card" id="core-trainer-panel" aria-labelledby="core-trainer-title" hidden>
+          <div class="flex-between core-library-heading">
+            <h3 id="core-trainer-title">Entrenador de Core</h3>
+            <button id="core-trainer-voice" class="btn-ghost-sm" type="button" data-core-training-action="toggle-voice">🔊 Voz activada</button>
+          </div>
+          <div id="core-trainer-steps" class="quick-strip mt-1" aria-label="Bloques de la rutina"></div>
+          <article id="core-trainer-step" class="core-trainer-step mt-1"></article>
+          <div id="core-trainer-stage" class="core-live-stage mt-1">
+            <div id="core-trainer-status" role="status" aria-live="polite"></div>
+            <div id="core-trainer-clock" class="core-trainer-clock">30s</div>
+            <div id="core-trainer-progress" class="muted"></div>
+          </div>
+          <div class="form-grid mt-1">
+            <label for="core-trainer-work">Trabajo (segundos)
+              <input id="core-trainer-work" type="number" min="10" max="300" value="30">
+            </label>
+            <label for="core-trainer-rest">Descanso (segundos)
+              <input id="core-trainer-rest" type="number" min="5" max="300" value="15">
+            </label>
+            <label for="core-trainer-rounds">Rondas
+              <input id="core-trainer-rounds" type="number" min="1" max="10" value="3">
+            </label>
+          </div>
+          <div class="btn-row-2 mt-1">
+            <button id="core-trainer-toggle" class="btn-primary-full" type="button" data-core-training-action="toggle-timer">▶ Iniciar circuito</button>
+            <button class="btn-outline-full" type="button" data-core-training-action="next-step">Siguiente →</button>
+          </div>
+          <label class="mt-1" for="core-trainer-notes">Sensaciones de la sesión (opcional)
+            <textarea id="core-trainer-notes" maxlength="500" rows="2"></textarea>
+          </label>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-ghost-sm" type="button" data-core-training-action="reset-trainer">↺ Reiniciar</button>
+            <button id="core-trainer-save" class="btn-primary-full" type="button" data-core-training-action="save-session" disabled>💾 Guardar sesión</button>
+          </div>
+          <button class="btn-ghost-sm mt-1" type="button" data-core-training-action="close-trainer">Volver a rutinas</button>
+        </section>
+      </section>
+      <p class="migration-note">Las fotos, rutinas, videoteca y sesiones de Core se guardan solo en este dispositivo.</p>
+    </section>
+
+    <section class="view live-workout-view" id="view-entreno-vivo" data-screen="entreno-vivo" aria-labelledby="live-routine-name" aria-hidden="true">
+      <div class="live-topbar">
+        <button class="btn-ghost-sm" type="button" data-live-action="cancel" aria-label="Cancelar entrenamiento">← Salir</button>
+        <div class="live-routine-heading">
+          <small>ENTRENAMIENTO EN CURSO</small>
+          <strong id="live-routine-name">Rutina</strong>
+        </div>
+        <div class="live-clock-box">
+          <small>Tiempo</small>
+          <strong id="live-stopwatch" aria-live="off">00:00</strong>
+        </div>
+      </div>
+      <div class="live-toolbar">
+        <strong>Descanso</strong>
+        <button class="btn-timer-pill" type="button" data-live-action="start-rest" data-seconds="60">60 s</button>
+        <button class="btn-timer-pill" type="button" data-live-action="start-rest" data-seconds="90">90 s</button>
+        <button class="btn-timer-pill" type="button" data-live-action="toggle-voice" aria-pressed="true">🔊 Voz activada</button>
+      </div>
+      <div id="live-rest-bar" class="rest-bar" hidden>
+        <div>
+          <strong id="live-rest-label">Descansando</strong>
+          <span id="live-rest-clock" class="live-rest-clock" aria-live="polite">01:00</span>
+        </div>
+        <div class="rest-controls">
+          <button type="button" data-live-action="adjust-rest" data-delta="-15" aria-label="Reducir descanso 15 segundos">−15</button>
+          <button type="button" data-live-action="adjust-rest" data-delta="15" aria-label="Añadir 15 segundos">+15</button>
+          <button type="button" data-live-action="stop-rest">Cerrar</button>
+        </div>
+      </div>
+      <div id="live-exercises-container" class="list-stack live-exercises"></div>
+      <button class="btn-outline-full live-add-exercise" type="button" data-live-action="open-add">＋ Añadir ejercicio</button>
+
+      <div class="live-footer-bar">
+        <button class="btn-todos" type="button" data-live-action="mark-all">✓<small>Todo</small></button>
+        <button class="btn-outline-full" type="button" data-live-action="mark-next">Marcar siguiente serie</button>
+        <button class="btn-finish" type="button" data-live-action="finish">Finalizar</button>
+      </div>
+
+      <dialog id="live-add-exercise-dialog" class="editor-dialog" aria-labelledby="live-add-exercise-title">
+        <form id="live-add-exercise-form">
+          <div class="flex-between">
+            <h2 id="live-add-exercise-title">Añadir ejercicio</h2>
+            <button class="btn-ghost-sm" type="button" data-live-action="close-add">Cerrar ✕</button>
+          </div>
+          <label for="live-add-exercise-select">Ejercicio del catálogo</label>
+          <select id="live-add-exercise-select" required></select>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" type="submit">Añadir al entrenamiento</button>
+            <button class="btn-outline-full" type="button" data-live-action="close-add">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <section class="view" id="view-mente" data-screen="mente" aria-labelledby="mente-title">
+      <h2 id="mente-title">Mente y estudio</h2>
+      <div class="segmented-control dark-seg mb-1" aria-label="Módulos de Mente">
+        <button class="seg-btn active" type="button" data-mente-tab="breathing" aria-pressed="true">🌬️ Respiración</button>
+        <button class="seg-btn" type="button" data-mente-tab="study" aria-pressed="false">📚 Estudio</button>
+        <button class="seg-btn" type="button" data-mente-tab="anatomy" aria-pressed="false">🦴 Anatomía</button>
+        <button class="seg-btn" type="button" data-mente-tab="hypopressive" aria-pressed="false">🌿 Hipopresivos</button>
+        <button class="seg-btn" type="button" data-mente-tab="fascia" aria-pressed="false">🧘 Fascia</button>
+      </div>
+      <section id="mente-breathing-panel" data-mente-panel="breathing">
+        <div class="quick-strip mb-1" id="breathing-categories" aria-label="Categorías de respiración"></div>
+        <div id="breathing-techniques" class="breathing-technique-grid"></div>
+        <div class="card breathing-detail-card">
+          <div class="flex-between">
+            <h3 id="breathing-technique-title">Diafragmática (4-6)</h3>
+            <span class="badge-blue" id="breathing-category-badge">🌿 Calma</span>
+          </div>
+          <details class="guia-box" open>
+            <summary>Acerca de esta técnica</summary>
+            <div id="breathing-description"></div>
+          </details>
+          <div class="form-grid breathing-timing">
+            <label for="breathing-inhale">Inhalar (s)
+              <input id="breathing-inhale" type="number" min="1" max="60" value="4">
+            </label>
+            <label for="breathing-hold-in">Mantener (s)
+              <input id="breathing-hold-in" type="number" min="0" max="60" value="0">
+            </label>
+            <label for="breathing-exhale">Exhalar (s)
+              <input id="breathing-exhale" type="number" min="1" max="60" value="6">
+            </label>
+            <label for="breathing-hold-out">Pausa (s)
+              <input id="breathing-hold-out" type="number" min="0" max="60" value="0">
+            </label>
+          </div>
+          <div class="breathing-visual">
+            <canvas id="breathing-canvas" width="600" height="190" aria-hidden="true"></canvas>
+            <div id="breathing-phase-label" class="phase-badge" aria-live="polite">Pulsa Comenzar para seguir el ritmo</div>
+            <div id="breathing-clock" class="timer-big" aria-live="off">00:00</div>
+          </div>
+          <div class="btn-row-2 mt-1">
+            <button id="breathing-toggle" class="btn-primary-full" type="button" data-breathing-action="toggle-timer">▶ Comenzar</button>
+            <button id="breathing-save" class="btn-outline-full" type="button" data-breathing-action="save-session" disabled>💾 Guardar sesión</button>
+          </div>
+          <button class="btn-ghost-sm mt-1" type="button" data-breathing-action="reset-timer">↺ Reiniciar</button>
+          <p class="migration-note">Respira sin forzar; detén la práctica si notas malestar. Las técnicas con apnea se mantienen fuera de esta guía.</p>
+        </div>
+      </section>
+      <section id="mente-hypopressive-panel" data-mente-panel="hypopressive" hidden>
+        <div class="card">
+          <h3>🌿 Posturas y progreso</h3>
+          <p>Explora las posturas a tu ritmo. Mantén una respiración cómoda y continua; no hagas apneas ni fuerces el movimiento.</p>
+          <p class="migration-note">Este contenido es informativo, no una pauta médica. Detén la práctica si notas mareo, dolor o malestar. Consulta con un profesional si tienes dudas o una condición de salud.</p>
+        </div>
+        <h3>Posturas disponibles</h3>
+        <div id="hypopressive-postures" class="list-stack"></div>
+        <h3 class="mt-1">Plan de 8 semanas</h3>
+        <p class="muted">Marca las semanas que quieras registrar; no hay obligación de seguir una progresión o frecuencia.</p>
+        <div id="hypopressive-weeks" class="list-stack"></div>
+      </section>
+      <section id="mente-fascia-panel" data-mente-panel="fascia" hidden>
+        <div class="card">
+          <h3>🧘 Catálogo fascial</h3>
+          <p class="migration-note">Las propuestas son orientativas. Usa una intensidad cómoda y detente si aparece dolor o malestar.</p>
+          <label for="fascia-search">Buscar por práctica, cadena, zona o material
+            <input id="fascia-search" type="search" maxlength="120">
+          </label>
+          <label class="inline-check mt-1">
+            <input id="fascia-favorites-only" type="checkbox">
+            Mostrar solo favoritas
+          </label>
+        </div>
+        <div id="fascia-practices" class="list-stack mt-1"></div>
+        <form id="fascia-entry-form" class="card mt-1">
+          <h3>Guardar en mi diario</h3>
+          <label for="fascia-entry-target">Práctica o sesión
+            <select id="fascia-entry-target" name="target" required></select>
+          </label>
+          <div class="form-grid">
+            <label for="fascia-entry-pre">Tensión antes (0–10)
+              <input id="fascia-entry-pre" name="pre" type="number" min="0" max="10" value="0" required>
+            </label>
+            <label for="fascia-entry-post">Tensión después (0–10)
+              <input id="fascia-entry-post" name="post" type="number" min="0" max="10" value="0" required>
+            </label>
+          </div>
+          <label for="fascia-entry-sensation">¿Cómo te sentiste?
+            <input id="fascia-entry-sensation" name="sensacion" maxlength="160">
+          </label>
+          <label for="fascia-entry-notes">Notas
+            <textarea id="fascia-entry-notes" name="notas" maxlength="1000" rows="3"></textarea>
+          </label>
+          <button class="btn-primary-full mt-1" type="submit">Guardar registro</button>
+          <p id="fascia-feedback" class="muted" aria-live="polite"></p>
+        </form>
+        <section class="card mt-1">
+          <h3>Diario fascial</h3>
+          <div id="fascia-diary" class="list-stack"></div>
+        </section>
+      </section>
+      <section id="mente-study-panel" data-mente-panel="study" hidden>
+        <div class="card">
+          <h3>Estudio y concentración · Active Recall</h3>
+          <div class="form-grid">
+            <label for="study-subject">Asignatura o tema
+              <input id="study-subject" type="text" maxlength="100" placeholder="Ej. Redes, Bases de Datos">
+            </label>
+            <label for="study-objective">Objetivo del bloque
+              <input id="study-objective" type="text" maxlength="500" placeholder="Ej. Repasar el tema 2">
+            </label>
+          </div>
+          <div class="quick-strip mb-1" aria-label="Duraciones rápidas de estudio">
+            <button class="quick-chip active" type="button" data-study-action="apply-preset" data-study-preset="pomodoro">🍅 Pomodoro 25/5</button>
+            <button class="quick-chip" type="button" data-study-action="apply-preset" data-study-preset="deep">🧠 Profundo 50/10</button>
+            <button class="quick-chip" type="button" data-study-action="apply-preset" data-study-preset="ultradian">🌊 Ultradiano 90/20</button>
+          </div>
+          <div class="form-grid">
+            <label for="study-work-minutes">Estudio (minutos)
+              <input id="study-work-minutes" type="number" min="1" max="240" value="25" required>
+            </label>
+            <label for="study-break-minutes">Descanso (minutos)
+              <input id="study-break-minutes" type="number" min="1" max="60" value="5" required>
+            </label>
+          </div>
+          <div class="interval-display">
+            <span id="study-phase-label">Bloque de estudio listo</span>
+            <strong id="study-clock" aria-live="off">25:00</strong>
+          </div>
+          <div class="btn-row-2 mt-1">
+            <button id="study-toggle-timer" class="btn-primary-full" type="button" data-study-action="toggle-timer">▶ Iniciar estudio</button>
+            <button id="study-finish-block" class="btn-outline-full" type="button" data-study-action="finish-block">✅ Terminar y Active Recall</button>
+          </div>
+          <button class="btn-ghost-sm mt-1" type="button" data-study-action="reset-timer">↺ Reiniciar bloque</button>
+        </div>
+        <section id="study-history" class="list-stack" aria-label="Historial de estudio"></section>
+        <p class="migration-note">El historial de estudio también aparece en Agenda e Informe.</p>
+      </section>
+      <section id="mente-anatomy-panel" data-mente-panel="anatomy" hidden>
+        <div class="card">
+          <div class="flex-between anatomy-heading">
+            <h3>🦴 Atlas muscular</h3>
+            <span class="badge-blue" id="anatomy-count">1 / 26</span>
+          </div>
+          <div id="anatomy-regions" class="quick-strip mb-1" aria-label="Filtrar tarjetas por región"></div>
+          <div id="anatomy-related-filter" class="anatomy-related-filter"></div>
+          <label for="anatomy-search">Buscar en el atlas
+            <input id="anatomy-search" type="search" maxlength="120" placeholder="Nombre, región, origen, inserción o función">
+          </label>
+          <div id="anatomy-card" class="anatomy-card-container"></div>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-outline-full" type="button" data-anatomy-action="previous-card">← Anterior</button>
+            <button class="btn-primary-full" type="button" data-anatomy-action="next-card">Siguiente →</button>
+          </div>
+          <p class="migration-note">Tus tarjetas, ediciones y fotos se guardan solo en este dispositivo.</p>
+        </div>
+      </section>
+      <dialog id="anatomy-editor" class="editor-dialog" aria-labelledby="anatomy-editor-title">
+        <form id="anatomy-editor-form">
+          <div class="flex-between">
+            <h2 id="anatomy-editor-title">Nueva tarjeta anatómica</h2>
+            <button id="anatomy-editor-cancel" class="btn-ghost-sm" type="button">Cerrar ✕</button>
+          </div>
+          <input id="anatomy-edit-id" type="hidden">
+          <label for="anatomy-name">Nombre o título
+            <input id="anatomy-name" type="text" maxlength="100" required>
+          </label>
+          <div class="form-grid">
+            <label for="anatomy-name-en">Nombre en inglés o subtítulo
+              <input id="anatomy-name-en" type="text" maxlength="120">
+            </label>
+            <label for="anatomy-region-input">Región o categoría
+              <input id="anatomy-region-input" type="text" maxlength="80" list="anatomy-region-options" required>
+              <datalist id="anatomy-region-options"></datalist>
+            </label>
+          </div>
+          <label for="anatomy-origin">Origen o contexto
+            <input id="anatomy-origin" type="text" maxlength="1000">
+          </label>
+          <label for="anatomy-insertion">Inserción o clave
+            <input id="anatomy-insertion" type="text" maxlength="1000">
+          </label>
+          <label for="anatomy-function">Función o explicación
+            <textarea id="anatomy-function" rows="3" maxlength="1000"></textarea>
+          </label>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" type="submit">Guardar tarjeta</button>
+            <button class="btn-outline-full" type="button" id="anatomy-editor-cancel-secondary">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
+      <dialog id="study-recall-dialog" class="editor-dialog" aria-labelledby="study-recall-title">
+        <form id="study-recall-form">
+          <h2 id="study-recall-title">Bloque completado · Active Recall</h2>
+          <p class="muted">Anota hasta tres ideas que recuerdes sin consultar los apuntes.</p>
+          <label for="study-idea-1">Idea 1</label>
+          <textarea id="study-idea-1" rows="2" maxlength="500"></textarea>
+          <label for="study-idea-2">Idea 2</label>
+          <textarea id="study-idea-2" rows="2" maxlength="500"></textarea>
+          <label for="study-idea-3">Idea 3</label>
+          <textarea id="study-idea-3" rows="2" maxlength="500"></textarea>
+          <label for="study-rating" class="mt-1">¿Cómo fue la concentración?</label>
+          <select id="study-rating">
+            <option value="5">⭐⭐⭐⭐⭐ Muy bien</option>
+            <option value="4" selected>⭐⭐⭐⭐ Bien</option>
+            <option value="3">⭐⭐⭐ Normal</option>
+            <option value="2">⭐⭐ Algo disperso</option>
+            <option value="1">⭐ Difícil</option>
+          </select>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" type="submit" value="save">Guardar y descansar</button>
+            <button class="btn-outline-full" type="submit" value="skip">Guardar sin Active Recall</button>
+          </div>
+        </form>
+      </dialog>
+    </section>
+
+    <section class="view" id="view-diario" data-screen="agenda" aria-labelledby="agenda-title">
+      <h2 id="agenda-title">Agenda 📅</h2>
+      <div class="segmented-control dark-seg mb-1" aria-label="Vistas de agenda">
+        <button class="seg-btn active" type="button" data-agenda-action="select-tab" data-tab="agenda" data-agenda-tab="agenda" aria-pressed="true">📅 Agenda</button>
+        <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="done" data-agenda-tab="done" aria-pressed="false">✅ Hecho del día</button>
+        <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="diary" data-agenda-tab="diary" aria-pressed="false">🌙 Diario</button>
+        <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="turnos" data-agenda-tab="turnos" aria-pressed="false">🔄 Turnos</button>
+        <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="intimo" data-agenda-tab="intimo" aria-pressed="false">💜 Íntimo</button>
+      </div>
+
+      <div id="agenda-panel" class="agenda-panel">
+        <div class="card">
+          <div class="flex-between mb-1">
+            <button class="btn-ghost-sm" type="button" data-agenda-action="previous-month">‹ Mes ant.</button>
+            <strong id="agenda-month-title" class="agenda-month-title"></strong>
+            <button class="btn-ghost-sm" type="button" data-agenda-action="next-month">Mes sig. ›</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+          </div>
+          <div id="agenda-calendar-grid" class="cal-grid" aria-label="Calendario mensual"></div>
+          <div class="agenda-calendar-legend">
+            <span><i class="cal-dot agenda-dot" aria-hidden="true"></i> Citas</span>
+            <span><i class="cal-dot session-dot" aria-hidden="true"></i> Sesiones</span>
+            <span><i class="cal-dot diary-dot" aria-hidden="true"></i> Diario</span>
+            <button class="btn-ghost-sm" type="button" data-agenda-action="today">Ir a hoy</button>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex-between mb-1">
+            <h3>Eventos y tareas</h3>
+            <strong id="agenda-selected-date" class="agenda-selected-date"></strong>
+          </div>
+          <form id="agenda-reminder-form">
+            <label for="agenda-reminder-text">Cita o tarea</label>
+            <input id="agenda-reminder-text" type="text" maxlength="160" placeholder="Añadir cita, tarea o entreno planificado..." required>
+            <div class="form-grid mt-1">
+              <div>
+                <label for="agenda-reminder-time">Hora (opcional)</label>
+                <input id="agenda-reminder-time" type="time">
+              </div>
+              <div>
+                <label for="agenda-reminder-category">Categoría</label>
+                <select id="agenda-reminder-category">
+                  <option value="Entreno">🏋️ Entreno / Deporte</option>
+                  <option value="Estudio">🎓 Estudio / UNED</option>
+                  <option value="Familia">👨‍👩‍👧‍👦 Familia / Personal</option>
+                  <option value="Salud">🌿 Salud / Descanso</option>
+                </select>
+              </div>
+            </div>
+            <label for="agenda-reminder-note" class="mt-1">Detalle adicional (opcional)</label>
+            <input id="agenda-reminder-note" type="text" maxlength="500" placeholder="Añade una nota...">
+            <button class="btn-primary-full mt-1" type="submit">＋ Guardar en agenda</button>
+          </form>
+          <div id="agenda-reminder-list" class="list-stack mt-2"></div>
+        </div>
+      </div>
+
+      <div id="agenda-completed-panel" class="card" hidden>
+        <div class="flex-between agenda-completed-heading">
+          <div>
+            <h3>Registro del día</h3>
+            <small id="agenda-day-summary" class="muted"></small>
+          </div>
+          <label for="agenda-done-date">Fecha
+            <input id="agenda-done-date" type="date" required>
+          </label>
+        </div>
+        <p class="muted">Las sesiones son de solo lectura aquí; consulta sus detalles en Informe.</p>
+        <div id="agenda-completed-list" class="list-stack mt-1"></div>
+      </div>
+      <section id="agenda-diary-panel" class="card" hidden aria-labelledby="diary-title">
+        <h3 id="diary-title">Diario de última hora 🌙</h3>
+        <form id="diary-entry-form">
+          <label for="diary-health">¿Cómo te has sentido hoy de salud y energía?
+            (<output id="diary-health-value">4</output>/5)
+          </label>
+          <input id="diary-health" type="range" min="1" max="5" value="4">
+
+          <label for="diary-positives" class="mt-1">3 cosas buenas del día</label>
+          <div class="voice-row">
+            <textarea id="diary-positives" rows="3" placeholder="1. ...&#10;2. ...&#10;3. ..."></textarea>
+            <button class="btn-mic" type="button" data-diary-action="dictate" data-target="diary-positives" aria-label="Dictar cosas buenas">🎤</button>
+          </div>
+
+          <label for="diary-improvement" class="mt-1">1 cosa a mejorar</label>
+          <div class="voice-row">
+            <textarea id="diary-improvement" rows="2" placeholder="Qué ajustar mañana..."></textarea>
+            <button class="btn-mic" type="button" data-diary-action="dictate" data-target="diary-improvement" aria-label="Dictar mejora">🎤</button>
+          </div>
+
+          <button class="btn-primary-full mt-1" type="submit">Guardar entrada de hoy</button>
+        </form>
+        <div id="diary-entry-list" class="list-stack mt-2"></div>
+      </section>
+      <section id="turnos-panel" hidden aria-labelledby="shift-title">
+        <div class="card">
+          <div class="turno-bar-top">
+            <div>
+              <h3 id="shift-title">Cuadrante de turnos</h3>
+              <small id="shift-cycle-summary" class="muted"></small>
+            </div>
+            <div class="shift-view-controls">
+              <button class="btn-ghost-sm active" type="button" data-shift-mode="month" aria-pressed="true">Mes</button>
+              <button class="btn-ghost-sm" type="button" data-shift-mode="year" aria-pressed="false">Año</button>
+            </div>
+          </div>
+          <div class="flex-between mb-1">
+            <button class="btn-ghost-sm" type="button" data-shift-action="previous">‹ Anterior</button>
+            <strong id="shift-period-title" class="agenda-month-title"></strong>
+            <button class="btn-ghost-sm" type="button" data-shift-action="next">Siguiente ›</button>
+          </div>
+          <div id="shift-weekdays" class="cal-weekdays" aria-hidden="true">
+            <span>LUN</span><span>MAR</span><span>MIÉ</span><span>JUE</span><span>VIE</span><span>SÁB</span><span>DOM</span>
+          </div>
+          <div id="shift-calendar" class="turno-cal-grid" aria-label="Calendario de turnos"></div>
+        </div>
+
+        <div class="card turno-day-info-box">
+          <div class="flex-between mb-1">
+            <strong>Fecha seleccionada: <span id="shift-selected-date" class="agenda-selected-date"></span></strong>
+            <span id="shift-selected-shift" class="badge-blue"></span>
+          </div>
+          <label for="shift-override">Turno de esta fecha</label>
+          <select id="shift-override"></select>
+          <p class="muted">Las anotaciones son independientes y no sustituyen el turno asignado.</p>
+
+          <form id="shift-annotation-form" class="shift-annotation-form">
+            <label for="shift-annotation-category">Añadir asunto al día</label>
+            <div class="form-grid">
+              <select id="shift-annotation-category">
+                <option value="asuntos">Asuntos</option>
+                <option value="vacaciones">Vacaciones</option>
+                <option value="malestar">Enfermedad / malestar</option>
+                <option value="otro">Otro</option>
+              </select>
+              <input id="shift-annotation-note" type="text" maxlength="500" placeholder="Detalle opcional">
+            </div>
+            <button class="btn-primary-full mt-1" type="submit">＋ Añadir anotación</button>
+          </form>
+          <div id="shift-annotation-list" class="list-stack mt-1"></div>
+        </div>
+
+        <details class="card">
+          <summary>Configurar la cadencia automática</summary>
+          <form id="shift-cycle-form" class="mt-1">
+            <label for="shift-cycle-start">Fecha de inicio</label>
+            <input id="shift-cycle-start" type="date" required>
+            <label for="shift-cycle-sequence" class="mt-1">Secuencia de códigos, separados por comas</label>
+            <input id="shift-cycle-sequence" type="text" placeholder="M,M,T,T,N,N,L,L,L,L,L,L" required>
+            <button class="btn-primary-full mt-1" type="submit">Guardar cadencia</button>
+          </form>
+        </details>
+      </section>
+      <section id="intimate-panel" class="intimate-panel" hidden aria-labelledby="intimate-title">
+        <div class="card">
+          <div class="flex-between intimate-heading">
+            <div>
+              <h3 id="intimate-title">Ciclo íntimo</h3>
+              <p id="intimate-cycle-summary" class="muted" aria-live="polite"></p>
+            </div>
+            <details class="intimate-config">
+              <summary>Configurar ciclo</summary>
+              <form id="intimate-config-form" class="mt-1">
+                <label for="intimate-config-start">Último inicio de regla</label>
+                <input id="intimate-config-start" type="date" required>
+                <div class="form-grid mt-1">
+                  <div>
+                    <label for="intimate-config-cycle">Duración media del ciclo (días)</label>
+                    <input id="intimate-config-cycle" type="number" min="20" max="45" required>
+                  </div>
+                  <div>
+                    <label for="intimate-config-period">Duración de la regla (días)</label>
+                    <input id="intimate-config-period" type="number" min="1" max="10" required>
+                  </div>
+                </div>
+                <button class="btn-primary-full mt-1" type="submit">Guardar configuración</button>
+              </form>
+            </details>
+          </div>
+          <div id="intimate-roller" class="intimate-roller" aria-live="polite"></div>
+          <div class="flex-between mb-1">
+            <button class="btn-ghost-sm" type="button" data-intimate-action="previous-month">‹ Mes ant.</button>
+            <strong id="intimate-month-title" class="agenda-month-title"></strong>
+            <button class="btn-ghost-sm" type="button" data-intimate-action="next-month">Mes sig. ›</button>
+          </div>
+          <div class="cal-weekdays" aria-hidden="true">
+            <span>L</span><span>M</span><span>X</span><span>J</span><span>V</span><span>S</span><span>D</span>
+          </div>
+          <div id="intimate-calendar" class="intimate-calendar" aria-label="Calendario del ciclo íntimo"></div>
+          <div class="intimate-legend">
+            <span><i class="intimate-legend-dot regla"></i> Regla</span>
+            <span><i class="intimate-legend-dot folicular"></i> Folicular</span>
+            <span><i class="intimate-legend-dot ovulacion"></i> Ovulación</span>
+            <span><i class="intimate-legend-dot lutea"></i> Lútea</span>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="flex-between intimate-selected-heading">
+            <div>
+              <h3 id="intimate-selected-date"></h3>
+              <span id="intimate-selected-phase" class="intimate-phase-badge"></span>
+            </div>
+            <div class="intimate-day-actions">
+              <button id="intimate-toggle-encounter" class="btn-outline-full" type="button" data-intimate-action="toggle-encounter"></button>
+              <button id="intimate-toggle-rule" class="btn-outline-full" type="button" data-intimate-action="toggle-rule"></button>
+            </div>
+          </div>
+          <form id="intimate-note-form" class="mt-1">
+            <label for="intimate-note">Nota privada de este día</label>
+            <div class="voice-row">
+              <textarea id="intimate-note" rows="3" maxlength="500" placeholder="Añade una nota personal..."></textarea>
+              <button class="btn-mic" type="button" data-intimate-action="dictate-note" aria-label="Dictar nota íntima">🎤</button>
+            </div>
+            <button class="btn-primary-full mt-1" type="submit">Guardar nota</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <h3>Registrar actividad íntima</h3>
+          <form id="intimate-entry-form">
+            <div class="form-grid">
+              <div>
+                <label for="intimate-entry-type">Tipo</label>
+                <select id="intimate-entry-type">
+                  <option value="encuentro">Encuentro</option>
+                  <option value="rechazo">Rechazo</option>
+                </select>
+              </div>
+              <div id="intimate-quality-field">
+                <label for="intimate-entry-quality">Cómo fue</label>
+                <select id="intimate-entry-quality">
+                  <option value="Bien">Bien</option>
+                  <option value="Muy bien">Muy bien</option>
+                  <option value="Normal">Normal</option>
+                  <option value="Con prisas">Con prisas</option>
+                  <option value="Algo frío / distante">Algo frío / distante</option>
+                  <option value="Mal">Mal</option>
+                </select>
+              </div>
+              <div id="intimate-reason-field" hidden>
+                <label for="intimate-entry-reason">Motivo</label>
+                <select id="intimate-entry-reason">
+                  <option value="Cansancio">Cansancio</option>
+                  <option value="Estrés / agobio">Estrés / agobio</option>
+                  <option value="Sueño / tarde">Sueño / tarde</option>
+                  <option value="Sin ganas">Sin ganas</option>
+                  <option value="Rutina / falta de tiempo">Rutina / falta de tiempo</option>
+                  <option value="Otro / escribir abajo">Otro / escribir abajo</option>
+                </select>
+              </div>
+            </div>
+            <label id="intimate-custom-reason-field" class="mt-1" hidden for="intimate-custom-reason">Motivo personalizado
+              <input id="intimate-custom-reason" type="text" maxlength="160" placeholder="Escribe el motivo...">
+            </label>
+            <label for="intimate-entry-note" class="mt-1">Detalle opcional</label>
+            <input id="intimate-entry-note" type="text" maxlength="500" placeholder="Nota breve...">
+            <button class="btn-primary-full mt-1" type="submit">Guardar registro</button>
+          </form>
+        </div>
+
+        <div class="card">
+          <div class="flex-between intimate-stats-heading">
+            <h3>Estadísticas e historial</h3>
+            <label for="intimate-period">Periodo
+              <select id="intimate-period">
+                <option value="semana">Esta semana</option>
+                <option value="mes" selected>Este mes</option>
+                <option value="ano">Este año</option>
+                <option value="todo">Todo</option>
+                <option value="rango">Rango personalizado</option>
+              </select>
+            </label>
+          </div>
+          <div id="intimate-range" class="form-grid intimate-range" hidden>
+            <label for="intimate-range-start">Desde<input id="intimate-range-start" type="date"></label>
+            <label for="intimate-range-end">Hasta<input id="intimate-range-end" type="date"></label>
+          </div>
+          <div id="intimate-kpis" class="kpi-row mt-1" aria-live="polite"></div>
+          <div class="list-stack mt-1">
+            <div id="intimate-quality-breakdown"></div>
+            <div id="intimate-reason-breakdown"></div>
+          </div>
+          <h4 class="mt-1">Historial</h4>
+          <div id="intimate-history" class="list-stack"></div>
+        </div>
+      </section>
+      <p class="migration-note">Íntimo integra en una sola vista el calendario del ciclo, las notas y el historial de actividad.</p>
+    </section>
+
+    <section class="view" id="view-informe" data-screen="informe" aria-labelledby="informe-title">
+      <h2 id="informe-title">Informe global 📊</h2>
+      <div class="card">
+        <div id="report-kpis" class="kpi-row" aria-live="polite"></div>
+        <h4 class="mt-1">Entrenamientos últimos 7 días</h4>
+        <div id="report-week-strip" class="week-strip"></div>
+        <div id="report-bar-chart" class="bar-chart" aria-label="Sesiones por día"></div>
+      </div>
+
+      <div class="card">
+        <h3>Frecuencia muscular y equilibrio</h3>
+        <div id="report-muscles" class="report-muscles"></div>
+        <div id="report-balance" class="alert-box mt-1" role="status"></div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between">
+          <div>
+            <h3>Mi peso</h3>
+            <strong id="report-current-weight" class="report-current-weight">-- kg</strong>
+          </div>
+          <button class="btn-pill" type="button" data-report-action="open-weight">＋ Registrar</button>
+        </div>
+        <div id="report-weight-chart" class="report-weight-chart mt-1"></div>
+      </div>
+
+      <div class="card">
+        <div class="flex-between report-history-heading">
+          <h3>Historial de sesiones</h3>
+          <small id="report-history-count" class="muted"></small>
+        </div>
+        <form id="report-filter-form" class="report-filters">
+          <input id="report-search" type="search" placeholder="Buscar sesiones..." autocomplete="off" aria-label="Buscar sesiones">
+          <select id="report-discipline" aria-label="Filtrar por disciplina">
+            <option value="">Todas las disciplinas</option>
+          </select>
+          <label>Desde<input id="report-from" type="date"></label>
+          <label>Hasta<input id="report-to" type="date"></label>
+          <button class="btn-primary-full" type="submit">Filtrar</button>
+          <button class="btn-outline-full" type="button" data-report-action="clear-filters">Limpiar filtros</button>
+        </form>
+        <div id="report-history-list" class="list-stack mt-1"></div>
+      </div>
+
+      <p class="migration-note">
+        El historial se consulta desde el almacenamiento local. La exportación e importación de copias se migrarán en otra etapa.
+      </p>
+
+      <dialog id="report-weight-dialog" class="editor-dialog" aria-labelledby="report-weight-title">
+        <form id="report-weight-form">
+          <div class="flex-between">
+            <h2 id="report-weight-title">Registrar peso</h2>
+            <button class="btn-ghost-sm" type="button" data-report-action="close-weight">Cerrar ✕</button>
+          </div>
+          <label for="report-weight-value">Peso actual (kg)</label>
+          <input id="report-weight-value" type="number" min="0.1" step="0.1" required>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-primary-full" type="submit">Guardar registro</button>
+            <button class="btn-outline-full" type="button" data-report-action="close-weight">Cancelar</button>
+          </div>
+        </form>
+      </dialog>
+
+      <dialog id="report-session-dialog" class="editor-dialog" aria-labelledby="report-session-title">
+        <div class="flex-between">
+          <h2 id="report-session-title">Sesión</h2>
+          <button class="btn-ghost-sm" type="button" data-report-action="close-session">Cerrar ✕</button>
+        </div>
+        <div id="report-session-body"></div>
+      </dialog>
+    </section>
+  </main>
+
+  <nav class="bottom-nav" aria-label="Navegación principal">
+    <button class="nav-item active" type="button" data-navigate="inicio" aria-current="page">
+      <span aria-hidden="true">🏠</span><small>Inicio</small>
+    </button>
+    <button class="nav-item" type="button" data-navigate="ejercicios">
+      <span aria-hidden="true">📋</span><small>Ejercicios</small>
+    </button>
+    <button class="nav-item" type="button" data-navigate="mente">
+      <span aria-hidden="true">🫁</span><small>Mente</small>
+    </button>
+    <button class="nav-item" type="button" data-navigate="agenda">
+      <span aria-hidden="true">📅</span><small>Agenda</small>
+    </button>
+    <button class="nav-item" type="button" data-navigate="informe">
+      <span aria-hidden="true">📊</span><small>Informe</small>
+    </button>
+  </nav>
+</body>
+</html>
