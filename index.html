@@ -829,10 +829,20 @@
               <input id="breathing-hold-out" type="number" min="0" max="60" value="0">
             </label>
           </div>
+                    <div class="form-grid mt-1">
+            <label for="breathing-target-minutes">Duración programada (min, 0 = libre)
+              <input id="breathing-target-minutes" type="number" min="0" max="60" value="5">
+            </label>
+            <div style="display:flex;align-items:flex-end;">
+              <button id="breathing-voice-toggle" class="btn-outline-full" type="button" data-breathing-action="toggle-voice" aria-pressed="true">🔊 Voz activada</button>
+            </div>
+          </div>
+
           <div class="breathing-visual">
             <canvas id="breathing-canvas" width="600" height="190" aria-hidden="true"></canvas>
             <div id="breathing-phase-label" class="phase-badge" aria-live="polite">Pulsa Comenzar para seguir el ritmo</div>
             <div id="breathing-clock" class="timer-big" aria-live="off">00:00</div>
+            <div id="breathing-target-label" class="muted"></div>
           </div>
           <div class="btn-row-2 mt-1">
             <button id="breathing-toggle" class="btn-primary-full" type="button" data-breathing-action="toggle-timer">▶ Comenzar</button>
