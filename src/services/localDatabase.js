@@ -20,7 +20,7 @@ export function loadDatabase(storage = window.localStorage) {
   return database;
 }
 
-export function saveDatabase(database, storage = window.localStorage) {
+export function saveDatabase(database, storage = window.localStorage, options = {}) {
   if (!database || typeof database !== 'object' || Array.isArray(database)) {
     throw new TypeError('Solo se puede guardar un objeto de base de datos.');
   }
@@ -30,18 +30,23 @@ export function saveDatabase(database, storage = window.localStorage) {
     throw new Error('No se pudieron serializar los datos locales.');
   }
 
+  const sync = options.sync !== false;
   storage.setItem(DATABASE_KEY, serialized);
   window.dispatchEvent(new CustomEvent(DATABASE_CHANGED_EVENT, {
-    detail: { key: DATABASE_KEY }
+    detail: { key: DATABASE_KEY, sync }
   }));
 }
 
 export function subscribeToDatabaseChanges(onChange) {
   const handleLocalChange = (event) => {
-    if (event.detail?.key === DATABASE_KEY) onChange();
+    if (event.detail?.key === DATABASE_KEY) {
+      onChange({ sync: event.detail.sync !== false });
+    }
   };
   const handleOtherTabChange = (event) => {
-    if (event.key === DATABASE_KEY) onChange();
+    if (event.key === DATABASE_KEY) {
+      onChange({ sync: false });
+    }
   };
 
   window.addEventListener(DATABASE_CHANGED_EVENT, handleLocalChange);
