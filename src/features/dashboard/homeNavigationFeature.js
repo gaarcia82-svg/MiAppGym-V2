@@ -114,15 +114,22 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
   root.addEventListener('pointerdown', (event) => {
     const row = event.target.closest?.('.home-carousel');
     if (!row || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    drag = { row, x: event.clientX, scrollLeft: row.scrollLeft };
+    drag = { row, x: event.clientX, scrollLeft: row.scrollLeft, captured: false };
     dragged = false;
     row.classList.add('is-dragging');
-    row.setPointerCapture(event.pointerId);
   });
   // Mueve el contenido en sentido opuesto al puntero para simular arrastre natural.
   root.addEventListener('pointermove', (event) => {
     if (!drag) return;
-    if (Math.abs(event.clientX - drag.x) > 7) dragged = true;
+    if (Math.abs(event.clientX - drag.x) > 7) {
+      dragged = true;
+      // Capturar solo tras iniciar un arrastre. Capturar al hacer pointerdown
+      // retargetea también el clic normal al carrusel e impide activar su tarjeta.
+      if (!drag.captured) {
+        drag.row.setPointerCapture(event.pointerId);
+        drag.captured = true;
+      }
+    }
     drag.row.scrollLeft = drag.scrollLeft - (event.clientX - drag.x);
   });
   // Tanto al soltar como al cancelarse el gesto, se limpia el estado visual y lógico.
