@@ -1015,7 +1015,7 @@
 }
 
 .intimo-roller-svg {
-  height: 118px;
+  height: 140px;
 }
 
 .intimate-calendar {
@@ -1435,3 +1435,14 @@
     justify-content: flex-end;
   }
 }
+/* Portada de módulos: carruseles de tarjetas táctiles y navegables. */
+.home-category { margin-top: 1.15rem; }
+.home-category .section-header { margin-top: 0; align-items: end; }
+.home-kicker { display: block; margin-bottom: 0.15rem; color: var(--primary); font-size: 0.64rem; font-weight: 800; letter-spacing: 0.12em; }
+.home-carousel { padding: 0.15rem 0.1rem 0.75rem; cursor: grab; touch-action: pan-x; }
+.home-carousel.is-dragging { cursor: grabbing; scroll-snap-type: none; }
+.home-carousel .visual-card { appearance: none; border: 0; text-align: left; font: inherit; height: 190px; }
+.home-carousel .visual-card:focus-visible { outline: 3px solid var(--primary); outline-offset: 3px; }
+.home-carousel .card-art { display: flex; align-items: center; justify-content: center; font-size: 1.65rem; }
+.home-carousel .card-body { display: block; }
+.home-shortcuts { margin-bottom: 0.2rem; }
