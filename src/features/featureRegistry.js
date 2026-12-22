@@ -1,3 +1,6 @@
+/**
+ * Composition root: crea funcionalidades, inyecta servicios y ordena los renderizadores.
+ */
 import { getDashboardStats } from '../domain/dashboard.js';
 import { createAgendaFeature } from './agenda/agendaFeature.js';
 import { createAnatomyFeature } from './anatomy/anatomyFeature.js';

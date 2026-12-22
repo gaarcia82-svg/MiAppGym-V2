@@ -1,3 +1,6 @@
+/**
+ * Conecta la base local con Firebase; est? integrado desde el punto de entrada.
+ */
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js';
 import {
   doc,

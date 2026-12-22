@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra anatomy, seg?n el nombre del modulo.
+ */
 export const ANATOMY_CARDS = [
   { id: 'anat_piriforme', nombre: 'Piriforme', nombreEn: 'Piriformis', region: 'Cadera', grupoApp: 'Cadena Posterior', origen: 'Cara anterior del sacro', insercion: 'Borde superior del trocánter mayor del fémur', funcion: 'Rotación externa, abducción y extensión de la cadera' },
   { id: 'anat_gluteo_menor', nombre: 'Glúteo menor', nombreEn: 'Gluteus minimus', region: 'Cadera', grupoApp: 'Cadena Posterior', origen: 'Superficie externa del ilion (entre líneas glúteas anterior e inferior)', insercion: 'Trocánter mayor del fémur', funcion: 'Abducción de cadera, rotación interna (fibras anteriores) y estabilidad en el plano frontal' },

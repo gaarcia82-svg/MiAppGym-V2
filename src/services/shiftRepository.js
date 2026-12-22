@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra shift, seg?n el nombre del modulo.
+ */
 import {
   assertShiftDate,
   readShiftData,

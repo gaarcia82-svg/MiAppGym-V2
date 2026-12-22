@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra routines, seg?n el nombre del modulo.
+ */
 import { normalizeText } from '../../domain/text.js';
 import { createButton } from '../../ui/dom.js';
 
@@ -44,6 +47,7 @@ function makeSelectField(labelText, fieldName, options, selectedValue) {
   return label;
 }
 
+/** Crea create Routines Feature; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function createRoutinesFeature({ getTrainingData, saveTrainingData, startWorkout, runAction }) {
   const root = document.querySelector('[data-screen="rutinas"]');
   const list = document.getElementById('routine-list');

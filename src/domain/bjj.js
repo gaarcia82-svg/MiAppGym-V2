@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra bjj, seg?n el nombre del modulo.
+ */
 import { BJJ_CURSOS_ES } from '../data/bjjCourses.js';
 
 /** Genera una clave estable compatible con el progreso guardado por la app anterior. */

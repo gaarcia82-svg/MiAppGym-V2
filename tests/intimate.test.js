@@ -1,3 +1,6 @@
+/**
+ * Pruebas automatizadas de intimate; comprueban reglas del dominio o persistencia del modulo homonimo en src/.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getIntimateView, getPhaseForDate, readIntimateData } from '../src/domain/intimate.js';

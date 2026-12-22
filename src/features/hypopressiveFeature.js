@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra hypopressive, seg?n el nombre del modulo.
+ */
 import { HIPO_EJERCICIOS, HIPO_PLAN_8_SEMANAS } from '../data/hypopressiveData.js';
 import { createElement } from '../ui/dom.js';
 

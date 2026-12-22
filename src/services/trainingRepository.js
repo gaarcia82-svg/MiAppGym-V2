@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra training, seg?n el nombre del modulo.
+ */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import {
   cloneDefaultExercises,
@@ -24,6 +27,7 @@ function copyRecords(records, property) {
   });
 }
 
+/** Carga load Training Data; ofrece este comportamiento a las funcionalidades que lo reciben desde el registro central. */
 export function loadTrainingData(database = loadDatabase()) {
   const source = database ?? {};
   const groups = [...readList(source, 'gruposMusculares', cloneDefaultGroups)];
@@ -54,6 +58,7 @@ export function loadTrainingData(database = loadDatabase()) {
   };
 }
 
+/** Guarda save Training Data; ofrece este comportamiento a las funcionalidades que lo reciben desde el registro central. */
 export function saveTrainingData(trainingData) {
   const currentDatabase = loadDatabase() ?? {};
   saveDatabase({

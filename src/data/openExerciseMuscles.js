@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de openExerciseMuscles; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 /** Grupos que entiende el repositorio público de ejercicios en español. */
 export const OPEN_EXERCISE_MUSCLES = [
   { id: 'ALL', label: '🌐 Todos los grupos' },

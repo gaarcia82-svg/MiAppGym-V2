@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra core, seg?n el nombre del modulo.
+ */
 import {
   CORE_LAYERS,
   CORE_QUIZ,

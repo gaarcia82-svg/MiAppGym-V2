@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra hypopressive, seg?n el nombre del modulo.
+ */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 
 /** Guarda el estado de una semana en hipoData y conserva el resto del bloque heredado. */

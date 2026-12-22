@@ -1,3 +1,6 @@
+/**
+ * Punto de entrada: carga la base, compone modulos, navega y reacciona a cambios.
+ */
 import { createFeatureRegistry } from './features/featureRegistry.js';
 import {
   loadDatabase,

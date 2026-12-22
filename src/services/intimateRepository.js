@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra intimate, seg?n el nombre del modulo.
+ */
 import { assertIntimateDate, readIntimateData } from '../domain/intimate.js';
 import { toLocalISODate } from '../domain/date.js';
 import { loadDatabase, saveDatabase } from './localDatabase.js';

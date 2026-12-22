@@ -1,3 +1,9 @@
+/**
+ * Genera tarjetas de acceso y controla carruseles, teclado y gestos de la portada.
+ */
+// Catálogo que alimenta las tarjetas de la portada. Cada tarjeta indica icono,
+// textos, pantalla de destino, variante visual y, cuando aplica, panel de «Mente».
+// Estos destinos deben coincidir con los nombres que entiende showScreen.
 const categories = [
   {
     id: 'body', title: 'Cuerpo y rendimiento', kicker: 'ENTRENA · PROGRESA',
@@ -42,7 +48,11 @@ const categories = [
 
 /** Portada de módulos: render y navegación aislados del shell de la aplicación. */
 export function createHomeNavigationFeature({ root, showScreen, selectMentePanel }) {
+  // Construye la portada a partir del catálogo anterior; el shell proporciona
+  // root (contenedor) y las funciones para navegar entre pantallas/paneles.
   function render() {
+    // Los estilos se limitan a esta portada para no afectar a otros módulos.
+    // El HTML se genera desde categories, evitando duplicar a mano las tarjetas.
     root.innerHTML = `<style>
       #home-navigation .home-category{margin-top:1.15rem}
       #home-navigation .home-category .section-header{margin-top:0;align-items:end}
@@ -72,28 +82,35 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
       </section>`).join('');
   }
 
+  // Delegación de clics: sirve tanto para las flechas de carrusel como para
+  // cualquier tarjeta, aunque render() reemplace todo el contenido del root.
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
+    // Las flechas desplazan el carrusel más cercano una fracción de su ancho.
     const arrow = event.target.closest('[data-home-scroll]');
     if (arrow) {
       const row = arrow.closest('.home-category')?.querySelector('.home-carousel');
       row?.scrollBy({ left: (arrow.dataset.homeScroll === 'next' ? 1 : -1) * Math.max(240, row.clientWidth * 0.78), behavior: 'smooth' });
       return;
     }
+    // Algunas tarjetas abren primero una subpestaña de Mente y luego la pantalla.
     const card = event.target.closest('[data-home-destination]');
     if (!card) return;
     if (card.dataset.homePanel) selectMentePanel(card.dataset.homePanel);
     showScreen(card.dataset.homeDestination);
   });
 
+  // Permite recorrer horizontalmente el carrusel con el teclado, además del ratón.
   root.addEventListener('keydown', (event) => {
     if (!event.target.closest?.('.home-carousel') || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
     event.preventDefault();
     event.target.closest('.home-carousel').scrollBy({ left: event.key === 'ArrowRight' ? 230 : -230, behavior: 'smooth' });
   });
 
+  // Estado temporal del gesto de arrastre. «dragged» permite distinguirlo de un clic.
   let drag = null;
   let dragged = false;
+  // Guarda la posición inicial al pulsar y captura el puntero para seguir el gesto.
   root.addEventListener('pointerdown', (event) => {
     const row = event.target.closest?.('.home-carousel');
     if (!row || (event.pointerType === 'mouse' && event.button !== 0)) return;
@@ -102,11 +119,13 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
     row.classList.add('is-dragging');
     row.setPointerCapture(event.pointerId);
   });
+  // Mueve el contenido en sentido opuesto al puntero para simular arrastre natural.
   root.addEventListener('pointermove', (event) => {
     if (!drag) return;
     if (Math.abs(event.clientX - drag.x) > 7) dragged = true;
     drag.row.scrollLeft = drag.scrollLeft - (event.clientX - drag.x);
   });
+  // Tanto al soltar como al cancelarse el gesto, se limpia el estado visual y lógico.
   root.addEventListener('pointerup', () => {
     drag?.row.classList.remove('is-dragging');
     drag = null;
@@ -115,6 +134,8 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
     drag?.row.classList.remove('is-dragging');
     drag = null;
   });
+  // Un arrastre termina sobre una tarjeta: se cancela ese clic para no navegar
+  // accidentalmente. La fase de captura permite frenarlo antes del manejador normal.
   root.addEventListener('click', (event) => {
     if (!dragged) return;
     event.preventDefault();
@@ -122,6 +143,7 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
     dragged = false;
   }, true);
 
+  // Deja la portada lista al crear la funcionalidad; se expone render para refrescarla.
   render();
   return { render };
 }

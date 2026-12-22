@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de trainingDefaults; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 export const DEFAULT_GROUPS = [
   'Empuje',
   'Tracción',
@@ -50,14 +53,17 @@ export const DEFAULT_ROUTINES = [
   }
 ];
 
+/** Gestiona clone Default Groups; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function cloneDefaultGroups() {
   return [...DEFAULT_GROUPS];
 }
 
+/** Gestiona clone Default Exercises; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function cloneDefaultExercises() {
   return DEFAULT_EXERCISES.map((exercise) => ({ ...exercise }));
 }
 
+/** Gestiona clone Default Routines; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function cloneDefaultRoutines() {
   return DEFAULT_ROUTINES.map((routine) => ({
     ...routine,

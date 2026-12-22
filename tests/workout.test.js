@@ -1,3 +1,6 @@
+/**
+ * Pruebas automatizadas de workout; comprueban reglas del dominio o persistencia del modulo homonimo en src/.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { calculateWorkoutSummary, createWorkoutRecord, formatWorkoutClock } from '../src/domain/workout.js';

@@ -1,0 +1,149 @@
+﻿# Mapa editable de MiAppGym V2
+
+> Documento de trabajo para aprender la estructura y anotar mejoras. Puedes editar directamente las tablas, las descripciones y las casillas de «Pendiente».
+
+## Alcance e inventario
+
+Conteo del árbol Git de esta versión: **96 archivos** (73 módulos JavaScript bajo `src/`, 18 archivos de pruebas, y 5 archivos de arranque/configuración: `index.html`, dos hojas CSS, `manifest.json` y `package.json`). No incluye imágenes ni otros recursos que viven fuera de este repositorio.
+
+La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`. El código se separa en datos (`data`), reglas de negocio (`domain`), interfaz (`features`), persistencia/integraciones (`services`) e infraestructura visual (`ui`). Las pruebas de `tests/` cubren principalmente dominio y repositorios.
+
+## Archivos de la aplicación (73 módulos)
+
+| Archivo | Qué hace y con qué se relaciona |
+| --- | --- |
+| [`src/data/bjjCourses.js`](../../src/data/bjjCourses.js) | Catálogo de cursos, bloques y lecciones de BJJ; domain/bjj.js y la feature BJJ lo usan para presentar formación y avance. |
+| [`src/data/coreExercises.js`](../../src/data/coreExercises.js) | Biblioteca inicial de ejercicios de core; domain/core.js la combina con los ejercicios personalizados guardados. |
+| [`src/data/coreRoutines.js`](../../src/data/coreRoutines.js) | Rutinas de core incluidas de serie; domain/coreTraining.js las presenta junto a las rutinas del usuario. |
+| [`src/data/fasciaCatalog.js`](../../src/data/fasciaCatalog.js) | Catálogo educativo de prácticas, sesiones y autoevaluación de fascia; lo consume la feature de fascia. |
+| [`src/data/hypopressiveData.js`](../../src/data/hypopressiveData.js) | Material de aprendizaje y posturas de hipopresivos; la feature lo muestra y services guarda el progreso. |
+| [`src/data/openExerciseMuscles.js`](../../src/data/openExerciseMuscles.js) | Relación entre ejercicios de la biblioteca abierta y músculos; ayuda a filtrar/etiquetar resultados. |
+| [`src/data/trainingDefaults.js`](../../src/data/trainingDefaults.js) | Valores de respaldo para grupos, catálogo y rutinas de fuerza; trainingRepository los usa si faltan datos locales. |
+| [`src/data/wods.js`](../../src/data/wods.js) | Catálogo inicial de WODs y ejercicios funcionales que domain/wods.js normaliza para la pantalla. |
+| [`src/domain/agenda.js`](../../src/domain/agenda.js) | Reglas y transformaciones de negocio de agenda; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/anatomy.js`](../../src/domain/anatomy.js) | Reglas y transformaciones de negocio de anatomy; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/bjj.js`](../../src/domain/bjj.js) | Reglas y transformaciones de negocio de bjj; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/breathing.js`](../../src/domain/breathing.js) | Reglas y transformaciones de negocio de breathing; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/core.js`](../../src/domain/core.js) | Reglas y transformaciones de negocio de core; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/coreTraining.js`](../../src/domain/coreTraining.js) | Reglas y transformaciones de negocio de coreTraining; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/coreVideos.js`](../../src/domain/coreVideos.js) | Reglas y transformaciones de negocio de coreVideos; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/dashboard.js`](../../src/domain/dashboard.js) | Reglas y transformaciones de negocio de dashboard; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/date.js`](../../src/domain/date.js) | Reglas y transformaciones de negocio de date; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/diary.js`](../../src/domain/diary.js) | Reglas y transformaciones de negocio de diary; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/intimate.js`](../../src/domain/intimate.js) | Reglas y transformaciones de negocio de intimate; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/report.js`](../../src/domain/report.js) | Reglas y transformaciones de negocio de report; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/shifts.js`](../../src/domain/shifts.js) | Reglas y transformaciones de negocio de shifts; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/study.js`](../../src/domain/study.js) | Reglas y transformaciones de negocio de study; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/text.js`](../../src/domain/text.js) | Reglas y transformaciones de negocio de text; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/wods.js`](../../src/domain/wods.js) | Reglas y transformaciones de negocio de wods; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/workout.js`](../../src/domain/workout.js) | Reglas y transformaciones de negocio de workout; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/features/agenda/agendaFeature.js`](../../src/features/agenda/agendaFeature.js) | Interfaz y eventos del modulo agendaFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/anatomy/anatomyFeature.js`](../../src/features/anatomy/anatomyFeature.js) | Interfaz y eventos del modulo anatomyFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/bjj/bjjFeature.js`](../../src/features/bjj/bjjFeature.js) | Interfaz y eventos del modulo bjjFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/breathing/breathingFeature.js`](../../src/features/breathing/breathingFeature.js) | Interfaz y eventos del modulo breathingFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/catalog/catalogFeature.js`](../../src/features/catalog/catalogFeature.js) | Interfaz y eventos del modulo catalogFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/core/coreFeature.js`](../../src/features/core/coreFeature.js) | Interfaz y eventos del modulo coreFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/core/coreTrainingFeature.js`](../../src/features/core/coreTrainingFeature.js) | Interfaz y eventos del modulo coreTrainingFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/dashboard/homeNavigationFeature.js`](../../src/features/dashboard/homeNavigationFeature.js) | Crea las categorias de portada y sus tarjetas; usa navegacion y seleccion de panel de Mente recibidas del registro. |
+| [`src/features/dashboard/renderDashboard.js`](../../src/features/dashboard/renderDashboard.js) | Renderiza las estadísticas que calcula domain/dashboard.js. |
+| [`src/features/diary/diaryFeature.js`](../../src/features/diary/diaryFeature.js) | Interfaz y eventos del modulo diaryFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/fasciaFeature.js`](../../src/features/fasciaFeature.js) | Interfaz y eventos del modulo fasciaFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/featureRegistry.js`](../../src/features/featureRegistry.js) | Composition root: importa cada feature y repositorio, inyecta dependencias y centraliza el renderizado. |
+| [`src/features/hypopressiveFeature.js`](../../src/features/hypopressiveFeature.js) | Interfaz y eventos del modulo hypopressiveFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/intimate/intimateFeature.js`](../../src/features/intimate/intimateFeature.js) | Interfaz y eventos del modulo intimateFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/mindNavigationFeature.js`](../../src/features/mindNavigationFeature.js) | Interfaz y eventos del modulo mindNavigationFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/report/reportFeature.js`](../../src/features/report/reportFeature.js) | Interfaz y eventos del modulo reportFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/routines/routinesFeature.js`](../../src/features/routines/routinesFeature.js) | Interfaz y eventos del modulo routinesFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/shifts/shiftsFeature.js`](../../src/features/shifts/shiftsFeature.js) | Interfaz y eventos del modulo shiftsFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/study/studyFeature.js`](../../src/features/study/studyFeature.js) | Interfaz y eventos del modulo studyFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/themeFeature.js`](../../src/features/themeFeature.js) | Interfaz y eventos del modulo themeFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/wodsFeature.js`](../../src/features/wodsFeature.js) | Interfaz y eventos del modulo wodsFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/workout/workoutFeature.js`](../../src/features/workout/workoutFeature.js) | Interfaz y eventos del modulo workoutFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/main.js`](../../src/main.js) | Arranca la app: lee la base local, crea el registro de funcionalidades, conecta tema/navegacion y vuelve a renderizar cuando cambia el almacenamiento. |
+| [`src/services/agendaRepository.js`](../../src/services/agendaRepository.js) | Crea, actualiza y elimina recordatorios en la base local; agendaFeature.js lo recibe por inyección. |
+| [`src/services/anatomyRepository.js`](../../src/services/anatomyRepository.js) | Guarda y borra tarjetas anatómicas y sus fotos; anatomyFeature.js lo usa para persistir cambios. |
+| [`src/services/bjjRepository.js`](../../src/services/bjjRepository.js) | Persiste progreso, técnicas, clases y prácticas de BJJ; bjjFeature.js conecta estas acciones con la interfaz. |
+| [`src/services/breathingRepository.js`](../../src/services/breathingRepository.js) | Guarda sesiones respiratorias y las añade al historial general; breathingFeature.js solicita el guardado. |
+| [`src/services/coreRepository.js`](../../src/services/coreRepository.js) | Persiste pruebas, ejercicios, vídeos, fotos, rutinas y sesiones de core sobre la base local. |
+| [`src/services/diaryRepository.js`](../../src/services/diaryRepository.js) | Añade y consulta entradas del Diario; diaryFeature.js se lo proporciona al formulario. |
+| [`src/services/dictation.js`](../../src/services/dictation.js) | Servicio de dictado de voz reutilizable por formularios como Diario e Intimo. |
+| [`src/services/fasciaRepository.js`](../../src/services/fasciaRepository.js) | Guarda prácticas, entradas y favoritos del diario de fascia. |
+| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Adaptador de sincronizaci?n remota con Firebase, coordinado desde main.js. |
+| [`src/services/hypopressiveRepository.js`](../../src/services/hypopressiveRepository.js) | Registra semanas y progreso del plan de hipopresivos en la base local. |
+| [`src/services/intervalTicker.js`](../../src/services/intervalTicker.js) | Gestiona ticks de temporizadores y limpieza para modulos con intervalos. |
+| [`src/services/intimateRepository.js`](../../src/services/intimateRepository.js) | Persiste ciclo, notas y registros privados; intimateFeature.js utiliza sus operaciones. |
+| [`src/services/localDatabase.js`](../../src/services/localDatabase.js) | Abstrae lectura/escritura y avisos de cambio del almacenamiento local; es la base de los repositorios. |
+| [`src/services/openExerciseLibrary.js`](../../src/services/openExerciseLibrary.js) | Busca y descarga imágenes de la biblioteca abierta para el catálogo de ejercicios. |
+| [`src/services/reportRepository.js`](../../src/services/reportRepository.js) | Guarda registros de peso y entrega datos locales al módulo de informes. |
+| [`src/services/sessionRepository.js`](../../src/services/sessionRepository.js) | Ayudantes de persistencia compartidos para el historial de sesiones. |
+| [`src/services/shiftRepository.js`](../../src/services/shiftRepository.js) | Guarda ciclos, cambios puntuales y anotaciones del calendario de turnos. |
+| [`src/services/speech.js`](../../src/services/speech.js) | Servicio de síntesis de voz del navegador para instrucciones habladas. |
+| [`src/services/studyRepository.js`](../../src/services/studyRepository.js) | Guarda bloques de estudio y los incorpora al historial de actividad. |
+| [`src/services/trainingRepository.js`](../../src/services/trainingRepository.js) | Lee y guarda grupos, ejercicios, rutinas y pesos, conservando el resto de la base. |
+| [`src/services/wodsRepository.js`](../../src/services/wodsRepository.js) | Gestiona WODs personalizados, intentos y fotos asociadas. |
+| [`src/services/workoutRepository.js`](../../src/services/workoutRepository.js) | Guarda entrenamientos completados y métricas de rutina en la base e historial. |
+| [`src/ui/actionRunner.js`](../../src/ui/actionRunner.js) | Ejecuta acciones de interfaz y canaliza errores a la capa que los presenta. |
+| [`src/ui/dom.js`](../../src/ui/dom.js) | Ayudantes compartidos para crear nodos y botones DOM desde las features. |
+| [`src/ui/navigation.js`](../../src/ui/navigation.js) | Conecta los controles de navegacion con las pantallas del HTML. |
+
+## Pruebas automatizadas (18 archivos)
+
+| Archivo | Qué comprueba |
+| --- | --- |
+| [`tests/agenda.test.js`](../../tests/agenda.test.js) | Pruebas del modulo `agenda`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/anatomy.test.js`](../../tests/anatomy.test.js) | Pruebas del modulo `anatomy`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/bjjRepository.test.js`](../../tests/bjjRepository.test.js) | Pruebas del modulo `bjjRepository`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/bodyworkRepository.test.js`](../../tests/bodyworkRepository.test.js) | Pruebas del modulo `bodyworkRepository`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/breathing.test.js`](../../tests/breathing.test.js) | Pruebas del modulo `breathing`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/core.test.js`](../../tests/core.test.js) | Pruebas del modulo `core`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/coreRepository.test.js`](../../tests/coreRepository.test.js) | Pruebas del modulo `coreRepository`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/coreTraining.test.js`](../../tests/coreTraining.test.js) | Pruebas del modulo `coreTraining`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/dashboard.test.js`](../../tests/dashboard.test.js) | Pruebas del modulo `dashboard`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/diaryRepository.test.js`](../../tests/diaryRepository.test.js) | Pruebas del modulo `diaryRepository`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/intimate.test.js`](../../tests/intimate.test.js) | Pruebas del modulo `intimate`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/openExerciseLibrary.test.js`](../../tests/openExerciseLibrary.test.js) | Pruebas del modulo `openExerciseLibrary`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/report.test.js`](../../tests/report.test.js) | Pruebas del modulo `report`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/shifts.test.js`](../../tests/shifts.test.js) | Pruebas del modulo `shifts`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/study.test.js`](../../tests/study.test.js) | Pruebas del modulo `study`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/trainingRepository.test.js`](../../tests/trainingRepository.test.js) | Pruebas del modulo `trainingRepository`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/wodsRepository.test.js`](../../tests/wodsRepository.test.js) | Pruebas del modulo `wodsRepository`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+| [`tests/workout.test.js`](../../tests/workout.test.js) | Pruebas del modulo `workout`; cubren sus reglas de dominio y/o operaciones del repositorio. |
+
+## Archivos de arranque y configuración
+
+| Archivo | Función |
+| --- | --- |
+| [`index.html`](../../index.html) | Estructura de las pantallas y contenedores de la interfaz; carga el manifiesto, CSS y `src/main.js`. |
+| [`estilos.css`](../../estilos.css) | Estilos base y componentes generales que consume el HTML. |
+| [`styles.css`](../../styles.css) | Estilos adicionales de pantallas/componentes; también está enlazado desde `index.html`. |
+| [`manifest.json`](../../manifest.json) | Metadatos de instalación como aplicación web progresiva (nombre, inicio y colores). |
+| [`package.json`](../../package.json) | Configura módulos ES y el comando `npm test` con el runner integrado de Node. |
+
+## Relaciones principales
+
+```text
+index.html → src/main.js → featureRegistry.js → features/
+                                  ├→ domain/ (reglas de negocio)
+                                  ├→ services/ (persistencia e integraciones)
+                                  └→ ui/ (ayudantes comunes)
+data/ → domain/ → features/; services/ lee/escribe la base local
+```
+
+La interfaz depende de `featureRegistry.js` para recibir funciones de guardado y lectura, en vez de acoplarse directamente a cada repositorio. Los módulos de `domain/` idealmente no manipulan el DOM ni acceden al almacenamiento.
+
+## Mejoras que quiero estudiar (editable)
+
+Marca o reescribe estas ideas según tu prioridad:
+
+- [ ] **Revisar el arranque HTML:** `index.html` parece declarar dos veces el mismo `theme-color` y cargar dos veces `src/main.js`; confirmar cuál sobra y retirar duplicados.
+- [ ] **Unificar estilos:** decidir si `estilos.css` y `styles.css` deben seguir separados; ambos se cargan hoy.
+- [ ] **Clarificar sincronización:** `main.js` importa `firebaseSync.js`; documentar qué modo usa realmente la app y asegurar que la interfaz refleje con precisión el estado local/nube.
+- [ ] **Copias de seguridad:** comprobar que exportación/restauración incluya todas las claves y datos que se desean conservar.
+- [ ] **Cobertura:** ampliar pruebas de interfaz y de errores de persistencia, manteniendo casos para compatibilidad con datos antiguos.
+- [ ] **Accesibilidad:** revisar foco, etiquetas, teclado y anuncios de estado en todos los módulos.
+- [ ] **Documentar contratos de datos:** añadir ejemplos de estructura para cada sección almacenada y cómo se migra sin perder campos desconocidos.
+- [ ] **Prioridad personal:** escribe aquí qué mejora quieres hacer primero y por qué.
+
+## Cosas fuera de este árbol
+
+`ArchivosAntiguos/` contiene el código legado y `biblioteca/` contiene recursos de la app anterior. La carpeta paralela `app-v2/` está fuera de este repositorio y difiere de esta copia en varios archivos; la documentación existente la describe como una versión en desarrollo. **No se ha movido ni borrado nada de esas carpetas**, porque no se ha confirmado si todavía se usa para comparar, desplegar o recuperar funcionalidades. Antes de archivarla, conviene decidir si `MiAppGym-V2/` es ya la única versión activa.

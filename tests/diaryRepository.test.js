@@ -1,3 +1,6 @@
+/**
+ * Pruebas automatizadas de diary (repositorio); comprueban reglas del dominio o persistencia del modulo homonimo en src/.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { addDiaryEntry } from '../src/services/diaryRepository.js';

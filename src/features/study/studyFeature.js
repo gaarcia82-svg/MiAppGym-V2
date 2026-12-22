@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra study, seg?n el nombre del modulo.
+ */
 import { formatStudyClock, readStudyHistory, STUDY_PRESETS } from '../../domain/study.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { createButton, createElement } from '../../ui/dom.js';

@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de coreExercises; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 /** Catálogo base migrado del módulo original de Core. */
 export const CORE_BASE_EXERCISES = [
   // --- 1. TRANSVERSO Y CONTROL PROFUNDO ---

@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra catalog, seg?n el nombre del modulo.
+ */
 import { matchesSearch, normalizeText } from '../../domain/text.js';
 import { OPEN_EXERCISE_MUSCLES } from '../../data/openExerciseMuscles.js';
 import { createButton } from '../../ui/dom.js';
@@ -23,6 +26,7 @@ function imageSourceForApp(source) {
   return value;
 }
 
+/** Crea create Catalog Feature; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function createCatalogFeature({
   getTrainingData,
   saveTrainingData,

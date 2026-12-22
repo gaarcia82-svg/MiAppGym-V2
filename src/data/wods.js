@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de wods; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 // ============================================================================
 // WODS_DATOS.JS - Glosario, Enciclopedia (49 ejercicios con consejos y escalado)
 // y los 42 WODs completos (21 Chicas + 21 Héroes) de tu carpeta.

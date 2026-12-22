@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra diary, seg?n el nombre del modulo.
+ */
 /** Valida y devuelve las entradas del diario sin modificar los datos locales. */
 export function readDiaryEntries(database) {
   const entries = database?.diario;

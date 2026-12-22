@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra workout, seg?n el nombre del modulo.
+ */
 function asNumber(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -15,11 +18,13 @@ function localDateParts(date) {
   };
 }
 
+/** Formatea format Workout Clock; aplica las reglas de negocio del dominio y la usan las funcionalidades o repositorios relacionados. */
 export function formatWorkoutClock(seconds) {
   const total = Math.max(0, Math.floor(asNumber(seconds)));
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** Calcula calculate Workout Summary; aplica las reglas de negocio del dominio y la usan las funcionalidades o repositorios relacionados. */
 export function calculateWorkoutSummary(exercises) {
   let volume = 0;
   const muscles = {};
@@ -40,6 +45,7 @@ export function calculateWorkoutSummary(exercises) {
   return { volume, muscles };
 }
 
+/** Crea create Workout Record; aplica las reglas de negocio del dominio y la usan las funcionalidades o repositorios relacionados. */
 export function createWorkoutRecord(workout, date = new Date()) {
   const { date: sessionDate, time } = localDateParts(date);
   const { volume, muscles } = calculateWorkoutSummary(workout.exercises);

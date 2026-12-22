@@ -1,6 +1,10 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra report, seg?n el nombre del modulo.
+ */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import { toLocalISODate } from '../domain/date.js';
 
+/** A?ade add Weight Record; ofrece este comportamiento a las funcionalidades que lo reciben desde el registro central. */
 export function addWeightRecord({ kg, date = new Date() }) {
   const value = Number(kg);
   if (!Number.isFinite(value) || value <= 0) {

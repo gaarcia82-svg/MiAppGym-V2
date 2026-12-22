@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra workout, seg?n el nombre del modulo.
+ */
 import { createWorkoutRecord, formatWorkoutClock } from '../../domain/workout.js';
 import { normalizeText } from '../../domain/text.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
@@ -13,6 +16,7 @@ function timedDuration(value) {
   return Math.max(3, Math.floor(numberOr(value, 40)));
 }
 
+/** Crea create Workout Feature; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy, showScreen, runAction }) {
   const root = document.querySelector('[data-screen="entreno-vivo"]');
   const exercisesContainer = document.getElementById('live-exercises-container');

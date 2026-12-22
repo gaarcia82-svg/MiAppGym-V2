@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra diary, seg?n el nombre del modulo.
+ */
 import { readDiaryEntries } from '../domain/diary.js';
 import { toLocalISODate } from '../domain/date.js';
 import { loadDatabase, saveDatabase } from './localDatabase.js';

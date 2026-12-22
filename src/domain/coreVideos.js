@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra coreVideos, seg?n el nombre del modulo.
+ */
 /** Valida y normaliza un enlace guardado en la videoteca de Core. */
 export function normalizeCoreVideoLink(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {

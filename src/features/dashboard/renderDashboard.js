@@ -1,5 +1,9 @@
+/**
+ * Pinta las m?tricas de inicio calculadas por el dominio dashboard.
+ */
 import { formatVolume } from '../../domain/dashboard.js';
 
+/** Renderiza render Dashboard; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
 export function renderDashboard(container, stats) {
   container.innerHTML = `
     <div><strong>${stats.activityCount}</strong><span>Hoy Activ.</span></div>
