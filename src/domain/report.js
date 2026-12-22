@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra report, segun el nombre del modulo.
+ */
 import { toLocalISODate } from './date.js';
 
 function asNumber(value) {
@@ -19,6 +22,7 @@ function readRecords(database, property) {
   return value;
 }
 
+/** Calcula el conjunto de métricas e historiales que necesita la pantalla de informes. */
 export function getReportData(database, date = new Date()) {
   const sessions = readRecords(database, 'sesiones');
   const weights = readRecords(database, 'pesos').map((record) => {

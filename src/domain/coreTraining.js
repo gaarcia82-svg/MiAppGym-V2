@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra core (entrenamiento), segun el nombre del modulo.
+ */
 import { CORE_BASE_ROUTINES } from '../data/coreRoutines.js';
 import { readCoreLibraryData } from './core.js';
 import { toLocalISODate } from './date.js';

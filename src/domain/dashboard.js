@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra dashboard, segun el nombre del modulo.
+ */
 function toLocalISODate(date) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -10,6 +13,7 @@ function asNumber(value) {
   return Number.isFinite(number) ? number : 0;
 }
 
+/** Resume los datos locales en indicadores para la portada, como actividad y progreso reciente. */
 export function getDashboardStats(database, date = new Date()) {
   const storedSessions = database?.sesiones;
   const hasInvalidSessions = storedSessions !== undefined && !Array.isArray(storedSessions);
@@ -31,6 +35,7 @@ export function getDashboardStats(database, date = new Date()) {
   };
 }
 
+/** Presenta el volumen de entrenamiento en un formato legible para las tarjetas del resumen. */
 export function formatVolume(volume) {
   return volume > 1000
     ? `${(volume / 1000).toFixed(1)}K`

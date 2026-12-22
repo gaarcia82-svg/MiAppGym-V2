@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra agenda, segun el nombre del modulo.
+ */
 import { toLocalISODate } from './date.js';
 import { readDiaryEntries } from './diary.js';
 

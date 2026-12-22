@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra workout, segun el nombre del modulo.
+ */
 function asNumber(value) {
   const number = Number(value);
   return Number.isFinite(number) ? number : 0;
@@ -15,11 +18,13 @@ function localDateParts(date) {
   };
 }
 
+/** Convierte una duración en segundos al formato de reloj que muestra el entrenamiento. */
 export function formatWorkoutClock(seconds) {
   const total = Math.max(0, Math.floor(asNumber(seconds)));
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+/** Resume ejercicios, series y duración para mostrar o guardar una sesión terminada. */
 export function calculateWorkoutSummary(exercises) {
   let volume = 0;
   const muscles = {};
@@ -40,6 +45,7 @@ export function calculateWorkoutSummary(exercises) {
   return { volume, muscles };
 }
 
+/** Construye el registro persistible de una sesión a partir del entrenamiento completado. */
 export function createWorkoutRecord(workout, date = new Date()) {
   const { date: sessionDate, time } = localDateParts(date);
   const { volume, muscles } = calculateWorkoutSummary(workout.exercises);

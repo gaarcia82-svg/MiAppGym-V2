@@ -1,3 +1,6 @@
+/**
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra wods, segun el nombre del modulo.
+ */
 import { WODS_CATALOGO_DEFECTO, WODS_EJERCICIOS_BASE } from '../data/wods.js';
 
 export const WOD_FORMATS = ['AFAP / For Time', 'AMRAP', 'EMOM', 'Rondas + Descanso'];
