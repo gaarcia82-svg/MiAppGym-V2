@@ -17,6 +17,7 @@ import {
   signInWithGoogle,
   signOutFromFirebase
 } from './services/firebaseSync.js';
+import { reconcileAccountData } from './services/syncCoordinator.js';
 import { createThemeFeature } from './features/themeFeature.js';
 import { bindNavigation, showScreen } from './ui/navigation.js';
 
@@ -27,8 +28,10 @@ const authButton = document.querySelector('[data-auth-action="toggle"]');
 
 let activeUser = null;
 let connectedUserId = null;
+let connectingUserId = null;
 let stopCloudListener = null;
 let authGeneration = 0;
+let localWriteVersion = 0;
 
 /** Actualiza la etiqueta de estado en la cabecera. */
 function setSyncStatus(text) {
@@ -53,33 +56,35 @@ async function connectAccount(user) {
   const generation = ++authGeneration;
   activeUser = user;
   connectedUserId = null;
+  connectingUserId = user?.uid || null;
   stopCloudListener?.();
   stopCloudListener = null;
 
   if (!user) {
+    connectingUserId = null;
     setSyncStatus('☁️ Inicia sesión para sincronizar');
     return;
   }
 
   setSyncStatus('⏳ Vinculando dispositivos...');
   try {
-    const local = loadDatabase();
-    const remote = await pullDatabaseFromCloud(user);
+    const result = await reconcileAccountData(user, {
+      getLocalDatabase: loadDatabase,
+      getLocalVersion: () => localWriteVersion,
+      pullDatabase: pullDatabaseFromCloud,
+      pushDatabase: pushDatabaseToCloud,
+      hasSyncedAccount,
+      saveLocalDatabase: (database) => {
+        saveDatabase(database, window.localStorage, { sync: false });
+      },
+      markAccountSynced
+    });
     if (generation !== authGeneration) return;
 
-    if (remote && hasSyncedAccount(user.uid)) {
-      saveDatabase(remote.database, window.localStorage, { sync: false });
-      setSyncStatus('☁️ Sincronizado');
-    } else if (remote && local) {
-      await pushDatabaseToCloud(local, user);
+    if (result.action === 'upload') {
       setSyncStatus('☁️ Copia local subida');
-    } else if (remote) {
-      saveDatabase(remote.database, window.localStorage, { sync: false });
-      markAccountSynced(user.uid);
-      setSyncStatus('☁️ Datos descargados');
-    } else if (local) {
-      await pushDatabaseToCloud(local, user);
-      setSyncStatus('☁️ Copia local subida');
+    } else if (result.action === 'download') {
+      setSyncStatus('☁️ Datos sincronizados');
     } else {
       setSyncStatus('☁️ Cuenta conectada; sin datos aún');
     }
@@ -99,8 +104,24 @@ async function connectAccount(user) {
       }
     );
     connectedUserId = user.uid;
+    connectingUserId = null;
+    if (result.needsFlush) {
+      const database = loadDatabase();
+      if (database) {
+        setSyncStatus('⏳ Guardando los últimos cambios...');
+        pushDatabaseToCloud(database, user)
+          .then(() => {
+            if (activeUser?.uid === user.uid) setSyncStatus('☁️ Sincronizado');
+          })
+          .catch((error) => {
+            console.error('Error al guardar cambios locales pendientes:', error);
+            if (activeUser?.uid === user.uid) setSyncStatus('⚠️ Solo local (sin nube)');
+          });
+      }
+    }
   } catch (error) {
     if (generation !== authGeneration) return;
+    if (connectingUserId === user.uid) connectingUserId = null;
     console.error('Error al iniciar la sincronización con Firebase:', error);
     setSyncStatus('⚠️ No se pudo sincronizar');
   }
@@ -191,9 +212,11 @@ function clearActionError() {
 /** Actualiza todos los módulos y, si el cambio fue local, lo sube a Firebase. */
 function refresh(info = { sync: false }) {
   try {
+    if (info.sync) localWriteVersion += 1;
     renderCurrentData();
     if (info.sync && activeUser) {
       const user = activeUser;
+      if (connectingUserId === user.uid) return;
       const database = loadDatabase();
       if (database) {
         setSyncStatus('⏳ Guardando en la nube...');

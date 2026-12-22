@@ -10,7 +10,7 @@ La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`.
 
 ## Sincronización
 
-La persona inicia sesión con Google en los dispositivos que quiere vincular. Firestore conserva el puntero de revisión por UID y Cloud Storage contiene la base JSON privada de esa cuenta. Los cambios se guardan automáticamente y se escuchan en tiempo real; en el primer enlace de una instalación con copias local y remota, prevalece la local. Habilitar Google en Firebase Authentication, autorizar el dominio `gaarcia82-svg.github.io` y publicar las reglas de `firestore.rules` y `storage.rules` en Firebase Console. El documento antiguo compartido `miappgym_v2/principal` no se migra automáticamente.
+La persona inicia sesión con Google en los dispositivos que quiere vincular. Firestore conserva el puntero de revisión por UID y Cloud Storage contiene la base JSON privada de esa cuenta. Los cambios se guardan automáticamente y se escuchan en tiempo real; en el primer enlace de una instalación con copias local y remota, prevalece la local. Habilitar Google en Firebase Authentication, autorizar el dominio `gaarcia82-svg.github.io` y publicar las reglas de `firestore.rules` y `storage.rules` en Firebase Console. El preflight de Storage ya acepta el origen de GitHub Pages y `GET`/`POST`; si se restringe CORS en el bucket, conservar ese origen y esos métodos. El documento antiguo compartido `miappgym_v2/principal` no se migra automáticamente.
 
 ## Archivos de la aplicación (74 módulos)
 
