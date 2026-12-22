@@ -1,4 +1,4 @@
-const DATABASE_URL = 'https://miappgym-392ec-default-rtdb.europe-west1.firebasedatabase.app';
+const DATABASE_URL = 'https://miappgym-v2-default-rtdb.europe-west1.firebasedatabase.app';
 const CLIENT_ID_KEY = 'miappgym-v2:shared-sync-client-id';
 let clientId;
 
@@ -21,11 +21,6 @@ function getDatabaseUrl(accessCode, cacheBust = false) {
   return cacheBust ? `${url}?t=${Date.now()}` : url;
 }
 
-function getLegacyDatabaseUrl(accessCode) {
-  const code = String(accessCode || '').trim();
-  return `${DATABASE_URL}/${encodeURIComponent(code)}.json?shallow=true`;
-}
-
 function isDatabase(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
@@ -45,20 +40,7 @@ export async function pullSharedDatabase(accessCode) {
   if (!response.ok) {
     throw new Error(`Firebase no permitió leer los datos (${response.status}).`);
   }
-  const database = parseDatabase(await response.json());
-  if (database) return database;
-
-  const legacyResponse = await fetch(getLegacyDatabaseUrl(accessCode), {
-    cache: 'no-store'
-  });
-  if (!legacyResponse.ok) {
-    throw new Error(`Firebase no permitió validar el código (${legacyResponse.status}).`);
-  }
-  const legacyKeys = await legacyResponse.json();
-  if (!isDatabase(legacyKeys)) {
-    throw new Error('El código no coincide con la base compartida antigua.');
-  }
-  return null;
+  return parseDatabase(await response.json());
 }
 
 export async function pushSharedDatabase(accessCode, database) {
