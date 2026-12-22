@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de coreRoutines; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 /** Rutinas base del módulo Core, con los identificadores estables del catálogo. */
 export const CORE_BASE_ROUTINES = [
   {

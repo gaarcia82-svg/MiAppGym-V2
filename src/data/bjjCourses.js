@@ -1,4 +1,7 @@
-/** Cat?logo heredado de cursos y lecciones de BJJ. */
+/**
+ * Catalogo de datos predeterminados de bjjCourses; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
+/** Catalogo heredado de cursos y lecciones de BJJ. */
 export const BJJ_CURSOS_ES = [
   {
     "id": "bjj_c1",

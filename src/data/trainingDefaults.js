@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de trainingDefaults; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 export const DEFAULT_GROUPS = [
   'Empuje',
   'Tracción',
@@ -50,14 +53,17 @@ export const DEFAULT_ROUTINES = [
   }
 ];
 
+/** Copia profundamente los grupos predeterminados para que las modificaciones no alteren el catálogo base. */
 export function cloneDefaultGroups() {
   return [...DEFAULT_GROUPS];
 }
 
+/** Copia los ejercicios iniciales antes de combinarlos con el catálogo guardado por el usuario. */
 export function cloneDefaultExercises() {
   return DEFAULT_EXERCISES.map((exercise) => ({ ...exercise }));
 }
 
+/** Copia las rutinas iniciales para permitir editarlas sin mutar los valores predeterminados. */
 export function cloneDefaultRoutines() {
   return DEFAULT_ROUTINES.map((routine) => ({
     ...routine,

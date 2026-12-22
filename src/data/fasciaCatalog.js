@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de fasciaCatalog; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 // ============================================================================
 // FASCIA_DATOS.JS - Base de Datos de Liberación Miofascial y Cadenas
 // Fuentes integradas:

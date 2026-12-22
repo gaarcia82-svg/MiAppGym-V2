@@ -1,3 +1,6 @@
+/**
+ * Catalogo de datos predeterminados de hypopressiveData; lo importan los dominios o funcionalidades relacionados y no guarda datos del usuario.
+ */
 // ============================================================================
 // HIPO_DATOS.JS - Base de conocimiento de Hipopresivos (De 0 a Profesor)
 // Basado en "Ejercicios Hipopresivos. Mucho más que abdominales" (T. Rial & P. Pinsach)
