@@ -52,6 +52,7 @@ export function createCatalogFeature({
   let publicResultsLoaded = false;
   let publicVisibleLimit = 40;
   let publicSearchId = 0;
+  let startSoloWorkout = () => { throw new Error('El entrenamiento individual aún no está disponible.'); };
   const downloadingPublicImages = new Set();
   const failedPublicDownloads = new Set();
 
@@ -341,6 +342,8 @@ export function createCatalogFeature({
       const actions = document.createElement('div');
       actions.className = 'exercise-row-actions';
       actions.append(
+        createButton('▶ Reps', 'btn-pill', { 'data-catalog-action': 'run-solo', 'data-id': exercise.id, 'data-mode': 'reps', 'aria-label': `Realizar ${exercise.nombre} por repeticiones` }),
+        createButton('⏱ Tiempo', 'btn-ghost-sm', { 'data-catalog-action': 'run-solo', 'data-id': exercise.id, 'data-mode': 'tiempo', 'aria-label': `Realizar ${exercise.nombre} por tiempo` }),
         createButton('✎', 'btn-ghost-sm', {
           'data-catalog-action': 'edit-exercise',
           'data-id': exercise.id,
@@ -576,6 +579,7 @@ export function createCatalogFeature({
     if (action) {
       runAction(() => {
         if (action.dataset.catalogAction === 'new-exercise') openExerciseEditor();
+        if (action.dataset.catalogAction === 'run-solo') startSoloWorkout(action.dataset.id, action.dataset.mode);
         if (action.dataset.catalogAction === 'edit-exercise') openExerciseEditor(action.dataset.id);
         if (action.dataset.catalogAction === 'delete-exercise') {
           if (!window.confirm('¿Eliminar este ejercicio de tu lista?')) return;
@@ -625,6 +629,9 @@ export function createCatalogFeature({
       renderGroupList(data);
       setTab(activeTab);
     },
-    filterByMuscle
+    filterByMuscle,
+    setSoloWorkoutStarter(starter) {
+      startSoloWorkout = starter;
+    }
   };
 }

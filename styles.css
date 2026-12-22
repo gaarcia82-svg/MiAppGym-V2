@@ -7,6 +7,20 @@
   color: #166534;
   font-size: 0.7rem;
   font-weight: 700;
+  border: 0;
+  cursor: pointer;
+}
+
+.local-only-status:disabled { cursor: progress; opacity: 0.75; }
+.brand-badge { cursor: pointer; }
+.header-pill-button { white-space: nowrap; }
+.shift-split-label { align-self: flex-end; font-size: 0.58rem; font-weight: 800; line-height: 1; }
+.turno-day-cell.has-shift-split { position: relative; overflow: hidden; }
+.turno-day-cell.has-shift-split .turno-day-code { z-index: 1; }
+.turno-mini-cell.has-shift-split { font-weight: 800; }
+
+@media (max-width: 520px) {
+  .header-pill-button { padding-inline: 0.5rem; font-size: 0.7rem; }
 }
 
 .migration-note {

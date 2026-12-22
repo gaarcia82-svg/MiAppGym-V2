@@ -30,7 +30,10 @@ export function saveDatabase(database, storage = window.localStorage, options = 
     throw new TypeError('Solo se puede guardar un objeto de base de datos.');
   }
 
-  const serialized = JSON.stringify(database);
+  const persistedDatabase = options.sync === false
+    ? database
+    : { ...database, _ultimaActualizacion: Date.now() };
+  const serialized = JSON.stringify(persistedDatabase);
   if (typeof serialized !== 'string') {
     throw new Error('No se pudieron serializar los datos locales.');
   }

@@ -9,7 +9,7 @@ import {
 } from './services/localDatabase.js';
 import {
   listenToCloudDatabase,
-  pushDatabaseToCloud
+  synchronizeDatabase
 } from './services/firebaseSync.js';
 import { createThemeFeature } from './features/themeFeature.js';
 import { bindNavigation, showScreen } from './ui/navigation.js';
@@ -21,6 +21,26 @@ const statusLabel = document.querySelector('.local-only-status');
 /** Actualiza la etiqueta de estado en la cabecera. */
 function setSyncStatus(text) {
   if (statusLabel) statusLabel.textContent = text;
+}
+
+/** Envía al momento la base local a Firebase al pulsar la etiqueta verde. */
+async function syncNow() {
+  if (!statusLabel || statusLabel.disabled) return;
+  statusLabel.disabled = true;
+  setSyncStatus('⏳ Sincronizando…');
+  try {
+    const database = loadDatabase();
+    if (!database) throw new Error('No hay datos locales para sincronizar.');
+    const synchronized = await synchronizeDatabase(database);
+    if (synchronized !== database) saveDatabase(synchronized, window.localStorage, { sync: false });
+    renderCurrentData();
+    setSyncStatus('☁️ Sincronizado');
+  } catch (error) {
+    console.error('Error al sincronizar con Firebase:', error);
+    setSyncStatus('⚠️ Error al sincronizar');
+  } finally {
+    statusLabel.disabled = false;
+  }
 }
 
 /** Lee la base local y delega el renderizado a los módulos registrados. */
@@ -87,6 +107,7 @@ const featureRegistry = createFeatureRegistry({
 });
 
 bindNavigation(showScreen);
+statusLabel?.addEventListener('click', syncNow);
 showScreen('inicio');
 
 try {

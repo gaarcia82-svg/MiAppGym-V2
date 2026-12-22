@@ -444,6 +444,32 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     stopwatchTicker.start();
   }
 
+  /** Inicia una sesión aislada desde el catálogo, en modo de repeticiones o tiempo. */
+  function startSolo(exerciseId, mode = 'reps') {
+    const exercise = getTrainingData().exercises.find((item) => item.id === exerciseId);
+    if (!exercise) throw new Error('No se encontró el ejercicio seleccionado.');
+    if (workout) throw new Error('Ya hay un entrenamiento en curso.');
+    const timed = mode === 'tiempo';
+    const selectedExercise = { ...exercise, modo: timed ? 'tiempo' : (exercise.modo === 'unilateral' ? 'unilateral' : 'bilateral') };
+    workout = {
+      routineId: null,
+      name: `${exercise.nombre || 'Ejercicio'} · ejercicio suelto`,
+      elapsedSeconds: 0,
+      exercises: [{
+        ...selectedExercise,
+        sets: [{ done: false, peso: 0, reps: timed ? 40 : 10 }]
+      }]
+    };
+    document.getElementById('live-routine-name').textContent = workout.name;
+    stopwatch.textContent = '00:00';
+    document.body.classList.add('workout-active');
+    bottomNav.hidden = true;
+    speech.setEnabled(true);
+    render();
+    showScreen('entreno-vivo');
+    stopwatchTicker.start();
+  }
+
   root.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest('[data-live-action]');
@@ -512,5 +538,5 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     runAction(addCatalogExercise);
   });
 
-  return { start };
+  return { start, startSolo };
 }

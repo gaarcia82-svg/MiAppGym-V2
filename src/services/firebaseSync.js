@@ -5,6 +5,7 @@ import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.2/fireba
 import {
   doc,
   getFirestore,
+  getDoc,
   onSnapshot,
   setDoc
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js';
@@ -41,6 +42,18 @@ export async function pushDatabaseToCloud(database) {
     payload: JSON.stringify(database),
     updatedAt
   });
+}
+
+/** Elige la copia más reciente para que el botón manual sincronice en ambos sentidos. */
+export async function synchronizeDatabase(localDatabase) {
+  const snapshot = await getDoc(doc(getDb(), COLLECTION, DOCUMENT_ID));
+  const remote = snapshot.exists() ? snapshot.data() : null;
+  if (remote && typeof remote.payload === 'string' && Number(remote.updatedAt) > Number(localDatabase?._ultimaActualizacion || 0)) {
+    lastRemoteTimestamp = Number(remote.updatedAt);
+    return JSON.parse(remote.payload);
+  }
+  await pushDatabaseToCloud(localDatabase);
+  return localDatabase;
 }
 
 /** Escucha cambios desde otros dispositivos y avisa si hay datos más nuevos. */

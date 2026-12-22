@@ -21,6 +21,7 @@ import { createRoutinesFeature } from './routines/routinesFeature.js';
 import { createShiftsFeature } from './shifts/shiftsFeature.js';
 import { createStudyFeature } from './study/studyFeature.js';
 import { createWorkoutFeature } from './workout/workoutFeature.js';
+import { createPillsFeature } from './pillsFeature.js';
 import { createWodsFeature } from './wodsFeature.js';
 import { addAgendaReminder, deleteAgendaReminder, toggleAgendaReminder } from '../services/agendaRepository.js';
 import { addWeightRecord } from '../services/reportRepository.js';
@@ -137,6 +138,31 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     },
     showScreen,
     runAction
+  });
+  catalogFeature.setSoloWorkoutStarter(workoutFeature.startSolo);
+  createPillsFeature({
+    runAction,
+    savePill({ name, repetitions, minutes }) {
+      const now = new Date();
+      const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+      saveCompletedWorkout({
+        routineId: null,
+        session: {
+          id: Date.now(),
+          fecha: date,
+          hora: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+          disciplina: 'Píldora Rápida',
+          subtipo: 'Descanso activo',
+          nombre: `${repetitions} ${name}`,
+          minutos,
+          segundos: minutes * 60,
+          volumen: 0,
+          musculos: {},
+          valoracion: '',
+          notas: `${repetitions} repeticiones durante un descanso activo.`
+        }
+      });
+    }
   });
   const routinesFeature = createRoutinesFeature({
     getTrainingData,

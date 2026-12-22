@@ -74,18 +74,21 @@ export function createShiftsFeature({ saveOverride, saveCycle, addAnnotation, de
       }
 
       const palette = SHIFT_COLORS[day.shift.color] || SHIFT_COLORS.libre;
+      const marker = day.shift.annotations.find((entry) => entry.category === 'vacaciones' || entry.category === 'asuntos');
       const cell = createShiftButton('', 'select-date', `turno-day-cell${day.isToday ? ' today' : ''}${day.isSelected ? ' selected' : ''}`, {
         'data-date': day.date,
         'aria-label': `${day.date}, ${day.shift.nombre}${day.shift.annotations.length ? `, ${day.shift.annotations.length} anotaciones` : ''}`,
         'aria-pressed': String(day.isSelected)
       });
-      cell.style.backgroundColor = palette.background;
+      if (marker) {
+        const markerColor = marker.category === 'vacaciones' ? SHIFT_COLORS.vacaciones.background : SHIFT_COLORS.asunto.background;
+        cell.style.background = `linear-gradient(135deg, ${markerColor} 0 49%, ${palette.background} 51% 100%)`;
+        cell.classList.add('has-shift-split');
+      } else cell.style.backgroundColor = palette.background;
       cell.style.color = palette.foreground;
       cell.style.borderColor = palette.border;
-      cell.append(
-        createElement('span', 'turno-day-num', String(day.dayNumber)),
-        createElement('span', 'turno-day-code', day.shift.codigo)
-      );
+      cell.append(createElement('span', 'turno-day-num', String(day.dayNumber)), createElement('span', 'turno-day-code', day.shift.codigo));
+      if (marker) cell.append(createElement('span', 'shift-split-label', marker.category === 'vacaciones' ? 'Vac' : 'Asu'));
       if (day.shift.annotations.length) {
         cell.append(createElement('span', 'shift-annotation-count', String(day.shift.annotations.length)));
       }
@@ -111,12 +114,17 @@ export function createShiftsFeature({ saveOverride, saveCycle, addAnnotation, de
           return;
         }
         const palette = SHIFT_COLORS[day.shift.color] || SHIFT_COLORS.libre;
+        const marker = day.shift.annotations.find((entry) => entry.category === 'vacaciones' || entry.category === 'asuntos');
         const cell = createShiftButton(day.shift.codigo, 'select-date', 'turno-mini-cell', {
           'data-date': day.date,
           title: `${day.date}: ${day.shift.nombre}${day.shift.annotations.length ? ` · ${day.shift.annotations.length} anotaciones` : ''}`,
           'aria-label': `${day.date}, ${day.shift.nombre}`
         });
-        cell.style.backgroundColor = palette.background;
+        if (marker) {
+          const markerColor = marker.category === 'vacaciones' ? SHIFT_COLORS.vacaciones.background : SHIFT_COLORS.asunto.background;
+          cell.style.background = `linear-gradient(135deg, ${markerColor} 0 49%, ${palette.background} 51% 100%)`;
+          cell.classList.add('has-shift-split');
+        } else cell.style.backgroundColor = palette.background;
         cell.style.color = palette.foreground;
         if (day.shift.annotations.length) cell.classList.add('has-annotations');
         if (day.isToday) cell.classList.add('today');

@@ -16,13 +16,14 @@
 <body>
   <header class="topbar">
     <div class="brand">
-      <div class="brand-badge" aria-hidden="true">MG</div>
+      <button class="brand-badge" type="button" data-navigate="inicio" aria-label="Ir al inicio">MG</button>
       <div>
         <h1>MiAppGym</h1>
-        <span class="local-only-status">Solo en este dispositivo</span>
+        <button class="local-only-status" type="button" data-action="sync-now" title="Pulsa para sincronizar ahora">Solo en este dispositivo</button>
       </div>
     </div>
     <div class="topbar-actions">
+      <button class="btn-pill header-pill-button" type="button" data-action="open-pill">⚡ Píldora</button>
       <button class="btn-theme" type="button" data-action="toggle-theme" aria-label="Cambiar tema">🌙</button>
     </div>
   </header>
@@ -142,9 +143,15 @@
           </div>
         </form>
       </dialog>
-      <p class="migration-note">
-        Los importadores externos y el registro de un ejercicio suelto se migrarán en otra etapa.
-      </p>
+      <dialog id="pill-dialog" class="editor-dialog" aria-labelledby="pill-title">
+        <form id="pill-form">
+          <div class="flex-between"><h2 id="pill-title">⚡ Píldora en descanso</h2><button class="btn-ghost-sm" type="button" data-action="close-pill">Cerrar ✕</button></div>
+          <p class="muted">Registra un ejercicio breve durante un descanso, por ejemplo 20 sentadillas.</p>
+          <label for="pill-name">Ejercicio</label><input id="pill-name" value="Sentadillas" maxlength="120" required>
+          <div class="form-grid"><label for="pill-reps">Repeticiones</label><label for="pill-minutes">Minutos aproximados</label><input id="pill-reps" type="number" min="1" max="9999" value="20" required><input id="pill-minutes" type="number" min="1" max="180" value="2" required></div>
+          <button class="btn-primary-full mt-1" type="submit">Registrar píldora</button>
+        </form>
+      </dialog>
     </section>
 
     <section class="view" id="view-rutinas" data-screen="rutinas" aria-labelledby="rutinas-title">
