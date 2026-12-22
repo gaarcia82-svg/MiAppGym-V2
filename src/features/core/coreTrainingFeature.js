@@ -9,6 +9,7 @@ import {
 import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 /** Encapsula las rutinas de Core y su entrenador por intervalos. */
 export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSession, runAction }) {
@@ -378,11 +379,10 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
       return;
     }
     if (action === 'delete-routine') {
-      if (!window.confirm('¿Eliminar esta rutina propia de Core?')) return;
-      runAction(() => {
+      confirmAction('¿Eliminar esta rutina propia de Core?', () => {
         deleteRoutine(button.dataset.routineId);
         routineFeedback.textContent = 'Se eliminó la rutina propia.';
-      });
+      }, runAction);
       return;
     }
     if (action === 'toggle-timer') {
@@ -412,8 +412,11 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
       return;
     }
     if (action === 'close-trainer') {
-      if ((running || elapsedSeconds > 0) && !window.confirm('¿Salir del entrenador y descartar esta sesión?')) return;
-      closeTrainer();
+      if (running || elapsedSeconds > 0) {
+        confirmAction('¿Salir del entrenador y descartar esta sesión?', closeTrainer, runAction);
+      } else {
+        closeTrainer();
+      }
       return;
     }
     if (action === 'toggle-voice') {

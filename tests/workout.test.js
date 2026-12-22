@@ -7,7 +7,9 @@ import {
   calculateWorkoutSummary,
   createWorkoutRecord,
   expandUnilateralExercise,
-  formatWorkoutClock
+  formatWorkoutClock,
+  getPreviousWorkout,
+  getPreviousSet
 } from '../src/domain/workout.js';
 
 test('calculates load, counting unilateral work twice and timed work without load', () => {
@@ -21,6 +23,17 @@ test('calculates load, counting unilateral work twice and timed work without loa
   ]);
 
   assert.deepEqual(summary, { volume: 192, muscles: { Pierna: 1, Core: 1 } });
+});
+
+test('guarda referencias por rutina y solo muestra series anteriores completadas y coincidentes', () => {
+  const exercise = { nombre: 'Zancada', lado: 'izquierdo', modo: 'bilateral', sets: [{ done: true, peso: 12, reps: 8 }, { done: false, peso: 14, reps: 8 }] };
+  const record = createWorkoutRecord({ routineId: 'rut-1', name: 'A', elapsedSeconds: 30, exercises: [exercise] });
+  const database = { sesiones: [{ disciplina: 'Hipertrofia', rutinaId: 'otra' }, record] };
+  assert.equal(getPreviousWorkout(database, 'rut-1'), record);
+  assert.deepEqual(getPreviousSet(record, exercise, 0), { done: true, peso: 12, reps: 8 });
+  assert.equal(getPreviousSet(record, exercise, 1), null);
+  assert.equal(getPreviousSet(record, { ...exercise, lado: 'derecho' }, 0), null);
+  assert.equal(getPreviousWorkout(database, 'sin-registro'), null);
 });
 
 test('creates a local session record with the legacy field names', () => {

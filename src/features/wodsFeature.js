@@ -8,11 +8,13 @@ import {
   formatWodDuration,
   getAllWods,
   getBestWodResult,
+  getComparableWodAttempt,
   getWodsData,
   normalizeWodConfig
 } from '../domain/wods.js';
 import { matchesSearch } from '../domain/text.js';
 import { createButton, createElement } from '../ui/dom.js';
+import { confirmAction } from '../ui/confirmAction.js';
 
 /** Encapsula el catálogo, temporizador, marcas y enciclopedia de WODs. */
 export function createWodsFeature({
@@ -529,7 +531,8 @@ export function createWodsFeature({
       ? Math.max(60, (config.minutos * 60) - timerSeconds)
       : Math.max(1, timerSeconds);
     runAction(() => {
-      saveAttempt({
+      const previous = getComparableWodAttempt(getWodsData(database).historial, config);
+      const result = saveAttempt({
         wodId: config.id,
         ...config,
         segundos: seconds,
@@ -541,6 +544,11 @@ export function createWodsFeature({
       sessionNotes = '';
       feedback.textContent = 'Resultado guardado en el historial, Agenda e Informe.';
       renderWorkspace();
+      document.getElementById('live-summary-title').textContent = '¡WOD registrado!';
+      document.getElementById('live-summary-details').textContent =
+        `${result.nombre} · ${formatWodDuration(result.segundos)} · ${result.rondas} rondas${result.repsExtra ? ` + ${result.repsExtra} repeticiones` : ''}${result.pesoKg ? ` · ${result.pesoKg} kg` : ''}`
+        + (previous ? ` · Anterior: ${formatWodDuration(previous.segundos)}, ${previous.rondas} rondas${previous.repsExtra ? ` + ${previous.repsExtra} repeticiones` : ''}` : '');
+      document.getElementById('live-summary-dialog').showModal();
     });
   }
 
@@ -598,8 +606,7 @@ export function createWodsFeature({
     } else if (action === 'save-attempt') {
       handleSaveAttempt();
     } else if (action === 'delete-attempt') {
-      if (!window.confirm('¿Borrar esta marca del historial WOD?')) return;
-      runAction(() => deleteAttempt(button.dataset.recordId));
+      confirmAction('¿Borrar esta marca del historial WOD?', () => deleteAttempt(button.dataset.recordId), runAction);
     }
   }
 

@@ -5,11 +5,14 @@ import { getDashboardStats } from '../domain/dashboard.js';
 import { createAgendaFeature } from './agenda/agendaFeature.js';
 import { createAnatomyFeature } from './anatomy/anatomyFeature.js';
 import { createBreathingFeature } from './breathing/breathingFeature.js';
+import { createApneaFeature } from './apneaFeature.js';
+import { createCalisteniaFeature } from './calisteniaFeature.js';
 import { createBjjFeature } from './bjj/bjjFeature.js';
 import { createCatalogFeature } from './catalog/catalogFeature.js';
 import { createCoreFeature } from './core/coreFeature.js';
 import { createCoreTrainingFeature } from './core/coreTrainingFeature.js';
 import { renderDashboard } from './dashboard/renderDashboard.js';
+import { renderHomeDay } from './dashboard/renderHomeDay.js';
 import { createHomeNavigationFeature } from './dashboard/homeNavigationFeature.js';
 import { createDiaryFeature } from './diary/diaryFeature.js';
 import { createIntimateFeature } from './intimate/intimateFeature.js';
@@ -43,6 +46,14 @@ import { loadTrainingData, saveTrainingData } from '../services/trainingReposito
 import { saveCompletedWorkout } from '../services/workoutRepository.js';
 import { saveStudyBlock } from '../services/studyRepository.js';
 import { saveBreathingSession } from '../services/breathingRepository.js';
+import { saveApneaSession } from '../services/apneaRepository.js';
+import {
+  readCalisteniaData,
+  saveCalisteniaPark,
+  selectCalisteniaPark,
+  toggleCalisteniaChallengeDay,
+  setCalisteniaAdaptation
+} from '../services/calisteniaRepository.js';
 import {
   deleteBjjClass,
   deleteBjjExtraLesson,
@@ -92,6 +103,7 @@ import {
 } from '../services/openExerciseLibrary.js';
 import { createDictationService } from '../services/dictation.js';
 import { createActionRunner } from '../ui/actionRunner.js';
+import { showToast } from '../ui/toast.js';
 import {
   deleteWodAttempt,
   saveCustomWod,
@@ -114,7 +126,8 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   const homeNavigationFeature = createHomeNavigationFeature({
     root: document.getElementById('home-navigation'),
     showScreen,
-    selectMentePanel: mindNavigationFeature.select
+    selectMentePanel: mindNavigationFeature.select,
+    selectAgendaPanel: (panel) => agendaFeature.select(panel)
   });
   const anatomyFeature = createAnatomyFeature({
     getDatabase: loadDatabase,
@@ -162,6 +175,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
           notas: `${repetitions} repeticiones durante un descanso activo.`
         }
       });
+      showToast('✓ Píldora registrada');
     }
   });
   const routinesFeature = createRoutinesFeature({
@@ -178,12 +192,20 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     runAction
   });
   const reportFeature = createReportFeature({
-    saveWeight: addWeightRecord,
+    saveWeight(input) {
+      const result = addWeightRecord(input);
+      showToast('✓ Peso actualizado');
+      return result;
+    },
     runAction
   });
   const dictation = createDictationService({ reportError });
   const diaryFeature = createDiaryFeature({
-    saveEntry: addDiaryEntry,
+    saveEntry(input) {
+      const result = addDiaryEntry(input);
+      showToast('✓ Entrada guardada en el diario');
+      return result;
+    },
     dictate: dictation.start,
     runAction
   });
@@ -209,6 +231,19 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   });
   const breathingFeature = createBreathingFeature({
     saveSession: saveBreathingSession,
+    runAction
+  });
+  const apneaFeature = createApneaFeature({
+    saveSession: saveApneaSession,
+    getDatabase: loadDatabase,
+    runAction
+  });
+  const calisteniaFeature = createCalisteniaFeature({
+    getDatabase: loadDatabase,
+    savePark: saveCalisteniaPark,
+    selectPark: selectCalisteniaPark,
+    toggleChallengeDay: toggleCalisteniaChallengeDay,
+    setAdaptation: setCalisteniaAdaptation,
     runAction
   });
   const bjjFeature = createBjjFeature({
@@ -270,9 +305,23 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   });
 
   /** Actualiza el resumen principal con la base local ya leída. */
-  function renderDashboardFeature({ database }) {
+  function renderDashboardFeature({ database, trainingData }) {
     renderDashboard(dashboardContainer, getDashboardStats(database));
+    renderHomeDay(document.getElementById('home-day-summary'), database, trainingData.routines, {
+      startWorkout: (id) => runAction(() => workoutFeature.start(id)),
+      openBreathing() {
+        mindNavigationFeature.select('breathing');
+        showScreen('mente');
+      }
+    });
   }
+
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) runAction(() => {
+      const database = loadDatabase();
+      renderDashboardFeature({ database, trainingData: loadTrainingData(database) });
+    });
+  });
 
   /** Renderiza catálogo y grupos con el conjunto normalizado de entrenamiento. */
   function renderCatalogFeature({ trainingData }) {
@@ -312,6 +361,14 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   /** Renderiza la selección respiratoria sin alterar los datos de estudio. */
   function renderBreathingFeature() {
     breathingFeature.render();
+  }
+
+  function renderCalisteniaFeature() {
+    calisteniaFeature.render();
+  }
+
+  function renderApneaFeature() {
+    apneaFeature.render();
   }
 
   /** Renderiza cursos, biblioteca de técnicas y actividad local del módulo BJJ. */
@@ -365,6 +422,8 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     renderIntimateFeature,
     renderMindNavigationFeature,
     renderBreathingFeature,
+    renderCalisteniaFeature,
+    renderApneaFeature,
     renderBjjFeature,
     renderHypopressiveFeature,
     renderFasciaFeature,

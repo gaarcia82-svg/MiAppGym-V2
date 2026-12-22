@@ -3,7 +3,7 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getBestWodResult, getWodsData } from '../src/domain/wods.js';
+import { getBestWodResult, getComparableWodAttempt, getWodsData } from '../src/domain/wods.js';
 import { matchesSearch } from '../src/domain/text.js';
 import {
   deleteWodAttempt,
@@ -15,6 +15,15 @@ import {
 test('la búsqueda de WODs ignora tildes y admite varios términos', () => {
   assert.equal(matchesSearch('Bárbara Girls', 'barbara girls'), true);
   assert.equal(matchesSearch('Bárbara Girls', 'barbara heroes'), false);
+});
+
+test('compara solo marcas con WOD y ajustes equivalentes conocidos', () => {
+  const config = { id: 'w1', formato: 'AMRAP', modalidad: 'Rx', minutos: 12, descansoSeg: 0, pesoKg: 20, chalecoKg: 0 };
+  const attempt = { wodId: 'w1', formato: 'AMRAP', modalidad: 'Rx', minutosObjetivo: 12, descansoSeg: 0, pesoKg: 20, chalecoKg: 0 };
+  assert.equal(getComparableWodAttempt([attempt], config), attempt);
+  assert.equal(getComparableWodAttempt([attempt], { ...config, minutos: 10 }), null);
+  assert.equal(getComparableWodAttempt([attempt], { ...config, pesoKg: 10 }), null);
+  assert.equal(getComparableWodAttempt([{ ...attempt, minutosObjetivo: undefined }], config), null);
 });
 
 /** Ejecuta una operación del repositorio con localStorage aislado. */
@@ -75,6 +84,8 @@ test('guarda WOD propio, marca e historial compartido sin sobrescribir datos aje
     const saved = readDatabase();
     assert.equal(saved.wodsData.customWods[0].nombre, 'WOD de prueba');
     assert.equal(saved.wodsData.historial[0].id, attempt.id);
+    assert.equal(attempt.minutosObjetivo, 12);
+    assert.equal(attempt.descansoSeg, 0);
     assert.equal(saved.sesiones.length, 2);
     assert.equal(saved.sesiones[0].disciplina, 'WOD / CrossFit');
     assert.deepEqual(saved.otroBloque, { conservar: true });

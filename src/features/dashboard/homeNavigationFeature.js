@@ -9,6 +9,7 @@ const categories = [
     id: 'body', title: 'Cuerpo y rendimiento', kicker: 'ENTRENA · PROGRESA',
     cards: [
       ['📋', 'Catálogo', 'Lista de ejercicios', 'Explora y organiza tus ejercicios', 'ejercicios', 'indigo'],
+      ['🧗', 'Parque', 'Calistenia de Parque', 'Filtra por material y sigue progresiones', 'calistenia', 'emerald'],
       ['🏋️', 'Carga · Volumen', 'Hipertrofia', 'Rutinas, series, repeticiones y kg', 'rutinas', 'blue'],
       ['⏱️', 'Funcional', 'WODs y funcional', 'Entrenamientos y retos de intensidad', 'wods', 'rose'],
       ['💪', 'Estabilidad', 'Abdominales y core', 'Control, fuerza y trabajo del tronco', 'core', 'amber'],
@@ -18,36 +19,34 @@ const categories = [
   {
     id: 'health', title: 'Salud, fascia y movimiento', kicker: 'CUIDA · RECUPERA',
     cards: [
-      ['🧘', 'Bienestar', 'Salud y bienestar', 'Respiración, foco y equilibrio personal', 'mente', 'teal', 'breathing'],
-      ['〰️', 'Movilidad', 'Movilidad y estiramientos', 'Recupera amplitud y soltura', 'mente', 'emerald', 'breathing'],
       ['🌀', 'Descarga', 'Fascia', 'Prácticas y seguimiento de fascia', 'mente', 'indigo', 'fascia'],
-      ['☯️', 'Fluidez', 'Yoga y taichí', 'Movimiento consciente y respiración', 'mente', 'cyan', 'breathing'],
-      ['🌬️', 'Control', 'Hipopresivos', 'Postura, respiración y control del core', 'mente', 'blue-deep', 'hypopressive'],
-      ['✨', 'Guiado', 'Yoga facial', 'Rutinas suaves para el rostro', 'mente', 'purple', 'breathing']
+      ['🌬️', 'Control', 'Hipopresivos', 'Postura, respiración y control del core', 'mente', 'blue-deep', 'hypopressive']
     ]
   },
   {
-    id: 'mind', title: 'Mente, apnea y estudio', kicker: 'RESPIRA · APRENDE',
+    id: 'mind', title: 'Mente y aprendizaje', kicker: 'RESPIRA · APRENDE',
     cards: [
       ['🌿', 'Respira', 'Respiración', 'Prácticas guiadas para concentrarte', 'mente', 'sky', 'breathing'],
-      ['🌊', 'Apnea', 'Apnea', 'Entrenamiento respiratorio progresivo', 'mente', 'navy', 'breathing'],
-      ['📚', 'Active recall', 'Estudio y foco', 'Organiza sesiones y aprendizaje', 'mente', 'indigo', 'study']
+      ['🌊', 'Apnea', 'Apnea CO₂ / O₂', 'Tablas progresivas y explicación educativa', 'mente', 'navy', 'apnea'],
+      ['📚', 'Active recall', 'Estudio y foco', 'Organiza sesiones y aprendizaje', 'mente', 'indigo', 'study'],
+      ['🦴', 'Conoce tu cuerpo', 'Anatomía', 'Explora músculos y movimiento', 'mente', 'teal', 'anatomy']
     ]
   },
   {
-    id: 'organize', title: 'Agenda, registro y biblioteca', kicker: 'ORGANIZA · REGISTRA',
+    id: 'organize', title: 'Agenda y progreso', kicker: 'ORGANIZA · REGISTRA',
     cards: [
-      ['📅', 'Calendario', 'Agenda', 'Consulta y organiza tus actividades', 'agenda', 'blue-deep'],
-      ['✅', 'Seguimiento', 'Registro del día', 'Revisa tu actividad y progreso', 'agenda', 'emerald'],
-      ['📖', 'Personal', 'Diario', 'Deja nota de cómo ha ido tu día', 'agenda', 'purple'],
-      ['📚', 'Biblioteca', 'Libros y recursos', 'Tu espacio de consulta y aprendizaje', 'agenda', 'amber'],
+      ['📅', 'Calendario', 'Agenda', 'Consulta y organiza tus actividades', 'agenda', 'blue-deep', 'agenda'],
+      ['✅', 'Seguimiento', 'Registro del día', 'Revisa tu actividad y progreso', 'agenda', 'emerald', 'done'],
+      ['📖', 'Personal', 'Diario', 'Deja nota de cómo ha ido tu día', 'agenda', 'purple', 'diary'],
+      ['🔄', 'Calendario', 'Turnos', 'Consulta tus turnos', 'agenda', 'blue', 'turnos'],
+      ['💜', 'Personal', 'Íntimo', 'Consulta tus registros personales', 'agenda', 'purple', 'intimo'],
       ['📊', 'Estadísticas', 'Informe global', 'Una vista general de tu evolución', 'informe', 'slate']
     ]
   }
 ];
 
 /** Portada de módulos: render y navegación aislados del shell de la aplicación. */
-export function createHomeNavigationFeature({ root, showScreen, selectMentePanel }) {
+export function createHomeNavigationFeature({ root, showScreen, selectMentePanel, selectAgendaPanel }) {
   // Construye la portada a partir del catálogo anterior; el shell proporciona
   // root (contenedor) y las funciones para navegar entre pantallas/paneles.
   function render() {
@@ -66,11 +65,11 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
       #home-navigation .home-card-title,#home-navigation .home-card-description{display:block}
       #home-navigation .home-card-title{margin:.4rem 0 .2rem;font-size:1.08rem;font-weight:700;line-height:1.2}
       #home-navigation .home-card-description{font-size:.8rem;opacity:.9;line-height:1.3}
-    </style>` + categories.map((category, index) => `
+    </style>` + categories.map((category) => `
       <section class="home-category" aria-labelledby="home-${category.id}-title">
         <div class="section-header">
           <div><span class="home-kicker">${category.kicker}</span><h3 id="home-${category.id}-title">${category.title}</h3></div>
-          ${index === 0 ? `<div class="carousel-arrows"><button class="arrow-btn" type="button" data-home-scroll="prev" aria-label="Desplazar a la izquierda">‹</button><button class="arrow-btn" type="button" data-home-scroll="next" aria-label="Desplazar a la derecha">›</button></div>` : '<span class="swipe-hint">Desliza →</span>'}
+          <div class="carousel-arrows"><button class="arrow-btn" type="button" data-home-scroll="prev" aria-label="Desplazar a la izquierda">‹</button><button class="arrow-btn" type="button" data-home-scroll="next" aria-label="Desplazar a la derecha">›</button></div>
         </div>
         <div class="carousel-row home-carousel" tabindex="0" aria-label="Módulos de ${category.title.toLowerCase()}">
           ${category.cards.map(([icon, badge, title, description, destination, color, panel]) => `
@@ -96,7 +95,8 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
     // Algunas tarjetas abren primero una subpestaña de Mente y luego la pantalla.
     const card = event.target.closest('[data-home-destination]');
     if (!card) return;
-    if (card.dataset.homePanel) selectMentePanel(card.dataset.homePanel);
+    if (card.dataset.homePanel && card.dataset.homeDestination === 'mente') selectMentePanel(card.dataset.homePanel);
+    if (card.dataset.homePanel && card.dataset.homeDestination === 'agenda') selectAgendaPanel(card.dataset.homePanel);
     showScreen(card.dataset.homeDestination);
   });
 

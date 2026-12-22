@@ -6,6 +6,17 @@ import { WODS_CATALOGO_DEFECTO, WODS_EJERCICIOS_BASE } from '../data/wods.js';
 export const WOD_FORMATS = ['AFAP / For Time', 'AMRAP', 'EMOM', 'Rondas + Descanso'];
 export const WOD_MODALITIES = ['Rx', 'Escalado', 'Adaptado'];
 
+/** Busca una marca previa solo cuando se conocen y coinciden sus ajustes. */
+export function getComparableWodAttempt(attempts, config) {
+  return attempts.find((attempt) =>
+    attempt?.wodId === config.id && attempt.formato === config.formato
+    && attempt.modalidad === config.modalidad
+    && attempt.minutosObjetivo === config.minutos && attempt.descansoSeg === config.descansoSeg
+    && Number(attempt.pesoKg || 0) === Number(config.pesoKg || 0)
+    && Number(attempt.chalecoKg || 0) === Number(config.chalecoKg || 0)
+  ) ?? null;
+}
+
 /** Valida el bloque WOD y conserva los campos que esta versión aún no usa. */
 export function getWodsData(database) {
   const source = database?.wodsData ?? {};

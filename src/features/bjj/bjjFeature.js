@@ -5,6 +5,7 @@ import { BJJ_CURSOS_ES } from '../../data/bjjCourses.js';
 import { getBjjExtraLessonKey, getBjjLessonKey, getBjjProgressSummary } from '../../domain/bjj.js';
 import { toLocalISODate } from '../../domain/date.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 /** Encapsula cursos, apuntes, biblioteca de técnicas y diario local de BJJ. */
 export function createBjjFeature({
@@ -484,14 +485,13 @@ export function createBjjFeature({
     };
     const deletion = deleteActions[action];
     if (!deletion) return;
-    if (!window.confirm(`¿Eliminar ${deletion.label} de BJJ?`)) return;
-    runAction(() => {
+    confirmAction(`¿Eliminar ${deletion.label} de BJJ?`, () => {
       deletion.remove(button.dataset.recordId);
       if (action === 'delete-extra-lesson') {
         selectedLessonKey = '';
         feedback.textContent = 'Lección propia eliminada.';
       }
-    });
+    }, runAction);
   }
 
   /** Conserva abiertos cursos y módulos cuando una operación vuelve a renderizar la página. */

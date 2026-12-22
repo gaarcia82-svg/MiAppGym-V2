@@ -19,7 +19,7 @@ export function renderDashboard(container, stats) {
   if (stats.hasInvalidSessions) {
     message = 'El registro local de sesiones no tiene el formato esperado. No se ha modificado.';
   } else if (stats.hasNoDatabase) {
-    message = 'Todavía no hay una base local guardada. No se ha creado ni modificado ninguna.';
+    message = 'Tu espacio está listo: elige una actividad para empezar.';
   }
 
   if (message) {

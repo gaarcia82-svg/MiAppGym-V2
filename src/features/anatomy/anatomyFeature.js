@@ -4,6 +4,7 @@
 import { matchesSearch } from '../../domain/text.js';
 import { readAnatomyData } from '../../domain/anatomy.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -328,12 +329,13 @@ export function createAnatomyFeature({
       if (action === 'next-card') moveCard(1);
       if (action === 'edit-card') openEditor(button.dataset.cardId);
       if (action === 'delete-card') {
-        if (!window.confirm('¿Eliminar esta tarjeta anatómica?')) return;
-        deleteCard(button.dataset.cardId);
-        currentId = '';
-        flipped = false;
-        database = getDatabase();
-        render();
+        confirmAction('¿Eliminar esta tarjeta anatómica?', () => {
+          deleteCard(button.dataset.cardId);
+          currentId = '';
+          flipped = false;
+          database = getDatabase();
+          render();
+        }, runAction);
       }
       if (action === 'clear-related-filter') {
         relatedGroup = '';

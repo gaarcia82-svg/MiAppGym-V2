@@ -19,6 +19,7 @@ import {
   ref,
   uploadBytes
 } from 'https://www.gstatic.com/firebasejs/10.12.2/firebase-storage.js';
+import { applyRemoteIfUnchanged } from './syncCoordinator.js';
 
 const firebaseConfig = {
   apiKey: 'AIzaSyAAVwfL479CR3QH-Zz8GMD74HENvFYuci0',
@@ -171,7 +172,16 @@ export async function pullDatabaseFromCloud(user) {
 }
 
 /** Escucha nuevas revisiones guardadas por los otros dispositivos de la cuenta. */
-export function listenToCloudDatabase(user, onRemoteUpdate, onError = () => {}) {
+export function listenToCloudDatabase(
+  user,
+  onRemoteUpdate,
+  onError = () => {},
+  {
+    captureLocalState = () => null,
+    getCurrentLocalState = () => null,
+    onLocalConflict = async () => {}
+  } = {}
+) {
   const document = getUserDocument(user);
   let newestRevision = null;
   let processing = Promise.resolve();
@@ -187,6 +197,14 @@ export function listenToCloudDatabase(user, onRemoteUpdate, onError = () => {}) 
       }
 
       newestRevision = revision;
+      let localStateAtStart;
+      try {
+        localStateAtStart = captureLocalState();
+      } catch (error) {
+        onError(error);
+        return;
+      }
+
       processing = processing.then(async () => {
         if (revision === lastRevisionByUser.get(user.uid)) return;
         const bytes = await getBytes(getUserFile(user, revision), 20 * 1024 * 1024);
@@ -196,8 +214,14 @@ export function listenToCloudDatabase(user, onRemoteUpdate, onError = () => {}) 
         }
         if (newestRevision !== revision) return;
 
-        await onRemoteUpdate(database);
-        lastRevisionByUser.set(user.uid, revision);
+        const applied = await applyRemoteIfUnchanged({
+          remoteDatabase: database,
+          localStateAtStart,
+          getCurrentLocalState,
+          applyRemote: onRemoteUpdate,
+          onLocalConflict
+        });
+        if (applied) lastRevisionByUser.set(user.uid, revision);
       }).catch(onError);
     },
     onError

@@ -11,6 +11,7 @@ import {
 } from '../../domain/shifts.js';
 import { toLocalISODate } from '../../domain/date.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 /** Crea botones del calendario con un espacio de nombres propio para sus acciones. */
 function createShiftButton(label, action, className, attributes = {}) {
@@ -216,8 +217,8 @@ export function createShiftsFeature({ saveOverride, saveCycle, addAnnotation, de
       if (button.dataset.shiftAction === 'previous') movePeriod(-1);
       if (button.dataset.shiftAction === 'next') movePeriod(1);
       if (button.dataset.shiftAction === 'delete-annotation') {
-        if (!window.confirm('¿Eliminar esta anotación del calendario?')) return;
-        deleteAnnotation({ date: selectedDate, id: button.dataset.id });
+        const date = selectedDate;
+        confirmAction('¿Eliminar esta anotación del calendario?', () => deleteAnnotation({ date, id: button.dataset.id }), runAction);
       }
     });
   }

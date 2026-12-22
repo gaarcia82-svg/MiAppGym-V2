@@ -2,9 +2,58 @@ function snapshot(database) {
   return JSON.stringify(database);
 }
 
+function databaseTimestamp(database) {
+  return Number(database?._ultimaActualizacion) || 0;
+}
+
+export function selectInitialSyncAction(
+  remote,
+  local,
+  localChangedDuringFetch,
+  preferLocal = false
+) {
+  if (localChangedDuringFetch) return local ? 'upload' : (remote ? 'download' : 'empty');
+  if (!remote) return local ? 'upload' : 'empty';
+  if (!local) return 'download';
+  if (preferLocal) return 'upload';
+  return databaseTimestamp(remote) >= databaseTimestamp(local) ? 'download' : 'upload';
+}
+
 function localChanged(getLocalDatabase, getLocalVersion, initialSnapshot, initialVersion) {
   return getLocalVersion() !== initialVersion
     || snapshot(getLocalDatabase()) !== initialSnapshot;
+}
+
+export function localSyncStateChanged(previous, current) {
+  if (!previous) return false;
+  return Boolean(previous.pending)
+    || localDataChanged(previous, current);
+}
+
+export function localDataChanged(previous, current) {
+  return previous?.version !== current?.version
+    || previous?.snapshot !== current?.snapshot;
+}
+
+export async function applyRemoteIfUnchanged({
+  remoteDatabase,
+  localStateAtStart,
+  getCurrentLocalState,
+  applyRemote,
+  onLocalConflict
+}) {
+  if (localSyncStateChanged(localStateAtStart, getCurrentLocalState())) {
+    await onLocalConflict();
+    return false;
+  }
+  await applyRemote(remoteDatabase);
+  return true;
+}
+
+export function shouldAutoPushLocal(userId, connectedUserId, connectingUserId) {
+  return Boolean(userId)
+    && connectedUserId === userId
+    && connectingUserId !== userId;
 }
 
 async function uploadAndCheckLocalChanges(database, user, dependencies) {
@@ -43,6 +92,7 @@ export async function reconcileAccountData(user, dependencies) {
     getLocalVersion,
     pullDatabase,
     hasSyncedAccount,
+    preferLocal = false,
     saveLocalDatabase,
     markAccountSynced
   } = dependencies;
@@ -58,7 +108,7 @@ export async function reconcileAccountData(user, dependencies) {
     localVersionAtStart
   );
 
-  if (remote && hasSyncedAccount(user.uid) && !changedDuringPull) {
+  if (remote && hasSyncedAccount(user.uid) && !changedDuringPull && !preferLocal) {
     saveLocalDatabase(remote.database);
     return { action: 'download', needsFlush: false };
   }

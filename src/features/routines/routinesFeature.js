@@ -4,6 +4,7 @@
 import { normalizeText } from '../../domain/text.js';
 import { isTimedExercise, isUnilateralExercise } from '../../domain/workout.js';
 import { createButton } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 /** Añade al botón el espacio de nombres propio de las acciones de rutinas. */
 function makeButton(label, className, action, attributes = {}) {
@@ -499,8 +500,15 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
       if (action.dataset.routineAction === 'remove-exercise') {
         const selected = getSelectedRoutine(data);
         const exercise = selected?.ejercicios?.[index];
-        if (!exercise || !window.confirm(`¿Quitar "${exercise.nombre}" de la rutina "${selected.nombre}"?`)) return;
-        updateSelectedRoutine((exercises) => exercises.filter((_, currentIndex) => currentIndex !== index));
+        if (!exercise) return;
+        const snapshot = JSON.stringify(exercise);
+        confirmAction(`¿Quitar "${exercise.nombre}" de la rutina "${selected.nombre}"?`, () => {
+          const current = getSelectedRoutine(getTrainingData());
+          if (current?.id !== selected.id || JSON.stringify(current?.ejercicios?.[index]) !== snapshot) {
+            throw new Error('La rutina cambió. Vuelve a seleccionar el ejercicio.');
+          }
+          updateSelectedRoutine((exercises) => exercises.filter((_, currentIndex) => currentIndex !== index));
+        }, runAction);
       }
     });
   });

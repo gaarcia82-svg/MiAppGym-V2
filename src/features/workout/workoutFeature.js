@@ -5,6 +5,8 @@ import {
   createWorkoutRecord,
   expandUnilateralExercise,
   formatWorkoutClock,
+  getPreviousSet,
+  getPreviousWorkout,
   isTimedExercise,
   isUnilateralExercise
 } from '../../domain/workout.js';
@@ -12,6 +14,7 @@ import { normalizeText } from '../../domain/text.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
 import { createButton } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 function numberOr(value, fallback) {
   const number = Number(value);
@@ -101,6 +104,12 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   function render() {
     if (!workout) return;
     exercisesContainer.replaceChildren();
+    const sets = workout.exercises.flatMap((exercise) => exercise.sets);
+    const completed = sets.filter((set) => set.done).length;
+    const progress = document.getElementById('live-progress');
+    progress.max = Math.max(1, sets.length);
+    progress.value = completed;
+    document.getElementById('live-progress-label').textContent = `${completed} de ${sets.length} series completadas`;
 
     workout.exercises.forEach((exercise, exerciseIndex) => {
       const card = document.createElement('article');
@@ -173,6 +182,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
             'data-set-index': String(setIndex),
             'aria-label': `Quitar serie ${setIndex + 1}`
           });
+        let weightControls = null;
         if (timed) {
           timer.textContent = `${numberOr(set.reps, 40)} s`;
           timer.dataset.liveAction = 'toggle-set-timer';
@@ -181,9 +191,23 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
           timer.setAttribute('aria-label', `Iniciar temporizador de la serie ${setIndex + 1}`);
           row.append(number, done, reps, timer);
         } else {
+          weightControls = document.createElement('div');
+          weightControls.className = 'live-set-controls';
+          weightControls.append(
+            makeButton('−2,5 kg', 'adjust-weight', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'data-set-index': String(setIndex), 'data-delta': '-2.5', 'aria-label': `Reducir peso de la serie ${setIndex + 1} en 2,5 kg` }),
+            makeButton('+2,5 kg', 'adjust-weight', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'data-set-index': String(setIndex), 'data-delta': '2.5', 'aria-label': `Aumentar peso de la serie ${setIndex + 1} en 2,5 kg` })
+          );
           row.append(number, done, weight, reps, timer);
         }
         setList.append(row);
+        const previous = getPreviousSet(workout.previousWorkout, exercise, setIndex);
+        if (previous) {
+          const reference = document.createElement('small');
+          reference.className = 'muted';
+          reference.textContent = timed ? `Última: ${previous.reps} s` : `Última: ${previous.peso} kg × ${previous.reps}`;
+          setList.append(reference);
+        }
+        if (weightControls) setList.append(weightControls);
       });
 
       const controls = document.createElement('div');
@@ -341,18 +365,21 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     if (!exercise || exercise.sets.length <= 1) {
       throw new Error('Un ejercicio debe conservar al menos una serie.');
     }
-    if (!window.confirm('¿Quitar esta serie del entrenamiento?')) return;
-    if (timedSet?.exerciseIndex === exerciseIndex) clearTimedSet();
-    exercise.sets.splice(setIndex, 1);
-    render();
+    confirmAction('¿Quitar esta serie del entrenamiento?', () => {
+      if (timedSet?.exerciseIndex === exerciseIndex) clearTimedSet();
+      exercise.sets.splice(setIndex, 1);
+      render();
+    }, runAction);
   }
 
   function removeExercise(exerciseIndex) {
     const exercise = workout.exercises[exerciseIndex];
-    if (!exercise || !window.confirm(`¿Quitar "${exercise.nombre}" de este entrenamiento?`)) return;
-    clearTimedSet();
-    workout.exercises.splice(exerciseIndex, 1);
-    render();
+    if (!exercise) return;
+    confirmAction(`¿Quitar "${exercise.nombre}" de este entrenamiento?`, () => {
+      clearTimedSet();
+      workout.exercises.splice(exerciseIndex, 1);
+      render();
+    }, runAction);
   }
 
   function renderExerciseChoices() {
@@ -407,8 +434,10 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     timedSet = null;
     renderRest();
 
+    const session = createWorkoutRecord(workout);
+    const previousVolume = workout.previousWorkout?.volumen;
+    const completedSets = workout.exercises.reduce((total, exercise) => total + exercise.sets.filter((set) => set.done).length, 0);
     try {
-      const session = createWorkoutRecord(workout);
       saveWorkout({ routineId: workout.routineId, session });
     } catch (error) {
       render();
@@ -422,21 +451,28 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     bottomNav.hidden = false;
     exercisesContainer.replaceChildren();
     showScreen('rutinas');
+    document.getElementById('live-summary-title').textContent = '¡Entrenamiento completado!';
+    document.getElementById('live-summary-details').textContent =
+      `${formatWorkoutClock(session.segundos)} · ${completedSets} ${completedSets === 1 ? 'serie completada' : 'series completadas'} · ${session.volumen} kg de volumen`
+      + (Number.isFinite(previousVolume) ? ` · ${session.volumen - previousVolume >= 0 ? '+' : ''}${session.volumen - previousVolume} kg respecto a esta rutina anterior` : '');
+    document.getElementById('live-summary-dialog').showModal();
   }
 
   function cancelWorkout() {
-    if (!workout || !window.confirm('¿Cancelar el entrenamiento? Se descartará la sesión actual.')) return;
-    stopwatchTicker.stop();
-    countdownTicker.stop();
-    workout = null;
-    rest = null;
-    timedSet = null;
-    speech.setEnabled(false);
-    document.body.classList.remove('workout-active');
-    bottomNav.hidden = false;
-    exercisesContainer.replaceChildren();
-    renderRest();
-    showScreen('rutinas');
+    if (!workout) return;
+    confirmAction('¿Cancelar el entrenamiento? Se descartará la sesión actual.', () => {
+      stopwatchTicker.stop();
+      countdownTicker.stop();
+      workout = null;
+      rest = null;
+      timedSet = null;
+      speech.setEnabled(false);
+      document.body.classList.remove('workout-active');
+      bottomNav.hidden = false;
+      exercisesContainer.replaceChildren();
+      renderRest();
+      showScreen('rutinas');
+    }, runAction);
   }
 
   function start(routineId) {
@@ -447,6 +483,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
 
     workout = {
       routineId,
+      previousWorkout: getPreviousWorkout(data.database, routineId),
       name: routine.nombre || 'Entreno',
       elapsedSeconds: 0,
       exercises: (Array.isArray(routine.ejercicios) ? routine.ejercicios : []).flatMap((exercise) => {
@@ -532,6 +569,12 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
         renderRest();
       }
       if (action === 'toggle-set') setDone(exerciseIndex, setIndex, !getSet(exerciseIndex, setIndex)?.done);
+      if (action === 'adjust-weight') {
+        const set = getSet(exerciseIndex, setIndex);
+        if (!set) throw new Error('No se encontró la serie seleccionada.');
+        set.peso = Math.max(0, numberOr(set.peso, 0) + Number(button.dataset.delta));
+        render();
+      }
       if (action === 'toggle-set-timer') toggleSetTimer(exerciseIndex, setIndex);
       if (action === 'add-set') addSet(exerciseIndex);
       if (action === 'remove-set') removeSet(exerciseIndex, setIndex);

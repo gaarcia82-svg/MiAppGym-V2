@@ -34,6 +34,8 @@ export function saveWodAttempt(input) {
     hora: time,
     formato: config.formato,
     modalidad: config.modalidad,
+    minutosObjetivo: config.minutos,
+    descansoSeg: config.descansoSeg,
     segundos: seconds,
     rondas: rounds,
     repsExtra: extraReps,

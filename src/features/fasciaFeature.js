@@ -8,6 +8,7 @@ import {
 } from '../data/fasciaCatalog.js';
 import { recommendFasciaSession } from '../domain/fascia.js';
 import { createSpeechService } from '../services/speech.js';
+import { confirmAction } from '../ui/confirmAction.js';
 import { createButton, createElement } from '../ui/dom.js';
 
 function formatPracticeClock(seconds) {
@@ -420,8 +421,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
       });
     }
     if (button.dataset.fasciaAction === 'delete-entry') {
-      if (!window.confirm('¿Eliminar esta entrada del diario de Fascia?')) return;
-      runAction(() => {
+      confirmAction('¿Eliminar esta entrada del diario de Fascia?', () => {
         deleteEntry(button.dataset.entryId);
         database = {
           ...database,
@@ -431,7 +431,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
           }
         };
         renderDiary();
-      });
+      }, runAction);
     }
     if (button.dataset.fasciaAction === 'toggle-practice-timer') togglePracticeTimer();
     if (button.dataset.fasciaAction === 'reset-practice-timer') resetPracticeTimer();
@@ -444,6 +444,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
       targetSelect.value = `practice:${activePractice.id}`;
       document.getElementById('fascia-entry-sensation').value = 'Práctica realizada con temporizador';
       setTab('diario');
+      document.getElementById('fascia-entry-details').open = true;
       practiceDialog.close();
       document.getElementById('fascia-entry-pre').focus();
     }

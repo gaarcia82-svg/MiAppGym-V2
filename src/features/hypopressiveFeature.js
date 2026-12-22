@@ -18,6 +18,7 @@ import {
 } from '../domain/hypopressive.js';
 import { createSpeechService } from '../services/speech.js';
 import { createElement } from '../ui/dom.js';
+import { confirmAction } from '../ui/confirmAction.js';
 
 const el = (tag, className = '', text = '') => createElement(tag, className, text);
 
@@ -498,7 +499,7 @@ export function createHypopressiveFeature({
     else if (action === 'submit-assessment') button.closest('form')?.requestSubmit();
     else if (action === 'submit-exercise') button.closest('form')?.requestSubmit();
     else if (action === 'submit-link') button.closest('form')?.requestSubmit();
-    else if (action === 'delete-exercise' && window.confirm('Eliminar esta postura personal y sus fotos?')) runAction(() => { deleteCustomExercise(button.dataset.exerciseId); renderPostures(); });
+    else if (action === 'delete-exercise') confirmAction('¿Eliminar esta postura personal y sus fotos?', () => { deleteCustomExercise(button.dataset.exerciseId); renderPostures(); }, runAction);
     else if (action === 'save-photo-url') {
       const input = content.querySelector(`[data-photo-url="${CSS.escape(button.dataset.exerciseId)}"][data-photo-slot="${button.dataset.slot}"]`);
       if (input) runAction(() => { savePhoto(button.dataset.exerciseId, Number(button.dataset.slot), input.value); renderPostures(); });

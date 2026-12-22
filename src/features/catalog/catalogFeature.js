@@ -5,6 +5,7 @@ import { matchesSearch, normalizeText } from '../../domain/text.js';
 import { isTimedExercise, isUnilateralExercise } from '../../domain/workout.js';
 import { OPEN_EXERCISE_MUSCLES } from '../../data/openExerciseMuscles.js';
 import { createButton } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 function imageSourceForApp(source) {
   const value = String(source || '').trim();
@@ -547,11 +548,15 @@ export function createCatalogFeature({
     const data = getTrainingData();
     if (data.groups.length <= 1) throw new Error('Debe quedar al menos un grupo.');
     const group = data.groups[index];
-    if (group === undefined || !window.confirm(`¿Eliminar el grupo "${group}"?`)) return;
-    saveTrainingData({
-      ...data,
-      groups: data.groups.filter((_, currentIndex) => currentIndex !== index)
-    });
+    if (group === undefined) return;
+    confirmAction(`¿Eliminar el grupo "${group}"?`, () => {
+      const current = getTrainingData();
+      if (current.groups.length <= 1 || current.groups[index] !== group) throw new Error('El grupo cambió. Vuelve a seleccionarlo.');
+      saveTrainingData({
+        ...current,
+        groups: current.groups.filter((_, currentIndex) => currentIndex !== index)
+      });
+    }, runAction);
   }
 
   root.addEventListener('click', (event) => {
@@ -590,12 +595,14 @@ export function createCatalogFeature({
         if (action.dataset.catalogAction === 'run-solo') startSoloWorkout(action.dataset.id, action.dataset.mode);
         if (action.dataset.catalogAction === 'edit-exercise') openExerciseEditor(action.dataset.id);
         if (action.dataset.catalogAction === 'delete-exercise') {
-          if (!window.confirm('¿Eliminar este ejercicio de tu lista?')) return;
-          const data = getTrainingData();
-          saveTrainingData({
-            ...data,
-            exercises: data.exercises.filter((exercise) => exercise.id !== action.dataset.id)
-          });
+          confirmAction('¿Eliminar este ejercicio de tu lista?', () => {
+            const data = getTrainingData();
+            if (!data.exercises.some((exercise) => exercise.id === action.dataset.id)) throw new Error('El ejercicio ya no está disponible.');
+            saveTrainingData({
+              ...data,
+              exercises: data.exercises.filter((exercise) => exercise.id !== action.dataset.id)
+            });
+          }, runAction);
         }
         if (action.dataset.catalogAction === 'close-exercise') exerciseDialog.close();
       });

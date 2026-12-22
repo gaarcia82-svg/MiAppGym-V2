@@ -79,7 +79,7 @@ test('incluye ejercicios propios, mantiene sus fotos y rechaza duplicados o esqu
     }
   });
   assert.equal(exercises.length, 25);
-  assert.equal(exercises[0].img1, 'data:image/png;base64,abc');
+  assert.equal(exercises.find((exercise) => exercise.id === customExercise.id).img1, 'data:image/png;base64,abc');
   assert.throws(() => readCoreLibraryData({
     coreData: { ejerciciosCustom: [{ ...customExercise, id: 'core-deadbug' }] }
   }));

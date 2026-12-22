@@ -68,6 +68,23 @@ export function calculateWorkoutSummary(exercises) {
   return { volume, muscles };
 }
 
+export function getPreviousWorkout(database, routineId) {
+  if (!routineId) return null;
+  const sessions = database?.sesiones ?? [];
+  if (!Array.isArray(sessions)) throw new Error('El campo local "sesiones" no contiene una lista válida.');
+  return sessions.find((session) => session?.disciplina === 'Hipertrofia' && session.rutinaId === routineId) ?? null;
+}
+
+export function getPreviousSet(previous, exercise, index) {
+  if (!Array.isArray(previous?.detalleEjercicios)) return null;
+  const matches = previous.detalleEjercicios.filter((item) =>
+    item.nombre === exercise.nombre && (item.lado ?? '') === (exercise.lado ?? '') && item.tipo === (isTimedExercise(exercise) ? 'tiempo' : 'reps')
+  );
+  if (matches.length !== 1 || !Array.isArray(matches[0].series)) return null;
+  const set = matches[0].series[index];
+  return set?.done && Number.isFinite(set.peso) && Number.isFinite(set.reps) ? set : null;
+}
+
 /** Construye el registro persistible de una sesión a partir del entrenamiento completado. */
 export function createWorkoutRecord(workout, date = new Date()) {
   const { date: sessionDate, time } = localDateParts(date);
@@ -86,6 +103,15 @@ export function createWorkoutRecord(workout, date = new Date()) {
     volumen: volume,
     musculos: muscles,
     valoracion: '',
-    notas: `Sesión en vivo (${formatWorkoutClock(seconds)})`
+    notas: `Sesión en vivo (${formatWorkoutClock(seconds)})`,
+    rutinaId: workout.routineId ?? null,
+    detalleEjercicios: workout.exercises.map((exercise) => ({
+      nombre: exercise.nombre || '',
+      lado: exercise.lado || '',
+      tipo: isTimedExercise(exercise) ? 'tiempo' : 'reps',
+      series: (Array.isArray(exercise.sets) ? exercise.sets : []).map((set) => ({
+        done: Boolean(set.done), peso: asNumber(set.peso), reps: asNumber(set.reps)
+      }))
+    }))
   };
 }

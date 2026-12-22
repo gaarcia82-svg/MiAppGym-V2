@@ -4,6 +4,7 @@
 import { getAgendaViewData } from '../../domain/agenda.js';
 import { toLocalISODate } from '../../domain/date.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 /** Añade al botón el espacio de nombres propio de las acciones de Agenda. */
 function createActionButton(label, action, className, attributes = {}) {
@@ -180,6 +181,14 @@ export function createAgendaFeature({
     });
   }
 
+  function selectTab(tab) {
+    if (!tabs.some((item) => item.dataset.agendaTab === tab)) {
+      throw new Error('La pestaña de Agenda seleccionada no existe.');
+    }
+    activeTab = tab;
+    renderTab();
+  }
+
   /** Actualiza la pantalla con una fotografía validada de los datos locales. */
   function render(database = currentDatabase) {
     currentDatabase = database;
@@ -227,15 +236,18 @@ export function createAgendaFeature({
       if (action === 'today') selectDate(toLocalISODate(new Date()));
       if (action === 'select-day') selectDate(button.dataset.date);
       if (action === 'select-tab') {
-        activeTab = button.dataset.tab;
-        renderTab();
+        selectTab(button.dataset.tab);
       }
       if (action === 'toggle-reminder') toggleReminder(Number(button.dataset.index));
       if (action === 'delete-reminder') {
         const index = Number(button.dataset.index);
         const reminder = currentDatabase?.agenda?.[index];
-        if (!reminder || !window.confirm(`¿Eliminar "${reminder.texto || 'esta tarea'}" de la agenda?`)) return;
-        deleteReminder(index);
+        if (!reminder) return;
+        const snapshot = JSON.stringify(reminder);
+        confirmAction(`¿Eliminar "${reminder.texto || 'esta tarea'}" de la agenda?`, () => {
+          if (JSON.stringify(currentDatabase?.agenda?.[index]) !== snapshot) throw new Error('La tarea cambió. Vuelve a seleccionarla antes de eliminarla.');
+          deleteReminder(index);
+        }, runAction);
       }
       if (action === 'open-report') showScreen('informe');
     });
@@ -266,5 +278,5 @@ export function createAgendaFeature({
   root.addEventListener('change', handleChange);
   reminderForm.addEventListener('submit', handleReminderSubmit);
 
-  return { render };
+  return { render, select: selectTab };
 }

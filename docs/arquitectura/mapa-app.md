@@ -6,11 +6,19 @@
 
 Conteo del árbol del proyecto tras restaurar Hipopresivos: **97 archivos** (74 módulos JavaScript bajo `src/`, 18 archivos de pruebas, y 5 archivos de arranque/configuración: `index.html`, dos hojas CSS, `manifest.json` y `package.json`). No incluye imágenes ni otros recursos que viven fuera de este repositorio.
 
-La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`. El código se separa en datos (`data`), reglas de negocio (`domain`), interfaz (`features`), persistencia/integraciones (`services`) e infraestructura visual (`ui`). Las pruebas de `tests/` cubren principalmente dominio y repositorios.
+La copia canónica de desarrollo es `MiAppGym-V2-GitHub`, vinculada al repositorio de GitHub. La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`. El código se separa en datos (`data`), reglas de negocio (`domain`), interfaz (`features`), persistencia/integraciones (`services`) e infraestructura visual (`ui`). Las pruebas de `tests/` cubren principalmente dominio y repositorios.
+
+## Calistenia de Parque
+
+El módulo canónico incluye parques y material, ocho bloques de progresiones, calentamiento, rutinas predefinidas, desafío de 30 días, temporizador básico y seguimiento de adaptación de 90 días con dos fases de 45 días. Los parques, días completados y fechas de adaptación se guardan en `calisteniaData` dentro de la base local.
 
 ## Sincronización
 
-La persona inicia sesión con Google en los dispositivos que quiere vincular. Firestore conserva el puntero de revisión por UID y Cloud Storage contiene la base JSON privada de esa cuenta. Los cambios se guardan automáticamente y se escuchan en tiempo real; en el primer enlace de una instalación con copias local y remota, prevalece la local. Habilitar Google en Firebase Authentication, autorizar el dominio `gaarcia82-svg.github.io` y publicar las reglas de `firestore.rules` y `storage.rules` en Firebase Console. El preflight de Storage ya acepta el origen de GitHub Pages y `GET`/`POST`; si se restringe CORS en el bucket, conservar ese origen y esos métodos. El documento antiguo compartido `miappgym_v2/principal` no se migra automáticamente.
+**Estado experimental local:** el arranque actual intenta conectarse automáticamente con un código incorporado. No debe usarse con datos importantes ni tratarse como almacenamiento privado hasta revisar el acceso, las reglas y los conflictos; la sincronización reemplaza el documento compartido completo.
+
+La sincronización compartida experimental usa Firebase Realtime Database, sin una cuenta Google y con un código incorporado al cliente. V2 intenta sincronizar el JSON completo en un nodo separado (`código_v2`), dejando intacta la ruta que usa la app antigua. Los datos actuales de Firestore/Storage por UID no se importan automáticamente. No se ha verificado que las reglas concedan acceso ni que las escrituras simultáneas conserven todos los cambios.
+
+El código de acceso está en la ruta de la petición y no constituye una contraseña segura: una persona que inspeccione el tráfico de la página puede obtenerlo. Cualquier persona que conozca o descubra ese código puede leer y modificar el conjunto compartido. No guardar datos privados en esta base compartida. La app antigua y V2 usan nodos distintos para evitar que ambas versiones se sobrescriban entre sí. Firestore y Cloud Storage por UID siguen en el repositorio como integración anterior, pero `main.js` ya no los utiliza para esta sincronización.
 
 ## Archivos de la aplicación (74 módulos)
 
@@ -44,7 +52,7 @@ La persona inicia sesión con Google en los dispositivos que quiere vincular. Fi
 | [`src/domain/workout.js`](../../src/domain/workout.js) | Reglas y transformaciones de negocio de workout; lo usan la feature correspondiente y/o su repositorio. |
 | [`src/features/agenda/agendaFeature.js`](../../src/features/agenda/agendaFeature.js) | Interfaz y eventos del modulo agendaFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/anatomy/anatomyFeature.js`](../../src/features/anatomy/anatomyFeature.js) | Interfaz y eventos del modulo anatomyFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
-| [`src/features/bjj/bjjFeature.js`](../../src/features/bjj/bjjFeature.js) | Interfaz y eventos del modulo bjjFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/bjj/bjjFeature.js`](../../src/features/bjj/bjjFeature.js) | Interfaz de BJJ; genera el catálogo al abrir la pantalla y actualiza sus datos al volver a ella. |
 | [`src/features/breathing/breathingFeature.js`](../../src/features/breathing/breathingFeature.js) | Interfaz y eventos del modulo breathingFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/catalog/catalogFeature.js`](../../src/features/catalog/catalogFeature.js) | Interfaz y eventos del modulo catalogFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/core/coreFeature.js`](../../src/features/core/coreFeature.js) | Interfaz y eventos del modulo coreFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
@@ -73,7 +81,8 @@ La persona inicia sesión con Google en los dispositivos que quiere vincular. Fi
 | [`src/services/diaryRepository.js`](../../src/services/diaryRepository.js) | Añade y consulta entradas del Diario; diaryFeature.js se lo proporciona al formulario. |
 | [`src/services/dictation.js`](../../src/services/dictation.js) | Servicio de dictado de voz reutilizable por formularios como Diario e Intimo. |
 | [`src/services/fasciaRepository.js`](../../src/services/fasciaRepository.js) | Guarda prácticas, entradas y favoritos del diario de fascia. |
-| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Autenticación Google y sincronización Firebase privada por UID; main.js coordina el estado de sesión y el renderizado. |
+| [`src/services/sharedRealtimeSync.js`](../../src/services/sharedRealtimeSync.js) | Lee, escribe y escucha la copia compartida V2 en Firebase Realtime Database. |
+| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Integración anterior de Google Auth con Firestore y Storage por UID; ya no la usa el arranque actual. |
 | [`src/services/hypopressiveRepository.js`](../../src/services/hypopressiveRepository.js) | Guarda semanas, posturas/fotos propias, enlaces, evaluaciones y sesiones en hipoData o en el historial común. |
 | [`src/services/intervalTicker.js`](../../src/services/intervalTicker.js) | Gestiona ticks de temporizadores y limpieza para modulos con intervalos. |
 | [`src/services/intimateRepository.js`](../../src/services/intimateRepository.js) | Persiste ciclo, notas y registros privados; intimateFeature.js utiliza sus operaciones. |
@@ -126,6 +135,8 @@ La persona inicia sesión con Google en los dispositivos que quiere vincular. Fi
 
 ## Relaciones principales
 
+La portada resume actividad semanal y tareas desde la base local. Solo muestra un turno cuando existe una configuración explícita. Los entrenamientos nuevos guardan su identificador de rutina y las series realizadas para poder mostrar referencias y comparar sesiones de la misma rutina; los registros antiguos sin esos datos no se comparan. Las marcas WOD nuevas guardan duración objetivo y descanso para limitar las comparaciones a ajustes equivalentes.
+
 ```text
 index.html → src/main.js → featureRegistry.js → features/
                                   ├→ domain/ (reglas de negocio)
@@ -135,6 +146,13 @@ data/ → domain/ → features/; services/ lee/escribe la base local
 ```
 
 La interfaz depende de `featureRegistry.js` para recibir funciones de guardado y lectura, en vez de acoplarse directamente a cada repositorio. Los módulos de `domain/` idealmente no manipulan el DOM ni acceden al almacenamiento.
+
+## Prácticas y segundo plano
+
+- Respiración anuncia únicamente los cambios de fase, sin pitidos ni cuentas atrás habladas.
+- En Fascia, el recomendador admite varias señales: antes de entrenar añade movilidad suave para cada zona y después prioriza la primera zona seleccionada de la lista. Cada ejercicio se inicia manualmente, muestra su tiempo orientativo y anuncia los últimos tres segundos cuando la página está visible; el siguiente se abre desde el diálogo.
+- Hipopresivos muestra el tiempo de cada fase y pausa la práctica al ocultar la página, por seguridad. La pausa sin aire es opcional; se debe detener la práctica si aparece malestar.
+- Los navegadores pueden suspender las pestañas en segundo plano: no se garantiza que la voz ni los avisos suenen mientras se usa otra aplicación. Los temporizadores basados en la hora recuperan su posición al volver, siempre que la página siga abierta.
 
 ## Mejoras que quiero estudiar (editable)
 
@@ -151,4 +169,10 @@ Marca o reescribe estas ideas según tu prioridad:
 
 ## Cosas fuera de este árbol
 
-`ArchivosAntiguos/` contiene el código legado y `biblioteca/` contiene recursos de la app anterior. La carpeta paralela `app-v2/` está fuera de este repositorio y difiere de esta copia en varios archivos; la documentación existente la describe como una versión en desarrollo. **No se ha movido ni borrado nada de esas carpetas**, porque no se ha confirmado si todavía se usa para comparar, desplegar o recuperar funcionalidades. Antes de archivarla, conviene decidir si `MiAppGym-V2/` es ya la única versión activa.
+En la carpeta hermana `Almacen/` se conservan `app-v2/`, `ArchivosAntiguos/`, `biblioteca/` y la documentación histórica `docs/`. Son referencias, no versiones para editar o publicar. `MiAppGym-V2/` es otra copia histórica con Git que aún no se ha podido trasladar porque otro proceso la está utilizando.
+
+La versión local canónica contiene cambios de sincronización compartida que **no están publicados**: no se ha confirmado su seguridad ni su funcionamiento, y podría sobrescribir datos. La versión publicada conserva la integración anterior con Google. No se debe cambiar las reglas de Firebase ni conectar dispositivos con el código compartido hasta revisar el acceso, los conflictos y las copias de seguridad.
+
+Mover archivos no mueve los datos guardados en el navegador: el almacenamiento depende del origen (protocolo, dominio y puerto). La exportación histórica de la base principal no incluye necesariamente los almacenes independientes de rutinas, historial y biblioteca; no se debe considerar completa ni eliminar la versión antigua antes de verificar la recuperación de todos los datos elegidos.
+
+La copia local en Inicio descarga, sin modificar datos, los valores originales de la base principal y los cuatro almacenes antiguos conocidos que existan en ese navegador y origen. El archivo puede contener datos personales; no incluye otros orígenes, otros dispositivos ni otros tipos de almacenamiento. Aún no existe una restauración automática ni una migración verificada, y el botón no está publicado.

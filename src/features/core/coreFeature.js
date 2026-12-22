@@ -11,6 +11,7 @@ import {
 } from '../../domain/core.js';
 import { extractCoreYoutubeId, readCoreVideoLinks } from '../../domain/coreVideos.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 const CORE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_CORE_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -520,12 +521,11 @@ export function createCoreFeature({
       return;
     }
     if (button.dataset.coreAction === 'delete-video') {
-      if (!window.confirm('¿Eliminar este enlace de la videoteca de Core?')) return;
-      runAction(() => {
+      confirmAction('¿Eliminar este enlace de la videoteca de Core?', () => {
         deleteVideoLink(button.dataset.videoId);
         videoFeedback.textContent = 'Se eliminó el enlace de Core.';
         renderVideos();
-      });
+      }, runAction);
       return;
     }
     if (button.dataset.coreAction === 'select-layer') {
@@ -536,21 +536,19 @@ export function createCoreFeature({
       return;
     }
     if (button.dataset.coreAction === 'delete-exercise') {
-      if (!window.confirm('¿Eliminar este ejercicio propio de Core?')) return;
-      runAction(() => {
+      confirmAction('¿Eliminar este ejercicio propio de Core?', () => {
         deleteExercise(button.dataset.exerciseId);
         libraryFeedback.textContent = 'Se eliminó el ejercicio propio.';
         renderLibrary();
-      });
+      }, runAction);
       return;
     }
     if (button.dataset.coreAction === 'remove-photo') {
-      if (!window.confirm('¿Quitar esta foto del ejercicio?')) return;
-      runAction(() => {
+      confirmAction('¿Quitar esta foto del ejercicio?', () => {
         removePhoto(button.dataset.exerciseId, button.dataset.photoSlot);
         libraryFeedback.textContent = 'Se quitó la foto del ejercicio.';
         renderLibrary();
-      });
+      }, runAction);
     }
   }
 

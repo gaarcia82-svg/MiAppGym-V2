@@ -108,7 +108,7 @@ test('preserves both legacy data blocks when writing private records and cycle n
     assert.equal(saved.intimoData.notasDias['2027-01-03'], 'Energía estable');
     assert.equal(saved.intimoData.duracionCiclo, 30);
     assert.equal(saved.intimidadData.extra, 'privado');
-    assert.equal(saved.intimidadData.registros[0].id, entry.id);
-    assert.equal(saved.intimidadData.registros[1].tipo, 'regla');
+    assert.ok(saved.intimidadData.registros.some((record) => record.id === entry.id));
+    assert.ok(saved.intimidadData.registros.some((record) => record.tipo === 'regla' && record.fecha === '2027-01-04'));
   });
 });

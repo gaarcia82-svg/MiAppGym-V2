@@ -74,7 +74,7 @@ test('registra favoritos y entradas del diario fascia sin reemplazar otros datos
 
 test('rechaza progreso y valoraciones fuera de rango antes de escribir', () => {
   withMockStorage({}, (readDatabase) => {
-    assert.throws(() => saveHypopressiveWeek(9, true), /no es válido/);
+    assert.throws(() => saveHypopressiveWeek(9, true), /semana válida/);
     assert.throws(() => saveFasciaEntry({
       practiceId: 'gom-01',
       pre: 11,

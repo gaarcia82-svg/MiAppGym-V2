@@ -58,7 +58,7 @@ test('crea sesiones locales compatibles con Agenda e Informe', () => {
   assert.equal(session.segundos, 75);
   assert.equal(session.notas, 'Ritmo 30s/15s · Buena técnica');
   assert.throws(() => createCoreWorkoutSession({
-    routine: { nombre: 'Sin datos' },
+    routine: { nombre: 'Circuito corto', enfoque: 'Transverso', rondas: 2, trabajoSeg: 30, descansoSeg: 15 },
     elapsedSeconds: 0
   }, 'core-session-bad'), /al menos un segundo/);
 });

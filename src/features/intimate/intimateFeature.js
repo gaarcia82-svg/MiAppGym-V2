@@ -4,6 +4,7 @@
 import { getIntimateView, INTIMATE_PHASES } from '../../domain/intimate.js';
 import { toLocalISODate } from '../../domain/date.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 
@@ -259,8 +260,7 @@ export function createIntimateFeature({
       if (action === 'toggle-encounter') toggleDayRecord({ date: selectedDate, type: 'encuentro' });
       if (action === 'toggle-rule') toggleDayRecord({ date: selectedDate, type: 'regla' });
       if (action === 'delete-record') {
-        if (!window.confirm('¿Eliminar este registro íntimo?')) return;
-        deleteRecord(button.dataset.id);
+        confirmAction('¿Eliminar este registro íntimo?', () => deleteRecord(button.dataset.id), runAction);
       }
       if (action === 'dictate-note') dictate(noteInput);
     });

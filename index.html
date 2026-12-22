@@ -4,7 +4,6 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#2563eb">
-    <meta name="theme-color" content="#2563eb">
   <title>MiAppGym V2</title>
   <link rel="manifest" href="./manifest.json">
   <link rel="stylesheet" href="./estilos.css">
@@ -17,28 +16,58 @@
       <button class="brand-badge" type="button" data-navigate="inicio" aria-label="Ir al inicio">MG</button>
       <div>
         <h1>MiAppGym</h1>
-        <button class="local-only-status" type="button" data-action="sync-now" title="Pulsa para sincronizar ahora">☁️ Inicia sesión para sincronizar</button>
+        <button class="local-only-status" type="button" data-action="sync-now" title="Pulsa para sincronizar ahora">☁️ Modo local · conecta para sincronizar</button>
       </div>
     </div>
     <div class="topbar-actions">
       <button class="btn-pill header-pill-button" type="button" data-action="open-pill">⚡ Píldora</button>
-      <button class="btn-pill" type="button" data-auth-action="toggle" aria-label="Conectar con Google">Google</button>
       <button class="btn-theme" type="button" data-action="toggle-theme" aria-label="Cambiar tema">🌙</button>
+      <button class="btn-theme" type="button" id="settings-open" aria-label="Abrir ajustes">⚙️</button>
     </div>
   </header>
 
+  <dialog id="settings-dialog" class="editor-dialog" aria-labelledby="settings-title">
+    <div class="flex-between">
+      <h2 id="settings-title">Ajustes</h2>
+      <button class="btn-ghost-sm" type="button" id="settings-close" aria-label="Cerrar ajustes">Cerrar ✕</button>
+    </div>
+    <h3>Sincronización</h3>
+    <p>La sincronización compartida está pendiente de revisión. Esta versión intenta conectarse automáticamente al arrancar; no la uses con datos importantes hasta verificar las copias y el acceso.</p>
+    <button class="btn-pill" type="button" data-shared-sync-action aria-label="Conectar con el código compartido" title="Sincroniza los datos de MiAppGym V2 entre dispositivos">Conectar nube</button>
+    <h3 id="local-backup-title">Copia de seguridad local</h3>
+    <p>Descarga la base principal y los cuatro almacenes antiguos conocidos de esta dirección y navegador. No incluye datos de otros dispositivos, direcciones ni otros tipos de almacenamiento.</p>
+    <p>La copia puede contener información personal. Guárdala en un lugar privado; todavía no hay restauración automática.</p>
+    <button class="btn-outline-full" type="button" id="download-local-backup">Descargar copia local</button>
+  </dialog>
+
+  <dialog id="live-summary-dialog" class="editor-dialog" aria-labelledby="live-summary-title">
+    <h2 id="live-summary-title">¡Entrenamiento completado!</h2>
+    <p id="live-summary-details"></p>
+    <form method="dialog"><button class="btn-primary-full" type="submit">Continuar</button></form>
+  </dialog>
+  <dialog id="live-confirm-dialog" class="editor-dialog" aria-labelledby="live-confirm-title">
+    <h2 id="live-confirm-title">Confirmar acción</h2>
+    <p id="live-confirm-message"></p>
+    <form method="dialog" class="btn-row-2">
+      <button class="btn-outline-full" value="cancel">Volver</button>
+      <button class="btn-primary-full" value="confirm">Confirmar</button>
+    </form>
+  </dialog>
+
   <p id="app-feedback" class="app-feedback" role="alert" hidden></p>
+  <p id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></p>
 
   <main id="app-container">
     <section class="view active" id="view-inicio" data-screen="inicio" aria-labelledby="inicio-title">
       <div class="hero-banner">
         <div class="hero-top">
           <div>
-            <span class="hero-tag">CONTADOR DIARIO · HOY</span>
+            <span class="hero-tag" id="home-greeting">HOY</span>
             <h2 id="inicio-title">Tu Centro Personal</h2>
           </div>
         </div>
         <div class="hero-stats" id="dashboard-stats" aria-live="polite"></div>
+        <div id="home-day-summary" class="home-day-summary"></div>
       </div>
       <div class="quick-strip">
         <button class="quick-chip" type="button" data-navigate="rutinas">🏋️ Rutinas</button>
@@ -46,11 +75,12 @@
         <button class="quick-chip" type="button" data-navigate="core">💪 Core</button>
         <button class="quick-chip" type="button" data-navigate="bjj">🥋 BJJ</button>
         <button class="quick-chip" type="button" data-navigate="wods">🔥 WODs</button>
+        <button class="quick-chip" type="button" data-navigate="calistenia">🧗 Calistenia</button>
       </div>
       <div id="home-navigation" aria-label="Explorar módulos"></div>
       <p class="migration-note" hidden>
         Nueva versión en construcción. Tus datos se leen desde el almacenamiento local existente;
-        Los datos se guardan localmente y solo se sincronizan con Firebase al conectar una cuenta de Google.
+        Los datos se guardan localmente y se sincronizan con Firebase al conectar el código compartido.
       </p>
     </section>
 
@@ -211,7 +241,7 @@
         </form>
       </dialog>
       <p class="migration-note">
-        Puedes iniciar una sesión local desde una rutina. Al conectar Google, los datos pueden sincronizarse con tus otros dispositivos.
+        Puedes iniciar una sesión local desde una rutina. Al conectar la nube, los datos pueden sincronizarse con tus otros dispositivos.
       </p>
     </section>
 
@@ -256,6 +286,7 @@
         <div id="bjj-courses" class="list-stack"></div>
       </section>
       <section data-bjj-panel="academy" hidden>
+        <details class="card"><summary>＋ Añadir técnica</summary>
         <form id="bjj-technique-form" class="card">
           <h3>🏫 Técnica vista en Zfight Dénia</h3>
           <label for="bjj-technique-title">Técnica
@@ -288,9 +319,11 @@
           </label>
           <button class="btn-primary-full mt-1" type="submit">Guardar técnica</button>
         </form>
+        </details>
         <div id="bjj-techniques" class="list-stack"></div>
       </section>
       <section data-bjj-panel="reels" hidden>
+        <details class="card"><summary>＋ Añadir clip</summary>
         <form id="bjj-reel-form" class="card">
           <h3>📱 Guardar Reel o clip</h3>
           <div class="form-grid">
@@ -309,9 +342,11 @@
           </label>
           <button class="btn-primary-full mt-1" type="submit">Guardar clip</button>
         </form>
+        </details>
         <div id="bjj-reels" class="list-stack"></div>
       </section>
       <section data-bjj-panel="diary" hidden>
+        <details class="card"><summary>＋ Registrar clase</summary>
         <form id="bjj-class-form" class="card">
           <h3>📓 Registrar clase</h3>
           <div class="form-grid">
@@ -343,6 +378,7 @@
           </label>
           <button class="btn-primary-full mt-1" type="submit">Guardar clase y sumar a actividad</button>
         </form>
+        </details>
         <div class="card mt-1">
           <h3>Asistencia</h3>
           <p id="bjj-diary-summary" class="muted"></p>
@@ -453,6 +489,88 @@
       </dialog>
     </section>
 
+    <section class="view" id="view-calistenia" data-screen="calistenia" aria-labelledby="calistenia-title">
+      <div class="routine-blue-header">
+        <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
+        <h2 id="calistenia-title">🧗 Calistenia de Parque</h2>
+        <p>Material, progresiones, calentamiento y seguimiento local.</p>
+        <div class="segmented-control" aria-label="Secciones de Calistenia">
+          <button class="seg-btn active" type="button" data-calistenia-tab="park" aria-pressed="true">Parques y material</button>
+          <button class="seg-btn" type="button" data-calistenia-tab="progressions" aria-pressed="false">Progresiones</button>
+          <button class="seg-btn" type="button" data-calistenia-tab="warmup" aria-pressed="false">Calentamiento</button>
+          <button class="seg-btn" type="button" data-calistenia-tab="routines" aria-pressed="false">Rutinas</button>
+          <button class="seg-btn" type="button" data-calistenia-tab="safety" aria-pressed="false">Seguridad</button>
+        </div>
+      </div>
+      <section data-calistenia-panel="park">
+        <div class="card mt-1">
+          <h3>Tu parque</h3>
+          <label for="calistenia-park-name">Nombre del parque
+            <input id="calistenia-park-name" type="text" maxlength="100" placeholder="Ej. Parque de la estación">
+          </label>
+          <label for="calistenia-park-select" class="mt-1">Parque guardado
+            <select id="calistenia-park-select"></select>
+          </label>
+          <fieldset class="mt-1">
+            <legend>Material disponible</legend>
+            <div id="calistenia-equipment" class="quick-strip">
+              <label class="quick-chip"><input type="checkbox" data-equipment="suelo"> 🟫 Suelo</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="barra_alta"> ➖ Barra alta</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="barra_baja"> ▁ Barra baja</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="paralelas"> ⏸️ Paralelas</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="banco"> 🪑 Banco</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="espaldera"> 🪜 Espaldera</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="pared"> 🧱 Pared</label>
+              <label class="quick-chip"><input type="checkbox" data-equipment="anillas"> ⭕ Anillas</label>
+            </div>
+          </fieldset>
+          <button class="btn-primary-full mt-1" type="button" data-calistenia-action="save-park">Guardar parque y filtrar</button>
+        </div>
+      </section>
+      <section data-calistenia-panel="progressions" hidden>
+        <div id="calistenia-exercises" class="mt-1"></div>
+      </section>
+      <section data-calistenia-panel="warmup" hidden>
+        <div class="card mt-1" id="calistenia-warmup"></div>
+        <div class="card mt-1">
+          <h3>Temporizador de parque</h3>
+          <strong id="calistenia-timer-label">Listo</strong>
+          <div id="calistenia-timer-clock" class="timer-big">00:00</div>
+          <div class="btn-row-2">
+            <button class="btn-primary-full" type="button" data-calistenia-action="timer" data-seconds="30" data-label="Isométrico · 30 s">30 s</button>
+            <button class="btn-primary-full" type="button" data-calistenia-action="timer" data-seconds="60" data-label="Isométrico · 60 s">60 s</button>
+            <button class="btn-outline-full" type="button" data-calistenia-action="timer" data-seconds="90" data-label="Descanso · 90 s">90 s descanso</button>
+            <button class="btn-outline-full" type="button" data-calistenia-action="stop-timer">Detener</button>
+          </div>
+        </div>
+      </section>
+      <section data-calistenia-panel="routines" hidden>
+        <div class="card mt-1">
+          <h3>Desafío 30 días</h3>
+          <p id="calistenia-challenge-week"></p>
+          <div id="calistenia-challenge-days" class="quick-strip"></div>
+        </div>
+        <div class="card mt-1">
+          <h3>Rutinas predefinidas</h3>
+          <div id="calistenia-routines" class="list-stack"></div>
+        </div>
+      </section>
+      <section data-calistenia-panel="safety" hidden>
+        <div class="card mt-1">
+          <h3>Adaptación progresiva de 90 días</h3>
+          <p class="muted">Dos fases de 45 días. No libera el objetivo ni garantiza seguridad; el progreso depende de técnica y tolerancia individual.</p>
+          <div id="calistenia-adaptation-progress"></div>
+        </div>
+        <div class="card mt-1">
+          <h3>Escápulas por patrón</h3>
+          <div id="calistenia-scapula" class="list-stack"></div>
+        </div>
+        <div class="card mt-1">
+          <h3>Cuidado de manos</h3>
+          <ul><li>Recortar piel muerta dejándola plana.</li><li>Lijar suavemente antes de entrenar.</li><li>Hidratar por la noche.</li><li>Descansar ante dolor, sangre o infección.</li></ul>
+        </div>
+      </section>
+    </section>
     <section class="view" id="view-core" data-screen="core" aria-labelledby="core-title">
       <div class="routine-blue-header">
         <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
@@ -757,7 +875,7 @@
           <button class="btn-ghost-sm mt-1" type="button" data-core-training-action="close-trainer">Volver a rutinas</button>
         </section>
       </section>
-      <p class="migration-note">Las fotos, rutinas, videoteca y sesiones de Core se guardan localmente y se sincronizan al conectar Google.</p>
+      <p class="migration-note">Las fotos, rutinas, videoteca y sesiones de Core se guardan localmente y se sincronizan al conectar la nube.</p>
     </section>
 
     <section class="view live-workout-view" id="view-entreno-vivo" data-screen="entreno-vivo" aria-labelledby="live-routine-name" aria-hidden="true">
@@ -789,6 +907,10 @@
           <button type="button" data-live-action="stop-rest">Cerrar</button>
         </div>
       </div>
+      <div class="live-progress" aria-live="polite">
+        <span id="live-progress-label">0 de 0 series completadas</span>
+        <progress id="live-progress" max="1" value="0" aria-label="Series completadas"></progress>
+      </div>
       <div id="live-exercises-container" class="list-stack live-exercises"></div>
       <button class="btn-outline-full live-add-exercise" type="button" data-live-action="open-add">＋ Añadir ejercicio</button>
 
@@ -815,13 +937,14 @@
     </section>
 
     <section class="view" id="view-mente" data-screen="mente" aria-labelledby="mente-title">
-      <h2 id="mente-title">Mente y estudio</h2>
+      <div class="routine-blue-header"><h2 id="mente-title">Mente y estudio</h2></div>
       <div class="segmented-control dark-seg mb-1" aria-label="Módulos de Mente">
         <button class="seg-btn active" type="button" data-mente-tab="breathing" aria-pressed="true">🌬️ Respiración</button>
         <button class="seg-btn" type="button" data-mente-tab="study" aria-pressed="false">📚 Estudio</button>
         <button class="seg-btn" type="button" data-mente-tab="anatomy" aria-pressed="false">🦴 Anatomía</button>
         <button class="seg-btn" type="button" data-mente-tab="hypopressive" aria-pressed="false">🌿 Hipopresivos</button>
         <button class="seg-btn" type="button" data-mente-tab="fascia" aria-pressed="false">🧘 Fascia</button>
+        <button class="seg-btn" type="button" data-mente-tab="apnea" aria-pressed="false">🌊 Apnea</button>
       </div>
       <section id="mente-breathing-panel" data-mente-panel="breathing">
         <div class="quick-strip mb-1" id="breathing-categories" aria-label="Categorías de respiración"></div>
@@ -870,6 +993,54 @@
           </div>
           <button class="btn-ghost-sm mt-1" type="button" data-breathing-action="reset-timer">↺ Reiniciar</button>
           <p class="migration-note">Respira sin forzar; detén la práctica si notas malestar. Las técnicas con apnea se mantienen fuera de esta guía.</p>
+        </div>
+      </section>
+      <section id="mente-apnea-panel" data-mente-panel="apnea" hidden>
+        <div class="card apnea-card">
+          <div class="flex-between">
+            <div>
+              <h3>🌊 Tablas de apnea CO₂ / O₂</h3>
+              <p class="muted">Preparación diafragmática, descansos y retenciones progresivas.</p>
+            </div>
+            <span class="badge-blue">Gradual</span>
+          </div>
+          <details class="guia-box" open>
+            <summary>Guía: diferencia entre CO₂ y O₂</summary>
+            <p><strong>CO₂ (dióxido de carbono):</strong> mantiene una retención basada en tu marca personal y acorta los descansos. Sirve para habituarse a la sensación de aumento de CO₂, no para superar límites.</p>
+            <p><strong>O₂ (oxígeno):</strong> mantiene un descanso fijo de 90 segundos y alarga progresivamente las retenciones. Sirve para trabajar la adaptación a tiempos mayores con menos aire.</p>
+            <p><strong>Importante:</strong> el CO₂ no se mide con esta app. “Ganas de respirar” describe una sensación personal, no un nivel seguro medido de sangre o de gas.</p>
+          </details>
+          <div class="form-grid mt-1">
+            <label for="apnea-preparation">Preparación diafragmática
+              <select id="apnea-preparation">
+                <option value="4-6">2:00 · Ritmo 4-6</option>
+                <option value="4-8">2:00 · Ritmo 4-8 si hay tensión</option>
+                <option value="0">Sin preparación</option>
+              </select>
+            </label>
+            <label for="apnea-pb">Marca máxima PB (segundos)
+              <input id="apnea-pb" type="number" min="15" max="600" value="90">
+            </label>
+            <label for="apnea-intensity">Intensidad: <strong id="apnea-intensity-value">50%</strong>
+              <input id="apnea-intensity" type="range" min="30" max="80" value="50">
+            </label>
+          </div>
+          <p class="migration-note">Practica siempre sentado o tumbado en seco. Nunca en el agua, conduciendo, bajo el agua ni cuando puedas desmayarte sin supervisión.</p>
+          <div class="btn-row-2">
+            <button class="btn-primary-full" type="button" data-apnea-action="start-co2">🌊 Iniciar Tabla CO₂</button>
+            <button class="btn-outline-full" type="button" data-apnea-action="start-o2">🫁 Iniciar Tabla O₂</button>
+          </div>
+          <div id="apnea-runner" class="breathing-visual mt-1" hidden>
+            <div id="apnea-phase" class="phase-badge" aria-live="polite">Preparación</div>
+            <div id="apnea-clock" class="timer-big" aria-live="off">02:00</div>
+            <div id="apnea-next" class="muted"></div>
+            <p id="apnea-marks" class="muted mt-1"></p>
+            <div class="btn-row-2 mt-1">
+              <button class="btn-outline-full" type="button" data-apnea-action="mark-breath">✋ Ganas de respirar</button>
+              <button class="btn-outline-full" type="button" data-apnea-action="stop">⏹ Detener</button>
+            </div>
+            <button class="btn-primary-full mt-1" type="button" data-apnea-action="save">💾 Guardar sesión</button>
+          </div>
         </div>
       </section>
       <section id="mente-hypopressive-panel" data-mente-panel="hypopressive" hidden>
@@ -944,6 +1115,7 @@
           <div id="fascia-chains" class="list-stack mt-1"></div>
         </section>
         <section data-fascia-panel="diario" hidden>
+          <details class="card mt-1" id="fascia-entry-details"><summary>＋ Añadir registro</summary>
           <form id="fascia-entry-form" class="card mt-1">
             <h3>Guardar en mi diario</h3>
             <label for="fascia-entry-target">Práctica o sesión
@@ -966,6 +1138,7 @@
             <button class="btn-primary-full mt-1" type="submit">Guardar registro</button>
             <p id="fascia-feedback" class="muted" aria-live="polite"></p>
           </form>
+          </details>
           <section class="card mt-1">
             <h3>Diario fascial</h3>
             <div id="fascia-diary" class="list-stack"></div>
@@ -1050,7 +1223,7 @@
             <button class="btn-outline-full" type="button" data-anatomy-action="previous-card">← Anterior</button>
             <button class="btn-primary-full" type="button" data-anatomy-action="next-card">Siguiente →</button>
           </div>
-          <p class="migration-note">Tus tarjetas, ediciones y fotos se guardan localmente y se sincronizan al conectar Google.</p>
+          <p class="migration-note">Tus tarjetas, ediciones y fotos se guardan localmente y se sincronizan al conectar la nube.</p>
         </div>
       </section>
       <dialog id="anatomy-editor" class="editor-dialog" aria-labelledby="anatomy-editor-title">
@@ -1114,7 +1287,7 @@
     </section>
 
     <section class="view" id="view-diario" data-screen="agenda" aria-labelledby="agenda-title">
-      <h2 id="agenda-title">Agenda 📅</h2>
+      <div class="routine-blue-header"><h2 id="agenda-title">Agenda 📅</h2></div>
       <div class="segmented-control dark-seg mb-1" aria-label="Vistas de agenda">
         <button class="seg-btn active" type="button" data-agenda-action="select-tab" data-tab="agenda" data-agenda-tab="agenda" aria-pressed="true">📅 Agenda</button>
         <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="done" data-agenda-tab="done" aria-pressed="false">✅ Hecho del día</button>
@@ -1147,6 +1320,7 @@
             <h3>Eventos y tareas</h3>
             <strong id="agenda-selected-date" class="agenda-selected-date"></strong>
           </div>
+          <details><summary>＋ Añadir cita o tarea</summary>
           <form id="agenda-reminder-form">
             <label for="agenda-reminder-text">Cita o tarea</label>
             <input id="agenda-reminder-text" type="text" maxlength="160" placeholder="Añadir cita, tarea o entreno planificado..." required>
@@ -1169,6 +1343,7 @@
             <input id="agenda-reminder-note" type="text" maxlength="500" placeholder="Añade una nota...">
             <button class="btn-primary-full mt-1" type="submit">＋ Guardar en agenda</button>
           </form>
+          </details>
           <div id="agenda-reminder-list" class="list-stack mt-2"></div>
         </div>
       </div>
@@ -1407,7 +1582,7 @@
     </section>
 
     <section class="view" id="view-informe" data-screen="informe" aria-labelledby="informe-title">
-      <h2 id="informe-title">Informe global 📊</h2>
+      <div class="routine-blue-header"><h2 id="informe-title">Informe global 📊</h2></div>
       <div class="card">
         <div id="report-kpis" class="kpi-row" aria-live="polite"></div>
         <h4 class="mt-1">Entrenamientos últimos 7 días</h4>
