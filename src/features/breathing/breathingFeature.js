@@ -8,7 +8,7 @@ import {
   getBreathingPhase,
   normalizeBreathingTiming
 } from '../../domain/breathing.js';
-import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
+import { createSpeechService } from '../../services/speech.js';
 import { createButton, createElement } from '../../ui/dom.js';
 
 const PHASE_LABELS = {
@@ -20,9 +20,9 @@ const PHASE_LABELS = {
 
 const PHASE_VOICE = {
   inhale: 'Inhala',
-  holdIn: 'Mantén',
+  holdIn: 'Aguanta',
   exhale: 'Exhala',
-  holdOut: 'Pausa'
+  holdOut: 'Aguanta'
 };
 
 const CATEGORY_TIPS = {
@@ -91,7 +91,6 @@ export function createBreathingFeature({ saveSession, runAction }) {
   };
 
   const speech = createSpeechService();
-  const sound = createSoundCueService();
   speech.setEnabled(true);
 
   let activeCategory = 'calma';
@@ -102,7 +101,6 @@ export function createBreathingFeature({ saveSession, runAction }) {
   let animationFrame = null;
   let running = false;
   let lastSpokenPhase = '';
-  let lastSpokenCountdown = '';
   let notice = 'Pulsa Comenzar para seguir el ritmo';
 
   /** Dibuja el recorrido del ciclo y desliza el indicador de forma continua. */
@@ -151,7 +149,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
   }
 
   /** Devuelve los milisegundos acumulados incluyendo el tramo que está en curso. */
-  function getElapsedMilliseconds(now = performance.now()) {
+  function getElapsedMilliseconds(now = Date.now()) {
     return elapsedMilliseconds + (running ? now - startedAt : 0);
   }
 
@@ -163,35 +161,17 @@ export function createBreathingFeature({ saveSession, runAction }) {
     return Math.min(60, minutes) * 60;
   }
 
-  /** Actualiza la fase con cuenta atrás, el reloj, el progreso y la guía continua. */
+  /** Actualiza la fase, el reloj y la guía continua sin cuentas atrás. */
   function renderTimer(exactSeconds = getElapsedMilliseconds() / 1000) {
     const wholeSeconds = Math.floor(exactSeconds);
     const targetSeconds = getTargetSeconds();
     const phase = getContinuousPhase(exactSeconds, timing);
 
     if (running) {
-      const countdown = phase.remainingInPhase > 0 ? ` · ${phase.remainingInPhase} s` : '';
-      phaseLabel.textContent = `${PHASE_LABELS[phase.id]}${countdown}`;
+      phaseLabel.textContent = PHASE_LABELS[phase.id];
       if (phase.id !== lastSpokenPhase) {
         lastSpokenPhase = phase.id;
-        lastSpokenCountdown = '';
         speech.speak(PHASE_VOICE[phase.id]);
-        sound.beep('transition');
-      }
-      const sessionRemaining = targetSeconds > 0 ? Math.max(0, Math.ceil(targetSeconds - exactSeconds)) : 0;
-      const countdownRemaining = sessionRemaining > 0 && sessionRemaining <= 5
-        ? sessionRemaining
-        : phase.remainingInPhase > 0 && phase.remainingInPhase <= 5
-          ? phase.remainingInPhase
-          : 0;
-      const countdownScope = sessionRemaining > 0 && sessionRemaining <= 5 ? 'session' : `phase-${phase.id}`;
-      const countdownKey = countdownRemaining ? `${countdownScope}-${countdownRemaining}` : '';
-      if (countdownKey && countdownKey !== lastSpokenCountdown) {
-        lastSpokenCountdown = countdownKey;
-        announceEnglishCountdown(speech, countdownRemaining);
-        sound.beep(countdownRemaining === 1 ? 'finish' : 'transition');
-      } else if (!countdownKey) {
-        lastSpokenCountdown = '';
       }
     } else {
       phaseLabel.textContent = notice;
@@ -200,8 +180,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
     clockLabel.textContent = formatBreathingClock(wholeSeconds);
     if (targetLabel) {
       if (targetSeconds > 0) {
-        const remaining = Math.max(0, Math.ceil(targetSeconds - exactSeconds));
-        targetLabel.textContent = `Objetivo: ${formatBreathingClock(targetSeconds)} · Quedan ${formatBreathingClock(remaining)}`;
+        targetLabel.textContent = `Objetivo: ${formatBreathingClock(targetSeconds)}`;
       } else {
         targetLabel.textContent = 'Duración libre';
       }
@@ -213,9 +192,9 @@ export function createBreathingFeature({ saveSession, runAction }) {
   }
 
   /** Actualiza la animación de forma fluida usando milisegundos reales. */
-  function updateFrame(now) {
+  function updateFrame() {
     if (!running) return;
-    const exactSeconds = getElapsedMilliseconds(now) / 1000;
+    const exactSeconds = getElapsedMilliseconds() / 1000;
     const targetSeconds = getTargetSeconds();
 
     if (targetSeconds > 0 && exactSeconds >= targetSeconds) {
@@ -224,7 +203,6 @@ export function createBreathingFeature({ saveSession, runAction }) {
       window.cancelAnimationFrame(animationFrame);
       notice = '¡Sesión completada! Pulsa Guardar sesión si quieres registrarla.';
       speech.speak('Descansa. Sesión completada');
-      sound.beep('finish');
       renderTimer(targetSeconds);
       return;
     }
@@ -235,10 +213,9 @@ export function createBreathingFeature({ saveSession, runAction }) {
 
   /** Inicia el ritmo desde el tiempo acumulado y solicita el siguiente fotograma. */
   function startTimer() {
-    startedAt = performance.now();
+    startedAt = Date.now();
     running = true;
     lastSpokenPhase = '';
-    lastSpokenCountdown = '';
     notice = '';
     animationFrame = window.requestAnimationFrame(updateFrame);
     renderTimer();
@@ -261,7 +238,6 @@ export function createBreathingFeature({ saveSession, runAction }) {
     elapsedMilliseconds = 0;
     startedAt = 0;
     lastSpokenPhase = '';
-    lastSpokenCountdown = '';
     notice = message;
     renderTimer(0);
   }

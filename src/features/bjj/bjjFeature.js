@@ -41,6 +41,7 @@ export function createBjjFeature({
   let activeVideoUrl = '';
   let localVideoFolderName = '';
   let localVideoFiles = [];
+  let needsRender = true;
   const expandedCourses = new Set();
   const expandedModules = new Set();
 
@@ -433,6 +434,7 @@ export function createBjjFeature({
     renderTechniques();
     renderReels();
     renderDiary();
+    needsRender = false;
   }
 
   /** Cambia de pestaña, abre apuntes, registra práctica o elimina un registro. */
@@ -743,12 +745,17 @@ export function createBjjFeature({
   }
 
   initialize();
+  const visibilityObserver = new MutationObserver(() => {
+    if (root.classList.contains('active') && needsRender) runAction(render);
+  });
+  visibilityObserver.observe(root, { attributes: true, attributeFilter: ['class'] });
 
   return {
     /** Renderiza BJJ desde la fotografía actual de la base local. */
     render(nextDatabase) {
       database = nextDatabase ?? {};
-      render();
+      needsRender = true;
+      if (root.classList.contains('active')) render();
     }
   };
 }
