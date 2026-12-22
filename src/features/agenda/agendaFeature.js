@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra agenda, segun el nombre del modulo.
+ */
 import { getAgendaViewData } from '../../domain/agenda.js';
 import { toLocalISODate } from '../../domain/date.js';
 import { createButton, createElement } from '../../ui/dom.js';
