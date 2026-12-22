@@ -1,3 +1,6 @@
+/**
+ * Pruebas automatizadas de core (entrenamiento); comprueban reglas del dominio o persistencia del modulo homonimo en src/.
+ */
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { CORE_ROUTINE_FOCI, createCoreWorkoutSession, generateCoreRoutine, readCoreRoutines } from '../src/domain/coreTraining.js';
