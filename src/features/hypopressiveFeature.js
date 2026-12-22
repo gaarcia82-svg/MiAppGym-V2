@@ -50,6 +50,16 @@ export function createHypopressiveFeature({
   let secondsLeft = 0;
   let elapsedPracticeSeconds = 0;
   let timer = null;
+  let practiceTick = null;
+  let phaseDeadline = 0;
+  let lastTick = 0;
+  let practiceNotice = '';
+  const practiceSettings = {
+    'practice-inhale': 2,
+    'practice-exhale': 4,
+    'practice-hold': 0,
+    'practice-reps': 3
+  };
   let voiceEnabled = false;
   const speech = createSpeechService();
   speech.setEnabled(false);
@@ -264,7 +274,7 @@ export function createHypopressiveFeature({
   function renderPractice() {
     const panel = el('div', 'card hypopressive-practice');
     panel.append(el('h3', '', 'Práctica guiada'));
-    panel.append(el('p', 'muted', 'El temporizador es una guía, no una prueba. Tras exhalar puedes hacer una apertura costal breve y opcional; omite esa pausa y respira normalmente si no te resulta cómoda.'));
+    panel.append(el('p', 'muted', 'El temporizador es una guía, no una prueba. La pausa sin aire es opcional: no la fuerces y respira normalmente si notas malestar. La práctica se pausa al salir de la aplicación por seguridad.'));
     const sequenceRow = el('div', 'quick-strip');
     sequence.forEach((id, index) => {
       const item = getExercises().find((exercise) => exercise.id === id);
@@ -280,21 +290,28 @@ export function createHypopressiveFeature({
     const description = el('details', 'guia-box'); description.append(el('summary', '', `Postura actual: ${active.nombre}`), el('p', '', active.postura));
     panel.append(description);
     const settings = el('div', 'form-grid hypopressive-timing');
-    [['practice-inhale', 'Inhalar (s)', 2, 1, 20], ['practice-exhale', 'Exhalar (s)', 4, 2, 30], ['practice-hold', 'Apertura costal opcional (s)', 5, 0, 30], ['practice-reps', 'Repeticiones', 3, 1, 10]].forEach(([id, labelText, value, min, max]) => {
+    [['practice-inhale', 'Inhalar (s)', 1, 20], ['practice-exhale', 'Exhalar (s)', 2, 30], ['practice-hold', 'Pausa sin aire opcional (s)', 0, 30], ['practice-reps', 'Repeticiones', 1, 10]].forEach(([id, labelText, min, max]) => {
       const label = el('label', '', labelText); const input = document.createElement('input');
-      input.id = id; input.type = 'number'; input.min = String(min); input.max = String(max); input.value = String(value); input.dataset.practiceSetting = id;
+      input.id = id; input.type = 'number'; input.min = String(min); input.max = String(max); input.value = String(practiceSettings[id]); input.dataset.practiceSetting = id;
+      input.disabled = Boolean(timer);
       label.append(input); settings.append(label);
     });
     const orb = el('div', `hipo-orb phase-${phase}`);
     const phaseText = { idle: 'Preparado', inhale: 'Inspira', exhale: 'Exhala despacio', pause: 'Apertura costal opcional' }[phase] ?? 'Preparado';
-    orb.append(el('span', '', phase === 'idle' ? 'LISTO' : `${secondsLeft} s`));
-    panel.append(settings, el('div', 'hypopressive-stage', orb), statusMessage(`${active.nombre} · ciclo ${cycle}/3 · repetición ${repetition} · ${phaseText}`));
+    const clock = el('span', '', phase === 'idle' ? 'LISTO' : `${secondsLeft} s`);
+    clock.dataset.practiceClock = 'true';
+    orb.append(clock);
+    const status = statusMessage(`${active.nombre} · ciclo ${cycle}/3 · repetición ${repetition} · ${phaseText}${practiceNotice ? ` · ${practiceNotice}` : ''}`);
+    status.dataset.practiceStatus = 'true';
+    const stage = el('div', 'hypopressive-stage');
+    stage.append(orb);
+    panel.append(settings, stage, status);
     const controls = el('div', 'btn-row-2 mt-1');
     controls.append(actionButton(timer ? '⏸ Pausar' : '▶ Iniciar', 'toggle-practice', {}, 'btn-primary-full'));
     controls.append(actionButton('Siguiente postura', 'next-exercise', {}, 'btn-outline-full'));
     controls.append(actionButton('Reiniciar', 'reset-practice', {}, 'btn-ghost-sm'));
     controls.append(actionButton(voiceEnabled ? '🔊 Voz activada' : '🔇 Voz desactivada', 'toggle-voice', {}, 'btn-ghost-sm'));
-    const saveButton = actionButton(`Guardar practica (${Math.floor(elapsedPracticeSeconds / 60)}:${String(elapsedPracticeSeconds % 60).padStart(2, '0')})`, 'save-session', {}, 'btn-primary-full');
+    const saveButton = actionButton(`Guardar práctica (${Math.floor(elapsedPracticeSeconds / 60)}:${String(elapsedPracticeSeconds % 60).padStart(2, '0')})`, 'save-session', {}, 'btn-primary-full');
     saveButton.disabled = elapsedPracticeSeconds < 1;
     controls.append(saveButton);
     panel.append(controls); content.replaceChildren(panel);
@@ -369,21 +386,50 @@ export function createHypopressiveFeature({
     ({ academia: renderAcademy, como: renderHowAndQuiz, posturas: renderPostures, practica: renderPractice, plan: renderPlan, videos: renderVideos })[activeTab]();
   }
 
+  function updatePracticeDisplay() {
+    if (activeTab !== 'practica') return;
+    const clock = content.querySelector('[data-practice-clock]');
+    const status = content.querySelector('[data-practice-status]');
+    const orb = content.querySelector('.hipo-orb');
+    const saveButton = content.querySelector('[data-hypopressive-action="save-session"]');
+    const phaseText = { idle: 'Preparado', inhale: 'Inspira', exhale: 'Exhala despacio', pause: 'Pausa sin aire opcional' }[phase];
+    if (clock) clock.textContent = phase === 'idle' ? 'LISTO' : `${secondsLeft} s`;
+    if (status) status.textContent = `${activeExercise().nombre} · ciclo ${cycle}/3 · repetición ${repetition} · ${phaseText}${practiceNotice ? ` · ${practiceNotice}` : ''}`;
+    if (orb) orb.className = `hipo-orb phase-${phase}`;
+    if (saveButton) {
+      saveButton.textContent = `Guardar práctica (${Math.floor(elapsedPracticeSeconds / 60)}:${String(elapsedPracticeSeconds % 60).padStart(2, '0')})`;
+      saveButton.disabled = elapsedPracticeSeconds < 1;
+    }
+  }
+
   /** Pone en marcha o pausa una fase; avanza inhalación, exhalación y pausa opcional sin forzarla. */
   function togglePractice() {
-    if (timer) { clearInterval(timer); timer = null; renderPractice(); return; }
+    if (timer) {
+      if (Date.now() >= phaseDeadline && practiceTick) practiceTick();
+      if (!timer) return;
+      secondsLeft = Math.max(0, Math.ceil((phaseDeadline - Date.now()) / 1000));
+      clearInterval(timer); timer = null; renderPractice(); return;
+    }
     const value = (id, fallback, min, max) => {
       const raw = Number(content.querySelector(`#${id}`)?.value);
       return Math.min(max, Math.max(min, Number.isFinite(raw) ? raw : fallback));
     };
     const inhale = value('practice-inhale', 2, 1, 20);
     const exhale = value('practice-exhale', 4, 2, 30);
-    const pause = value('practice-hold', 5, 0, 30);
+    const pause = value('practice-hold', 0, 0, 30);
     const reps = value('practice-reps', 3, 1, 10);
     if (phase === 'idle') { phase = 'inhale'; secondsLeft = inhale; cycle = 1; repetition = 1; }
-    timer = setInterval(() => {
+    practiceNotice = '';
+    phaseDeadline = Date.now() + secondsLeft * 1000;
+    lastTick = Date.now();
+    if (voiceEnabled) speech.speak({ inhale: 'Inspira', exhale: 'Exhala despacio', pause: 'Pausa opcional' }[phase]);
+    practiceTick = () => {
+      const now = Date.now();
       const previousPhase = phase;
-      secondsLeft -= 1; elapsedPracticeSeconds += 1;
+      const elapsed = Math.floor((now - lastTick) / 1000);
+      elapsedPracticeSeconds += elapsed;
+      lastTick += elapsed * 1000;
+      secondsLeft = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
       if (secondsLeft <= 0) {
         if (phase === 'inhale') { phase = 'exhale'; secondsLeft = exhale; }
         else if (phase === 'exhale' && cycle < 3) { cycle += 1; phase = 'inhale'; secondsLeft = inhale; }
@@ -393,12 +439,15 @@ export function createHypopressiveFeature({
           else if (exerciseIndex < sequence.length - 1) { exerciseIndex += 1; repetition = 1; cycle = 1; phase = 'inhale'; secondsLeft = inhale; }
           else { clearInterval(timer); timer = null; phase = 'idle'; secondsLeft = 0; }
         }
+        phaseDeadline = now + secondsLeft * 1000;
       }
       if (voiceEnabled && phase !== previousPhase) {
         speech.speak({ idle: 'Práctica terminada', inhale: 'Inspira', exhale: 'Exhala despacio', pause: 'Apertura costal opcional; omítela si no te resulta cómoda' }[phase]);
       }
-      renderPractice();
-    }, 1000);
+      if (!timer && activeTab === 'practica') renderPractice();
+      else updatePracticeDisplay();
+    };
+    timer = setInterval(practiceTick, 1000);
     renderPractice();
   }
 
@@ -432,7 +481,7 @@ export function createHypopressiveFeature({
     const { hypopressiveAction: action } = button.dataset;
     if (action === 'select-layer') { selectedLayer = button.dataset.layer; renderActiveTab(); }
     else if (action === 'filter-level') { levelFilter = button.dataset.level; renderPostures(); }
-    else if (action === 'practice-exercise') { sequence = [button.dataset.exerciseId]; exerciseIndex = 0; resetPracticeState(); activeTab = 'practica'; renderActiveTab(); }
+    else if (action === 'practice-exercise') { if (timer) clearInterval(timer); timer = null; sequence = [button.dataset.exerciseId]; exerciseIndex = 0; resetPracticeState(); activeTab = 'practica'; renderActiveTab(); }
     else if (action === 'select-exercise') { exerciseIndex = Number(button.dataset.index); renderPractice(); }
     else if (action === 'add-exercise-to-sequence') {
       const id = content.querySelector('[data-practice-selector]')?.value;
@@ -444,7 +493,7 @@ export function createHypopressiveFeature({
     else if (action === 'save-session') runAction(() => { saveSession({ seconds: Math.max(1, elapsedPracticeSeconds), exercises: sequence.map((id) => getExercises().find((item) => item.id === id)?.nombre).filter(Boolean) }); elapsedPracticeSeconds = 0; if (typeof window.renderCurrentData === 'function') window.renderCurrentData(); renderPractice(); });
     else if (action === 'load-week') {
       const week = HIPO_PLAN_8_SEMANAS.find((item) => item.sem === Number(button.dataset.week));
-      if (week) { if (timer) clearInterval(timer); timer = null; sequence = week.ejercicios.slice(); exerciseIndex = 0; resetPracticeState(false); activeTab = 'practica'; renderActiveTab(); const hold = content.querySelector('#practice-hold'); if (hold) hold.value = String(Math.min(30, week.apneaSug)); }
+      if (week) { if (timer) clearInterval(timer); timer = null; sequence = week.ejercicios.slice(); exerciseIndex = 0; resetPracticeState(false); activeTab = 'practica'; renderActiveTab(); }
     } else if (action === 'submit-quiz') button.closest('form')?.requestSubmit();
     else if (action === 'submit-assessment') button.closest('form')?.requestSubmit();
     else if (action === 'submit-exercise') button.closest('form')?.requestSubmit();
@@ -486,7 +535,16 @@ export function createHypopressiveFeature({
   /** Persiste checkboxes de semanas y archivos de foto sin guardar el File en la base. */
   function handleChange(event) {
     const target = event.target;
-    if (target.matches('[data-week-done]')) runAction(() => { saveWeek(Number(target.dataset.weekDone), target.checked); database = { ...database, hipoData: { ...readHypopressiveData(database), semanasHechas: { ...readHypopressiveData(database).semanasHechas, [target.dataset.weekDone]: target.checked } } }; });
+    if (target.matches('[data-practice-setting]')) {
+      const value = Number(target.value);
+      if (!Number.isInteger(value) || !target.checkValidity()) {
+        target.value = String(practiceSettings[target.id]);
+        runAction(() => { throw new Error('Introduce un número entero dentro de los límites indicados.'); });
+      } else {
+        practiceSettings[target.id] = value;
+      }
+    }
+    else if (target.matches('[data-week-done]')) runAction(() => { saveWeek(Number(target.dataset.weekDone), target.checked); database = { ...database, hipoData: { ...readHypopressiveData(database), semanasHechas: { ...readHypopressiveData(database).semanasHechas, [target.dataset.weekDone]: target.checked } } }; });
     else if (target.matches('[data-hypopressive-photo]') && target.files?.[0]) {
       const { hypopressivePhoto: exerciseId, photoSlot } = target.dataset;
       readCompressedImage(target.files[0]).then((source) => runAction(() => { savePhoto(exerciseId, Number(photoSlot), source); renderPostures(); })).catch((error) => runAction(() => { throw error; }));
@@ -505,6 +563,7 @@ export function createHypopressiveFeature({
   /** Detiene el estado temporal y deja la siguiente práctica preparada desde el inicio. */
   function resetPracticeState(clearElapsed = true) {
     phase = 'idle'; secondsLeft = 0; cycle = 1; repetition = 1;
+    practiceNotice = '';
     if (clearElapsed) elapsedPracticeSeconds = 0;
   }
 
@@ -512,6 +571,19 @@ export function createHypopressiveFeature({
   root.addEventListener('submit', handleSubmit);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', handleInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'hidden' || !timer) return;
+    secondsLeft = Math.max(0, Math.ceil((phaseDeadline - Date.now()) / 1000));
+    if (secondsLeft === 0) {
+      phase = 'inhale';
+      secondsLeft = practiceSettings['practice-inhale'];
+      cycle = 1;
+    }
+    clearInterval(timer);
+    timer = null;
+    practiceNotice = 'Pausado al salir; reanuda cuando estés preparado.';
+    if (activeTab === 'practica') renderPractice();
+  });
 
   return {
     /** Recibe la fotografía actual de la base y repinta la subpestaña activa. */

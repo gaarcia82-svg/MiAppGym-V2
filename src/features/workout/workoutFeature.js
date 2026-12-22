@@ -1,7 +1,13 @@
 /**
  * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra workout, segun el nombre del modulo.
  */
-import { createWorkoutRecord, formatWorkoutClock } from '../../domain/workout.js';
+import {
+  createWorkoutRecord,
+  expandUnilateralExercise,
+  formatWorkoutClock,
+  isTimedExercise,
+  isUnilateralExercise
+} from '../../domain/workout.js';
 import { normalizeText } from '../../domain/text.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
@@ -108,7 +114,11 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       name.textContent = `${exerciseIndex + 1}. ${exercise.nombre || 'Ejercicio'}`;
       const details = document.createElement('small');
       details.className = 'muted';
-      details.textContent = `${exercise.musculo || 'General'} · ${exercise.modo === 'tiempo' ? 'Por tiempo' : (exercise.modo === 'unilateral' ? 'Por lado' : 'Bilateral')}`;
+      const exerciseType = isTimedExercise(exercise) ? 'Por tiempo' : 'Por repeticiones';
+      const side = exercise.lado
+        ? `Lado ${exercise.lado}`
+        : (isUnilateralExercise(exercise) ? 'Por lado' : 'Bilateral');
+      details.textContent = `${exercise.musculo || 'General'} · ${exerciseType} · ${side}`;
       title.append(name, details);
 
       const actions = document.createElement('div');
@@ -130,8 +140,9 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       const setList = document.createElement('div');
       setList.className = 'list-stack live-set-list';
       exercise.sets.forEach((set, setIndex) => {
+        const timed = isTimedExercise(exercise);
         const row = document.createElement('div');
-        row.className = `item-row workout-set-row${set.done ? ' workout-set-done' : ''}${exercise.modo === 'tiempo' ? ' workout-set-timed' : ''}`;
+        row.className = `item-row workout-set-row${set.done ? ' workout-set-done' : ''}${timed ? ' workout-set-timed' : ''}`;
         row.dataset.exerciseIndex = String(exerciseIndex);
         row.dataset.setIndex = String(setIndex);
 
@@ -144,14 +155,14 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
           'aria-label': set.done ? 'Marcar serie como pendiente' : 'Marcar serie como completada',
           'aria-pressed': String(Boolean(set.done))
         });
-        const weight = makeSetInput(set.peso, `${exercise.nombre || 'Ejercicio'} serie ${setIndex + 1}, kilogramos`, 'peso', exercise.modo === 'tiempo');
+        const weight = makeSetInput(set.peso, `${exercise.nombre || 'Ejercicio'} serie ${setIndex + 1}, kilogramos`, 'peso', timed);
         const reps = makeSetInput(
           set.reps,
-          `${exercise.nombre || 'Ejercicio'} serie ${setIndex + 1}, ${exercise.modo === 'tiempo' ? 'segundos' : 'repeticiones'}`,
+          `${exercise.nombre || 'Ejercicio'} serie ${setIndex + 1}, ${timed ? 'segundos' : 'repeticiones'}`,
           'reps',
-          exercise.modo === 'tiempo' && sameTimedSet(exerciseIndex, setIndex)
+          timed && sameTimedSet(exerciseIndex, setIndex)
         );
-        const timer = exercise.modo === 'tiempo'
+        const timer = timed
           ? makeButton(`▶ ${timedDuration(set.reps)} s`, 'toggle-set-timer', 'live-timer-button', {
             'data-exercise-index': String(exerciseIndex),
             'data-set-index': String(setIndex),
@@ -162,7 +173,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
             'data-set-index': String(setIndex),
             'aria-label': `Quitar serie ${setIndex + 1}`
           });
-        if (exercise.modo === 'tiempo') {
+        if (timed) {
           timer.textContent = `${numberOr(set.reps, 40)} s`;
           timer.dataset.liveAction = 'toggle-set-timer';
           timer.dataset.exerciseIndex = String(exerciseIndex);
@@ -370,15 +381,19 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     const previous = data.routines
       .flatMap((routine) => routine.ejercicios || [])
       .find((item) => normalizeText(item.nombre) === normalizedName);
-    const timed = exercise.modo === 'tiempo';
+    const timed = isTimedExercise(exercise);
     const count = Math.max(1, Math.min(20, Math.floor(numberOr(previous?.series, 3))));
     const reps = timed ? 40 : Math.max(1, numberOr(previous?.reps, 10));
     const weight = timed ? 0 : Math.max(0, numberOr(previous?.peso, 0));
-    workout.exercises.push({
+    const selectedExercise = {
       ...exercise,
-      modo: timed ? 'tiempo' : (exercise.modo === 'unilateral' ? 'unilateral' : 'bilateral'),
+      modo: isUnilateralExercise(exercise) ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+      tipo: timed ? 'tiempo' : 'reps'
+    };
+    workout.exercises.push(...expandUnilateralExercise(selectedExercise).map((item) => ({
+      ...item,
       sets: Array.from({ length: count }, () => ({ done: false, peso: weight, reps }))
-    });
+    })));
     addDialog.close();
     render();
   }
@@ -434,15 +449,20 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       routineId,
       name: routine.nombre || 'Entreno',
       elapsedSeconds: 0,
-      exercises: (Array.isArray(routine.ejercicios) ? routine.ejercicios : []).map((exercise) => {
-        const timed = exercise.modo === 'tiempo';
+      exercises: (Array.isArray(routine.ejercicios) ? routine.ejercicios : []).flatMap((exercise) => {
+        const timed = isTimedExercise(exercise);
         const count = Math.max(1, Math.min(20, Math.floor(numberOr(exercise.series, 3))));
         const reps = Math.max(1, numberOr(exercise.reps, timed ? 40 : 10));
         const weight = timed ? 0 : Math.max(0, numberOr(exercise.peso, 0));
-        return {
+        const selectedExercise = {
           ...exercise,
-          sets: Array.from({ length: count }, () => ({ done: false, peso: weight, reps }))
+          modo: isUnilateralExercise(exercise) ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+          tipo: timed ? 'tiempo' : 'reps'
         };
+        return expandUnilateralExercise(selectedExercise).map((item) => ({
+          ...item,
+          sets: Array.from({ length: count }, () => ({ done: false, peso: weight, reps }))
+        }));
       })
     };
 
@@ -462,15 +482,19 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     if (!exercise) throw new Error('No se encontró el ejercicio seleccionado.');
     if (workout) throw new Error('Ya hay un entrenamiento en curso.');
     const timed = mode === 'tiempo';
-    const selectedExercise = { ...exercise, modo: timed ? 'tiempo' : (exercise.modo === 'unilateral' ? 'unilateral' : 'bilateral') };
+    const selectedExercise = {
+      ...exercise,
+      modo: isUnilateralExercise(exercise) ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+      tipo: timed ? 'tiempo' : 'reps'
+    };
     workout = {
       routineId: null,
       name: `${exercise.nombre || 'Ejercicio'} · ejercicio suelto`,
       elapsedSeconds: 0,
-      exercises: [{
-        ...selectedExercise,
+      exercises: expandUnilateralExercise(selectedExercise).map((item) => ({
+        ...item,
         sets: [{ done: false, peso: 0, reps: timed ? 40 : 10 }]
-      }]
+      }))
     };
     document.getElementById('live-routine-name').textContent = workout.name;
     stopwatch.textContent = '00:00';

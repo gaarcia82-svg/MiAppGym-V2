@@ -2,6 +2,7 @@
  * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra catalog, segun el nombre del modulo.
  */
 import { matchesSearch, normalizeText } from '../../domain/text.js';
+import { isTimedExercise, isUnilateralExercise } from '../../domain/workout.js';
 import { OPEN_EXERCISE_MUSCLES } from '../../data/openExerciseMuscles.js';
 import { createButton } from '../../ui/dom.js';
 
@@ -329,7 +330,10 @@ export function createCatalogFeature({
       const source = exercise.bibliotecaAbiertaProveedor
         ? ` · ${exercise.bibliotecaAbiertaProveedor}`
         : '';
-      metadata.textContent = `${exercise.disciplina || 'General'} · ${exercise.musculo || 'General'} · ${exercise.modo || 'bilateral'}${source}`;
+      const exerciseMode = isTimedExercise(exercise)
+        ? 'Por tiempo'
+        : (isUnilateralExercise(exercise) ? 'Unilateral · dos lados' : 'Bilateral');
+      metadata.textContent = `${exercise.disciplina || 'General'} · ${exercise.musculo || 'General'} · ${exerciseMode}${source}`;
       description.append(name, metadata);
       if (exercise.notas) {
         const notes = document.createElement('small');
@@ -448,7 +452,8 @@ export function createCatalogFeature({
     );
     document.getElementById('exercise-name').value = exercise?.nombre || '';
     document.getElementById('exercise-discipline').value = exercise?.disciplina || 'Hipertrofia';
-    document.getElementById('exercise-mode').value = exercise?.modo || 'bilateral';
+    document.getElementById('exercise-mode').value = isTimedExercise(exercise) ? 'tiempo' : 'reps';
+    document.getElementById('exercise-unilateral').checked = isUnilateralExercise(exercise);
     document.getElementById('exercise-image-1').value = exercise?.img1 || '';
     document.getElementById('exercise-image-2').value = exercise?.img2 || '';
     document.getElementById('exercise-notes').value = exercise?.notas || '';
@@ -473,12 +478,15 @@ export function createCatalogFeature({
 
     const data = getTrainingData();
     const id = document.getElementById('exercise-id').value;
+    const timed = document.getElementById('exercise-mode').value === 'tiempo';
+    const unilateral = document.getElementById('exercise-unilateral').checked;
     const item = {
       id: id || `ej-${Date.now()}`,
       nombre: document.getElementById('exercise-name').value.trim(),
       disciplina: document.getElementById('exercise-discipline').value.trim() || 'General',
       musculo: document.getElementById('exercise-muscle').value || 'General',
-      modo: document.getElementById('exercise-mode').value,
+      modo: unilateral ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+      tipo: timed ? 'tiempo' : 'reps',
       img1: document.getElementById('exercise-image-1').value.trim(),
       img2: document.getElementById('exercise-image-2').value.trim(),
       notas: document.getElementById('exercise-notes').value.trim()

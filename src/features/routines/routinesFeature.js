@@ -2,6 +2,7 @@
  * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra routines, segun el nombre del modulo.
  */
 import { normalizeText } from '../../domain/text.js';
+import { isTimedExercise, isUnilateralExercise } from '../../domain/workout.js';
 import { createButton } from '../../ui/dom.js';
 
 /** Añade al botón el espacio de nombres propio de las acciones de rutinas. */
@@ -45,6 +46,38 @@ function makeSelectField(labelText, fieldName, options, selectedValue) {
   select.value = selectedValue;
   label.append(select);
   return label;
+}
+
+function makeLateralitySwitch(checked) {
+  const row = document.createElement('div');
+  row.className = 'toggle-switch-row routine-laterality';
+  const description = document.createElement('div');
+  const heading = document.createElement('strong');
+  heading.textContent = 'Lateralidad';
+  const note = document.createElement('small');
+  note.textContent = 'Unilateral crea un registro independiente para cada lado al entrenar.';
+  description.append(heading, note);
+  const options = document.createElement('div');
+  options.className = 'laterality-options';
+  options.append(document.createElement('span'));
+  options.firstElementChild.textContent = 'Bilateral';
+
+  const label = document.createElement('label');
+  label.className = 'switch-pill';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.dataset.field = 'unilateral';
+  input.checked = checked;
+  input.setAttribute('role', 'switch');
+  input.setAttribute('aria-label', 'Marcar ejercicio como unilateral');
+  const slider = document.createElement('span');
+  slider.className = 'switch-slider';
+  label.append(input, slider);
+  const unilateralLabel = document.createElement('span');
+  unilateralLabel.textContent = 'Unilateral';
+  options.append(label, unilateralLabel);
+  row.append(description, options);
+  return row;
 }
 
 /** Construye la interfaz de rutinas y enlaza su edición con los datos de entrenamiento y el inicio de sesiones. */
@@ -136,9 +169,9 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
       text.className = 'routine-exercise-summary';
       const name = document.createElement('strong');
       name.textContent = `${index + 1}. ${exercise.nombre || 'Ejercicio sin nombre'}`;
-      const modeLabel = exercise.modo === 'tiempo'
+      const modeLabel = isTimedExercise(exercise)
         ? `${exercise.reps} seg`
-        : `${exercise.reps} reps${exercise.modo === 'unilateral' ? ' por lado' : ''}`;
+        : `${exercise.reps} reps${isUnilateralExercise(exercise) ? ' por lado · se registran ambos lados' : ''}`;
       const values = document.createElement('small');
       values.className = 'muted';
       values.textContent = `${exercise.series} series × ${modeLabel} · ${Number(exercise.peso) || 0} kg · ${exercise.musculo || 'General'}`;
@@ -232,11 +265,11 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
         muscleOptions.push({ value: exercise.musculo, label: exercise.musculo });
       }
       const muscle = makeSelectField('Grupo muscular', 'musculo', muscleOptions, exercise.musculo || 'General');
-      const mode = makeSelectField('Modo', 'modo', [
-        { value: 'bilateral', label: 'Bilateral' },
-        { value: 'unilateral', label: 'Por lado (unilateral)' },
+      const type = makeSelectField('Tipo', 'tipo', [
+        { value: 'reps', label: 'Por repeticiones' },
         { value: 'tiempo', label: 'Por tiempo (segundos)' }
-      ], exercise.modo || 'bilateral');
+      ], isTimedExercise(exercise) ? 'tiempo' : 'reps');
+      const laterality = makeLateralitySwitch(isUnilateralExercise(exercise));
 
       const values = document.createElement('div');
       values.className = 'routine-editor-values';
@@ -245,7 +278,7 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
         makeFormField('Reps / seg', 'reps', exercise.reps ?? 10, 'number', { min: 1 }),
         makeFormField('Kg', 'peso', exercise.peso ?? 0, 'number', { min: 0, step: 0.5 })
       );
-      row.append(rowHeading, name, muscle, mode, values);
+      row.append(rowHeading, name, muscle, type, laterality, values);
       editorRows.append(row);
     });
   }
@@ -253,13 +286,16 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
   function syncDraftFromDom() {
     draftExercises = [...editorRows.querySelectorAll('.routine-editor-row')].map((row, index) => {
       const read = (field) => row.querySelector(`[data-field="${field}"]`).value;
+      const timed = read('tipo') === 'tiempo';
+      const unilateral = row.querySelector('[data-field="unilateral"]').checked;
       return {
         source: draftExercises[index]?.source || null,
         nombre: read('nombre').trim(),
         musculo: read('musculo'),
-        modo: read('modo'),
+        modo: unilateral ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+        tipo: timed ? 'tiempo' : 'reps',
         series: Number(read('series')) || 3,
-        reps: Number(read('reps')) || (read('modo') === 'tiempo' ? 40 : 10),
+        reps: Number(read('reps')) || (timed ? 40 : 10),
         peso: Math.max(0, Number(read('peso')) || 0)
       };
     });
@@ -279,8 +315,9 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
       nombre: exercise.nombre || '',
       musculo: exercise.musculo || data.groups[0] || 'General',
       modo: exercise.modo || 'bilateral',
+      tipo: isTimedExercise(exercise) ? 'tiempo' : 'reps',
       series: Number(exercise.series) || 3,
-      reps: Number(exercise.reps) || (exercise.modo === 'tiempo' ? 40 : 10),
+      reps: Number(exercise.reps) || (isTimedExercise(exercise) ? 40 : 10),
       peso: Number(exercise.peso) || 0
     }));
     form.reset();
@@ -306,12 +343,13 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
     const previous = data.routines
       .flatMap((routine) => routine.ejercicios || [])
       .find((item) => normalizeText(item.nombre) === nameKey);
-    const timed = exercise.modo === 'tiempo';
+    const timed = isTimedExercise(exercise);
     draftExercises.push({
       source: null,
       nombre: exercise.nombre,
       musculo: exercise.musculo || data.groups[0] || 'General',
-      modo: exercise.modo === 'unilateral' ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+      modo: isUnilateralExercise(exercise) ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+      tipo: timed ? 'tiempo' : 'reps',
       series: Number(previous?.series) || 3,
       reps: timed ? 40 : (Number(previous?.reps) || 10),
       peso: timed ? 0 : (Number(previous?.peso) || 20)
@@ -327,6 +365,7 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
       nombre: '',
       musculo: data.groups[0] || 'General',
       modo: 'bilateral',
+      tipo: 'reps',
       series: 3,
       reps: 10,
       peso: 0
@@ -361,6 +400,7 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
         nombre: exercise.nombre,
         musculo: exercise.musculo || 'General',
         modo: exercise.modo,
+        tipo: exercise.tipo,
         series: Math.max(1, exercise.series),
         reps: Math.max(1, exercise.reps),
         peso: Math.max(0, exercise.peso)
@@ -437,7 +477,7 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
       if (action.dataset.routineAction === 'scheme') {
         syncDraftFromDom();
         draftExercises = draftExercises.map((exercise) => (
-          exercise.modo === 'tiempo'
+          isTimedExercise(exercise)
             ? exercise
             : { ...exercise, series: Number(action.dataset.sets), reps: Number(action.dataset.reps) }
         ));

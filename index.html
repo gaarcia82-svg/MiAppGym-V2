@@ -120,16 +120,29 @@
           </div>
           <div class="form-grid">
             <div>
-              <label for="exercise-mode">Modo</label>
+              <label for="exercise-mode">Tipo de ejercicio</label>
               <select id="exercise-mode" name="modo">
-                <option value="bilateral">Bilateral</option>
-                <option value="unilateral">Por lado (unilateral)</option>
+                <option value="reps">Por repeticiones</option>
                 <option value="tiempo">Por tiempo</option>
               </select>
             </div>
             <div>
               <label for="exercise-image-1">Imagen 1 (URL o ruta local)</label>
               <input id="exercise-image-1" name="img1" type="text">
+            </div>
+          </div>
+          <div class="toggle-switch-row exercise-laterality">
+            <div>
+              <strong>Lateralidad</strong>
+              <small>Unilateral crea registros independientes para el lado izquierdo y el derecho al entrenar.</small>
+            </div>
+            <div class="laterality-options">
+              <span>Bilateral</span>
+              <label class="switch-pill">
+                <input id="exercise-unilateral" type="checkbox" role="switch" aria-label="Marcar ejercicio como unilateral">
+                <span class="switch-slider"></span>
+              </label>
+              <span>Unilateral</span>
             </div>
           </div>
           <label for="exercise-image-2">Imagen 2 (URL o ruta local)</label>
@@ -877,44 +890,112 @@
       </section>
       <section id="mente-fascia-panel" data-mente-panel="fascia" hidden>
         <div class="card">
-          <h3>🧘 Catálogo fascial</h3>
-          <p class="migration-note">Las propuestas son orientativas. Usa una intensidad cómoda y detente si aparece dolor o malestar.</p>
-          <label for="fascia-search">Buscar por práctica, cadena, zona o material
-            <input id="fascia-search" type="search" maxlength="120">
-          </label>
-          <label class="inline-check mt-1">
-            <input id="fascia-favorites-only" type="checkbox">
-            Mostrar solo favoritas
-          </label>
+          <h3>🧘 Fascia y movilidad</h3>
+          <p class="migration-note">Prácticas orientativas: trabaja con comodidad y detente si aparece dolor o malestar.</p>
+          <div class="fascia-tabs" role="tablist" aria-label="Secciones de Fascia">
+            <button class="seg-btn active" type="button" role="tab" aria-selected="true" data-fascia-tab="practicas">Prácticas</button>
+            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-fascia-tab="recomendador">Recomendador</button>
+            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-fascia-tab="cadenas">Cadenas musculares</button>
+            <button class="seg-btn" type="button" role="tab" aria-selected="false" data-fascia-tab="diario">Diario</button>
+          </div>
         </div>
-        <div id="fascia-practices" class="list-stack mt-1"></div>
-        <form id="fascia-entry-form" class="card mt-1">
-          <h3>Guardar en mi diario</h3>
-          <label for="fascia-entry-target">Práctica o sesión
-            <select id="fascia-entry-target" name="target" required></select>
-          </label>
-          <div class="form-grid">
-            <label for="fascia-entry-pre">Tensión antes (0–10)
-              <input id="fascia-entry-pre" name="pre" type="number" min="0" max="10" value="0" required>
+        <section data-fascia-panel="practicas">
+          <div class="card mt-1">
+            <label for="fascia-search">Buscar por práctica, cadena, zona o material
+              <input id="fascia-search" type="search" maxlength="120">
             </label>
-            <label for="fascia-entry-post">Tensión después (0–10)
-              <input id="fascia-entry-post" name="post" type="number" min="0" max="10" value="0" required>
+            <label class="inline-check mt-1">
+              <input id="fascia-favorites-only" type="checkbox">
+              Mostrar solo favoritas
             </label>
           </div>
-          <label for="fascia-entry-sensation">¿Cómo te sentiste?
-            <input id="fascia-entry-sensation" name="sensacion" maxlength="160">
-          </label>
-          <label for="fascia-entry-notes">Notas
-            <textarea id="fascia-entry-notes" name="notas" maxlength="1000" rows="3"></textarea>
-          </label>
-          <button class="btn-primary-full mt-1" type="submit">Guardar registro</button>
-          <p id="fascia-feedback" class="muted" aria-live="polite"></p>
-        </form>
-        <section class="card mt-1">
-          <h3>Diario fascial</h3>
-          <div id="fascia-diary" class="list-stack"></div>
+          <div id="fascia-practices" class="list-stack mt-1"></div>
+        </section>
+        <section data-fascia-panel="recomendador" hidden>
+          <form id="fascia-recommender-form" class="card mt-1">
+            <h3>Encuentra una rutina orientativa</h3>
+            <p class="muted">Elige el momento y, si aplica, la zona que notas cargada. Esto no diagnostica ni determina la causa del dolor.</p>
+            <fieldset class="fascia-choice-group">
+              <legend>¿En qué momento estás?</legend>
+              <label class="inline-check"><input type="radio" name="momento" value="obj-pre" required> Voy a entrenar ahora</label>
+              <label class="inline-check"><input type="radio" name="momento" value="obj-post" checked> Después de entrenar o para descargar</label>
+            </fieldset>
+            <fieldset class="fascia-choice-group">
+              <legend>¿Qué tensiones o sensaciones notas? Puedes elegir varias.</legend>
+              <label class="inline-check"><input type="checkbox" name="senal" value="sig-lumbar"> Zona lumbar cargada</label>
+              <label class="inline-check"><input type="checkbox" name="senal" value="sig-hombros"> Hombros o antebrazos tensos</label>
+              <label class="inline-check"><input type="checkbox" name="senal" value="sig-cuello"> Nuca, mandíbula o estrés</label>
+              <label class="inline-check"><input type="checkbox" name="senal" value="sig-abdomen"> Respiración o costillas rígidas</label>
+              <label class="inline-check"><input type="checkbox" name="senal" value="sig-pies"> Planta del pie o tobillo rígidos</label>
+            </fieldset>
+            <label class="inline-check fascia-safety-check">
+              <input type="checkbox" name="senalesDeAlarma" value="si">
+              Tengo dolor intenso o repentino, una lesión reciente, pérdida de fuerza/sensibilidad u otra señal preocupante.
+            </label>
+            <button class="btn-primary-full mt-1" type="submit">Mostrar recomendación</button>
+          </form>
+          <div id="fascia-recommendation" class="list-stack mt-1" aria-live="polite"></div>
+        </section>
+        <section data-fascia-panel="cadenas" hidden>
+          <div class="card mt-1">
+            <h3>Cadenas musculares</h3>
+            <p class="migration-note">Resumen educativo de los meridianos miofasciales de Anatomy Trains. Son mapas descriptivos, no estructuras aisladas ni una herramienta diagnóstica; las conexiones pueden variar entre personas y modelos.</p>
+          </div>
+          <div id="fascia-chains" class="list-stack mt-1"></div>
+        </section>
+        <section data-fascia-panel="diario" hidden>
+          <form id="fascia-entry-form" class="card mt-1">
+            <h3>Guardar en mi diario</h3>
+            <label for="fascia-entry-target">Práctica o sesión
+              <select id="fascia-entry-target" name="target" required></select>
+            </label>
+            <div class="form-grid">
+              <label for="fascia-entry-pre">Tensión antes (0–10)
+                <input id="fascia-entry-pre" name="pre" type="number" min="0" max="10" value="0" required>
+              </label>
+              <label for="fascia-entry-post">Tensión después (0–10)
+                <input id="fascia-entry-post" name="post" type="number" min="0" max="10" value="0" required>
+              </label>
+            </div>
+            <label for="fascia-entry-sensation">¿Cómo te sentiste?
+              <input id="fascia-entry-sensation" name="sensacion" maxlength="160">
+            </label>
+            <label for="fascia-entry-notes">Notas
+              <textarea id="fascia-entry-notes" name="notas" maxlength="1000" rows="3"></textarea>
+            </label>
+            <button class="btn-primary-full mt-1" type="submit">Guardar registro</button>
+            <p id="fascia-feedback" class="muted" aria-live="polite"></p>
+          </form>
+          <section class="card mt-1">
+            <h3>Diario fascial</h3>
+            <div id="fascia-diary" class="list-stack"></div>
+          </section>
         </section>
       </section>
+      <dialog id="fascia-practice-dialog" class="editor-dialog fascia-practice-dialog" aria-labelledby="fascia-practice-title">
+        <div class="flex-between">
+          <h2 id="fascia-practice-title">Práctica fascial</h2>
+          <button class="btn-ghost-sm" type="button" data-fascia-action="close-practice">Cerrar ✕</button>
+        </div>
+        <p id="fascia-practice-details" class="muted"></p>
+        <ol id="fascia-practice-steps"></ol>
+        <label class="inline-check">
+          <input id="fascia-practice-both-sides" type="checkbox">
+          Repetir también en el lado contrario
+        </label>
+        <div class="interval-display">
+          <span id="fascia-practice-phase" aria-live="polite">Listo</span>
+          <strong id="fascia-practice-clock" aria-live="off">00:00</strong>
+        </div>
+        <div class="btn-row-2 mt-1">
+          <button class="btn-primary-full" type="button" data-fascia-action="toggle-practice-timer">▶ Iniciar</button>
+          <button class="btn-outline-full" type="button" data-fascia-action="reset-practice-timer">↺ Reiniciar</button>
+        </div>
+        <button class="btn-ghost-sm mt-1" type="button" data-fascia-action="enable-notifications">🔔 Activar aviso al terminar</button>
+        <button class="btn-outline-full mt-1" type="button" data-fascia-action="next-practice" hidden>Siguiente ejercicio de la rutina →</button>
+        <button class="btn-outline-full mt-1" type="button" data-fascia-action="log-practice">Registrar en el diario</button>
+        <p id="fascia-practice-feedback" class="muted" aria-live="polite"></p>
+      </dialog>
       <section id="mente-study-panel" data-mente-panel="study" hidden>
         <div class="card">
           <h3>Estudio y concentración · Active Recall</h3>
@@ -948,6 +1029,7 @@
             <button id="study-finish-block" class="btn-outline-full" type="button" data-study-action="finish-block">✅ Terminar y Active Recall</button>
           </div>
           <button class="btn-ghost-sm mt-1" type="button" data-study-action="reset-timer">↺ Reiniciar bloque</button>
+          <button class="btn-ghost-sm mt-1" type="button" data-study-action="enable-notifications">🔔 Activar aviso al terminar</button>
         </div>
         <section id="study-history" class="list-stack" aria-label="Historial de estudio"></section>
         <p class="migration-note">El historial de estudio también aparece en Agenda e Informe.</p>

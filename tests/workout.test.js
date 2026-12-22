@@ -3,7 +3,12 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { calculateWorkoutSummary, createWorkoutRecord, formatWorkoutClock } from '../src/domain/workout.js';
+import {
+  calculateWorkoutSummary,
+  createWorkoutRecord,
+  expandUnilateralExercise,
+  formatWorkoutClock
+} from '../src/domain/workout.js';
 
 test('calculates load, counting unilateral work twice and timed work without load', () => {
   const summary = calculateWorkoutSummary([
@@ -37,4 +42,32 @@ test('creates a local session record with the legacy field names', () => {
 test('formats elapsed seconds as MM:SS', () => {
   assert.equal(formatWorkoutClock(65), '01:05');
   assert.equal(formatWorkoutClock(-4), '00:00');
+});
+
+test('expands unilateral exercises into independent left and right entries', () => {
+  const [left, right] = expandUnilateralExercise({
+    nombre: 'Zancada',
+    modo: 'unilateral',
+    tipo: 'tiempo',
+    sets: [{ done: false, peso: 0, reps: 30 }]
+  });
+
+  assert.equal(left.lado, 'izquierdo');
+  assert.equal(right.lado, 'derecho');
+  assert.equal(left.nombre, 'Zancada · lado izquierdo');
+  assert.notEqual(left.sets, right.sets);
+  assert.equal(left.tipo, 'tiempo');
+  assert.deepEqual(expandUnilateralExercise({ nombre: 'Sentadilla', modo: 'bilateral' }), [
+    { nombre: 'Sentadilla', modo: 'bilateral' }
+  ]);
+});
+
+test('counts each expanded unilateral side once and supports unilateral timed exercises', () => {
+  const summary = calculateWorkoutSummary([
+    { modo: 'bilateral', lado: 'izquierdo', musculo: 'Pierna', sets: [{ done: true, peso: 12, reps: 8 }] },
+    { modo: 'bilateral', lado: 'derecho', musculo: 'Pierna', sets: [{ done: true, peso: 12, reps: 8 }] },
+    { modo: 'unilateral', tipo: 'tiempo', musculo: 'Core', sets: [{ done: true, peso: 0, reps: 30 }] }
+  ]);
+
+  assert.deepEqual(summary, { volume: 192, muscles: { Pierna: 2, Core: 1 } });
 });

@@ -1488,6 +1488,41 @@ export const FASCIA_PRACTICAS = [
     ],
     respiracion: 'Respira fluido durante todo el bloque sin llegar al agotamiento.',
     variantes: 'Puedes acompañar esta toma con vitamina C y colágeno/gelatina 45-60 min antes según la evidencia del capítulo 9.'
+  },
+  {
+    id: 'pre-lumbar', nombre: 'Balanceo pélvico suave', cadena: 'Tronco',
+    zona: 'Zona lumbar', material: 'Sin material', tipo: 'Movilidad suave',
+    momento: 'Pre-entreno', unilateral: false, duracionSeg: 30,
+    pasos: ['De pie o sentado, mueve la pelvis lentamente hacia delante y atrás dentro de un rango cómodo, sin forzar la espalda.'],
+    respiracion: 'Respira con normalidad.'
+  },
+  {
+    id: 'pre-hombros', nombre: 'Movilidad suave de hombros', cadena: 'Cintura escapular',
+    zona: 'Hombros y antebrazos', material: 'Sin material', tipo: 'Movilidad suave',
+    momento: 'Pre-entreno', unilateral: false, duracionSeg: 30,
+    pasos: ['Con los brazos relajados, mueve los hombros suavemente hacia delante y atrás; abre y cierra las manos sin apretar.'],
+    respiracion: 'Respira con normalidad.'
+  },
+  {
+    id: 'pre-cuello', nombre: 'Relajar mandíbula y cuello', cadena: 'Cuello',
+    zona: 'Nuca y mandíbula', material: 'Sin material', tipo: 'Relajación suave',
+    momento: 'Pre-entreno', unilateral: false, duracionSeg: 30,
+    pasos: ['Relaja los hombros y la mandíbula y realiza pequeños movimientos cómodos de cabeza, sin girarla hasta el límite.'],
+    respiracion: 'Respira con normalidad y detente si aparece mareo.'
+  },
+  {
+    id: 'pre-abdomen', nombre: 'Respiración costal cómoda', cadena: 'Tronco',
+    zona: 'Respiración y costillas', material: 'Sin material', tipo: 'Respiración suave',
+    momento: 'Pre-entreno', unilateral: false, duracionSeg: 30,
+    pasos: ['Coloca las manos sobre las costillas y observa cómo se mueven al respirar, sin forzar ni contener el aire.'],
+    respiracion: 'Mantén un ritmo cómodo.'
+  },
+  {
+    id: 'pre-pies', nombre: 'Movilidad suave de tobillos', cadena: 'Pierna',
+    zona: 'Pies y tobillos', material: 'Apoyo estable', tipo: 'Movilidad suave',
+    momento: 'Pre-entreno', unilateral: true, duracionSeg: 30,
+    pasos: ['Con una mano apoyada para mantener el equilibrio, mueve el tobillo lentamente dentro de un rango cómodo. Repite con el otro pie.'],
+    respiracion: 'Respira con normalidad.'
   }
 ];
 
@@ -1787,6 +1822,51 @@ export const FASCIA_TEORIA_CARDS = [
     titulo: 'Regla del Triángulo y "No forzar cadenas defensivas"',
     frente: '¿Por qué no conviene abrir a la fuerza los hombros de alguien muy cerrado (AL)?',
     reverso: 'Porque AL es una cadena de protección; forzar su apertura genera inseguridad y más defensa refleja. Primero se entra suavemente por sus extremos (mano/pie), se calma la cadena causal y luego se armoniza con sus dos antagonistas (triángulo).'
+  }
+];
+
+export const FASCIA_CADENAS = [
+  {
+    id: 'superficial-posterior',
+    modelo: 'Meridianos miofasciales · Anatomy Trains',
+    nombre: 'Línea superficial posterior',
+    musculos: 'Planta del pie, gemelos, isquiotibiales, ligamento sacrotuberoso y erectores de la columna.',
+    funcion: 'Contribuye a extender el cuerpo y a sostener la postura erguida; transmite tensión a lo largo de la parte posterior.'
+  },
+  {
+    id: 'superficial-anterior',
+    modelo: 'Meridianos miofasciales · Anatomy Trains',
+    nombre: 'Línea superficial anterior',
+    musculos: 'Tibial anterior, cuádriceps, recto abdominal, esternocleidomastoideo y tejidos anteriores del tórax.',
+    funcion: 'Participa en la flexión del tronco y la cadera, y ayuda a controlar la extensión y el equilibrio entre la parte anterior y posterior.'
+  },
+  {
+    id: 'lateral',
+    modelo: 'Meridianos miofasciales · Anatomy Trains',
+    nombre: 'Línea lateral',
+    musculos: 'Peroneos, tensor de la fascia lata, glúteos medio y menor, oblicuos e intercostales.',
+    funcion: 'Ayuda a estabilizar el cuerpo en el plano lateral, mantener el equilibrio y coordinar la inclinación del tronco.'
+  },
+  {
+    id: 'espiral',
+    modelo: 'Meridianos miofasciales · Anatomy Trains',
+    nombre: 'Línea espiral',
+    musculos: 'Esplenios, romboides, oblicuos, fascia toracolumbar, glúteos y músculos de la pierna en trayectos cruzados.',
+    funcion: 'Describe conexiones diagonales que participan en la rotación del tronco, la estabilidad y la coordinación durante la marcha.'
+  },
+  {
+    id: 'funcionales',
+    modelo: 'Meridianos miofasciales · Anatomy Trains',
+    nombre: 'Líneas funcionales anterior y posterior',
+    musculos: 'Pectoral mayor, dorsal ancho, oblicuos, recto abdominal y músculos del muslo del lado contrario.',
+    funcion: 'Representan transferencias diagonales de fuerza entre brazo, tronco y pierna, útiles para entender gestos como lanzar o golpear.'
+  },
+  {
+    id: 'frontal-profunda',
+    modelo: 'Meridianos miofasciales · Anatomy Trains',
+    nombre: 'Línea frontal profunda',
+    musculos: 'Músculos profundos del pie, tibial posterior, aductores, psoas, diafragma, suelo pélvico y flexores profundos del cuello.',
+    funcion: 'Se propone como una vía de soporte interno y coordinación entre respiración, pelvis, cadera y estabilidad del tronco.'
   }
 ];
 

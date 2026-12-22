@@ -24,6 +24,29 @@ export function formatWorkoutClock(seconds) {
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
 }
 
+export function isTimedExercise(exercise) {
+  return exercise?.tipo === 'tiempo' || exercise?.modo === 'tiempo';
+}
+
+export function isUnilateralExercise(exercise) {
+  return exercise?.unilateral === true || exercise?.modo === 'unilateral';
+}
+
+/** Expande un ejercicio unilateral en registros independientes para el lado izquierdo y el derecho. */
+export function expandUnilateralExercise(exercise) {
+  if (!isUnilateralExercise(exercise)) return [{ ...exercise }];
+
+  return ['izquierdo', 'derecho'].map((side) => ({
+    ...exercise,
+    sets: Array.isArray(exercise.sets) ? exercise.sets.map((set) => ({ ...set })) : exercise.sets,
+    nombre: `${exercise.nombre || 'Ejercicio'} · lado ${side}`,
+    modo: 'bilateral',
+    tipo: isTimedExercise(exercise) ? 'tiempo' : (exercise.tipo || 'reps'),
+    unilateral: false,
+    lado: side
+  }));
+}
+
 /** Resume ejercicios, series y duración para mostrar o guardar una sesión terminada. */
 export function calculateWorkoutSummary(exercises) {
   let volume = 0;
@@ -34,8 +57,8 @@ export function calculateWorkoutSummary(exercises) {
       if (!set?.done) return;
       const repetitions = asNumber(set.reps);
       const weight = asNumber(set.peso);
-      const multiplier = exercise.modo === 'unilateral' ? 2 : 1;
-      if (exercise.modo !== 'tiempo') volume += weight * repetitions * multiplier;
+      const multiplier = exercise.lado || !isUnilateralExercise(exercise) ? 1 : 2;
+      if (!isTimedExercise(exercise)) volume += weight * repetitions * multiplier;
 
       const muscle = exercise.musculo || 'General';
       muscles[muscle] = (muscles[muscle] || 0) + 1;

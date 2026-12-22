@@ -64,7 +64,7 @@ export function createStudyFeature({ saveBlock, runAction }) {
       else resetTimer();
       return;
     }
-    deadline = performance.now() + remainingSeconds * 1000;
+    deadline = Date.now() + remainingSeconds * 1000;
     status = 'running';
     ticker.start();
     renderTimer();
@@ -73,15 +73,35 @@ export function createStudyFeature({ saveBlock, runAction }) {
   /** Pausa el temporizador calculando el tiempo restante desde una marca monotónica. */
   function pauseTimer() {
     if (status !== 'running') return;
-    remainingSeconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    remainingSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     ticker.stop();
     status = 'paused';
     renderTimer();
   }
 
+  function notifyStudyCompletion(title, body) {
+    if (document.hidden && 'Notification' in window && Notification.permission === 'granted') {
+      new Notification(title, { body });
+    }
+  }
+
+  function requestNotifications() {
+    if (!('Notification' in window)) {
+      notice = 'Este navegador no admite notificaciones.';
+      renderTimer();
+      return;
+    }
+    window.Notification.requestPermission().then((permission) => {
+      notice = permission === 'granted'
+        ? 'Avisos activados para este dispositivo.'
+        : 'No se concedió permiso para mostrar avisos.';
+      renderTimer();
+    }).catch((error) => runAction(() => { throw error; }));
+  }
+
   /** Actualiza el contador y abre Active Recall o reinicia el bloque tras el descanso. */
   function handleTick() {
-    remainingSeconds = Math.max(0, Math.ceil((deadline - performance.now()) / 1000));
+    remainingSeconds = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
     if (remainingSeconds > 0) {
       renderTimer();
       return;
@@ -91,11 +111,13 @@ export function createStudyFeature({ saveBlock, runAction }) {
     status = 'idle';
     if (phase === 'work') {
       notice = 'Bloque terminado · completa Active Recall';
+      notifyStudyCompletion('Pomodoro terminado', 'El bloque de estudio está listo para Active Recall.');
       renderTimer();
       openRecallDialog();
       return;
     }
 
+    notifyStudyCompletion('Descanso terminado', 'Ya puedes empezar otro bloque de estudio.');
     phase = 'work';
     remainingSeconds = workMinutes * 60;
     notice = 'Descanso terminado · listo para otro bloque';
@@ -188,6 +210,10 @@ export function createStudyFeature({ saveBlock, runAction }) {
     if (!(event.target instanceof Element)) return;
     const button = event.target.closest('[data-study-action]');
     if (!(button instanceof HTMLButtonElement)) return;
+    if (button.dataset.studyAction === 'enable-notifications') {
+      requestNotifications();
+      return;
+    }
     runAction(() => {
       if (button.dataset.studyAction === 'toggle-timer') {
         if (status === 'running') pauseTimer();
@@ -240,6 +266,9 @@ export function createStudyFeature({ saveBlock, runAction }) {
 
   root.addEventListener('click', handleClick);
   root.addEventListener('change', handleDurationInput);
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && status === 'running') handleTick();
+  });
   recallForm.addEventListener('submit', handleRecallSubmit);
   recallDialog.addEventListener('cancel', handleRecallCancel);
   renderTimer();
