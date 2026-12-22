@@ -1,0 +1,127 @@
+const categories = [
+  {
+    id: 'body', title: 'Cuerpo y rendimiento', kicker: 'ENTRENA · PROGRESA',
+    cards: [
+      ['📋', 'Catálogo', 'Lista de ejercicios', 'Explora y organiza tus ejercicios', 'ejercicios', 'indigo'],
+      ['🏋️', 'Carga · Volumen', 'Hipertrofia', 'Rutinas, series, repeticiones y kg', 'rutinas', 'blue'],
+      ['⏱️', 'Funcional', 'WODs y funcional', 'Entrenamientos y retos de intensidad', 'wods', 'rose'],
+      ['💪', 'Estabilidad', 'Abdominales y core', 'Control, fuerza y trabajo del tronco', 'core', 'amber'],
+      ['🥋', 'Tatami', 'BJJ completo', 'Formación y seguimiento de práctica', 'bjj', 'slate']
+    ]
+  },
+  {
+    id: 'health', title: 'Salud, fascia y movimiento', kicker: 'CUIDA · RECUPERA',
+    cards: [
+      ['🧘', 'Bienestar', 'Salud y bienestar', 'Respiración, foco y equilibrio personal', 'mente', 'teal', 'breathing'],
+      ['〰️', 'Movilidad', 'Movilidad y estiramientos', 'Recupera amplitud y soltura', 'mente', 'emerald', 'breathing'],
+      ['🌀', 'Descarga', 'Fascia', 'Prácticas y seguimiento de fascia', 'mente', 'indigo', 'fascia'],
+      ['☯️', 'Fluidez', 'Yoga y taichí', 'Movimiento consciente y respiración', 'mente', 'cyan', 'breathing'],
+      ['🌬️', 'Control', 'Hipopresivos', 'Postura, respiración y control del core', 'mente', 'blue-deep', 'hypopressive'],
+      ['✨', 'Guiado', 'Yoga facial', 'Rutinas suaves para el rostro', 'mente', 'purple', 'breathing']
+    ]
+  },
+  {
+    id: 'mind', title: 'Mente, apnea y estudio', kicker: 'RESPIRA · APRENDE',
+    cards: [
+      ['🌿', 'Respira', 'Respiración', 'Prácticas guiadas para concentrarte', 'mente', 'sky', 'breathing'],
+      ['🌊', 'Apnea', 'Apnea', 'Entrenamiento respiratorio progresivo', 'mente', 'navy', 'breathing'],
+      ['📚', 'Active recall', 'Estudio y foco', 'Organiza sesiones y aprendizaje', 'mente', 'indigo', 'study']
+    ]
+  },
+  {
+    id: 'organize', title: 'Agenda, registro y biblioteca', kicker: 'ORGANIZA · REGISTRA',
+    cards: [
+      ['📅', 'Calendario', 'Agenda', 'Consulta y organiza tus actividades', 'agenda', 'blue-deep'],
+      ['✅', 'Seguimiento', 'Registro del día', 'Revisa tu actividad y progreso', 'agenda', 'emerald'],
+      ['📖', 'Personal', 'Diario', 'Deja nota de cómo ha ido tu día', 'agenda', 'purple'],
+      ['📚', 'Biblioteca', 'Libros y recursos', 'Tu espacio de consulta y aprendizaje', 'agenda', 'amber'],
+      ['📊', 'Estadísticas', 'Informe global', 'Una vista general de tu evolución', 'informe', 'slate']
+    ]
+  }
+];
+
+/** Portada de módulos: render y navegación aislados del shell de la aplicación. */
+export function createHomeNavigationFeature({ root, showScreen, selectMentePanel }) {
+  function render() {
+    root.innerHTML = `<style>
+      #home-navigation .home-category{margin-top:1.15rem}
+      #home-navigation .home-category .section-header{margin-top:0;align-items:end}
+      #home-navigation .home-kicker{display:block;margin-bottom:.15rem;color:var(--primary);font-size:.64rem;font-weight:800;letter-spacing:.12em}
+      #home-navigation .home-carousel{padding:.15rem .1rem .75rem;cursor:grab;touch-action:pan-x}
+      #home-navigation .home-carousel.is-dragging{cursor:grabbing;scroll-snap-type:none}
+      #home-navigation .home-carousel .visual-card{appearance:none;border:0;text-align:left;font:inherit;height:190px}
+      #home-navigation .home-carousel .visual-card:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
+      #home-navigation .home-carousel .card-art{display:flex;align-items:center;justify-content:center;font-size:1.65rem}
+      #home-navigation .home-carousel .card-body{display:block}
+      #home-navigation .home-card-title,#home-navigation .home-card-description{display:block}
+      #home-navigation .home-card-title{margin:.4rem 0 .2rem;font-size:1.08rem;font-weight:700;line-height:1.2}
+      #home-navigation .home-card-description{font-size:.8rem;opacity:.9;line-height:1.3}
+    </style>` + categories.map((category, index) => `
+      <section class="home-category" aria-labelledby="home-${category.id}-title">
+        <div class="section-header">
+          <div><span class="home-kicker">${category.kicker}</span><h3 id="home-${category.id}-title">${category.title}</h3></div>
+          ${index === 0 ? `<div class="carousel-arrows"><button class="arrow-btn" type="button" data-home-scroll="prev" aria-label="Desplazar a la izquierda">‹</button><button class="arrow-btn" type="button" data-home-scroll="next" aria-label="Desplazar a la derecha">›</button></div>` : '<span class="swipe-hint">Desliza →</span>'}
+        </div>
+        <div class="carousel-row home-carousel" tabindex="0" aria-label="Módulos de ${category.title.toLowerCase()}">
+          ${category.cards.map(([icon, badge, title, description, destination, color, panel]) => `
+            <button class="visual-card grad-${color}" type="button" data-home-destination="${destination}" ${panel ? `data-home-panel="${panel}"` : ''}>
+              <span class="card-art" aria-hidden="true">${icon}</span>
+              <span class="card-body"><span class="badge-pill">${badge}</span><span class="home-card-title">${title}</span><span class="home-card-description">${description}</span><span class="card-arrow">Entrar →</span></span>
+            </button>`).join('')}
+        </div>
+      </section>`).join('');
+  }
+
+  root.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const arrow = event.target.closest('[data-home-scroll]');
+    if (arrow) {
+      const row = arrow.closest('.home-category')?.querySelector('.home-carousel');
+      row?.scrollBy({ left: (arrow.dataset.homeScroll === 'next' ? 1 : -1) * Math.max(240, row.clientWidth * 0.78), behavior: 'smooth' });
+      return;
+    }
+    const card = event.target.closest('[data-home-destination]');
+    if (!card) return;
+    if (card.dataset.homePanel) selectMentePanel(card.dataset.homePanel);
+    showScreen(card.dataset.homeDestination);
+  });
+
+  root.addEventListener('keydown', (event) => {
+    if (!event.target.closest?.('.home-carousel') || !['ArrowLeft', 'ArrowRight'].includes(event.key)) return;
+    event.preventDefault();
+    event.target.closest('.home-carousel').scrollBy({ left: event.key === 'ArrowRight' ? 230 : -230, behavior: 'smooth' });
+  });
+
+  let drag = null;
+  let dragged = false;
+  root.addEventListener('pointerdown', (event) => {
+    const row = event.target.closest?.('.home-carousel');
+    if (!row || (event.pointerType === 'mouse' && event.button !== 0)) return;
+    drag = { row, x: event.clientX, scrollLeft: row.scrollLeft };
+    dragged = false;
+    row.classList.add('is-dragging');
+    row.setPointerCapture(event.pointerId);
+  });
+  root.addEventListener('pointermove', (event) => {
+    if (!drag) return;
+    if (Math.abs(event.clientX - drag.x) > 7) dragged = true;
+    drag.row.scrollLeft = drag.scrollLeft - (event.clientX - drag.x);
+  });
+  root.addEventListener('pointerup', () => {
+    drag?.row.classList.remove('is-dragging');
+    drag = null;
+  });
+  root.addEventListener('pointercancel', () => {
+    drag?.row.classList.remove('is-dragging');
+    drag = null;
+  });
+  root.addEventListener('click', (event) => {
+    if (!dragged) return;
+    event.preventDefault();
+    event.stopPropagation();
+    dragged = false;
+  }, true);
+
+  render();
+  return { render };
+}

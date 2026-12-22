@@ -7,6 +7,7 @@ import { createCatalogFeature } from './catalog/catalogFeature.js';
 import { createCoreFeature } from './core/coreFeature.js';
 import { createCoreTrainingFeature } from './core/coreTrainingFeature.js';
 import { renderDashboard } from './dashboard/renderDashboard.js';
+import { createHomeNavigationFeature } from './dashboard/homeNavigationFeature.js';
 import { createDiaryFeature } from './diary/diaryFeature.js';
 import { createIntimateFeature } from './intimate/intimateFeature.js';
 import { createHypopressiveFeature } from './hypopressiveFeature.js';
@@ -96,6 +97,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     runAction
   });
   const mindNavigationFeature = createMindNavigationFeature();
+  const homeNavigationFeature = createHomeNavigationFeature({
+    root: document.getElementById('home-navigation'),
+    showScreen,
+    selectMentePanel: mindNavigationFeature.select
+  });
   const anatomyFeature = createAnatomyFeature({
     getDatabase: loadDatabase,
     saveCard: saveAnatomyCard,
