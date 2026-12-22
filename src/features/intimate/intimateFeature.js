@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra intimate, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra intimate, segun el nombre del modulo.
  */
 import { getIntimateView, INTIMATE_PHASES } from '../../domain/intimate.js';
 import { toLocalISODate } from '../../domain/date.js';

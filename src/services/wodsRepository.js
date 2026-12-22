@@ -1,5 +1,5 @@
 /**
- * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra wods, seg?n el nombre del modulo.
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra wods, segun el nombre del modulo.
  */
 import { WODS_EJERCICIOS_BASE } from '../data/wods.js';
 import { getAllWods, getWodsData, normalizeCustomWod, normalizeWodAttempt } from '../domain/wods.js';

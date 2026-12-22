@@ -1,5 +1,5 @@
 /**
- * Encapsula la s?ntesis de voz del navegador para avisos hablados.
+ * Encapsula la sintesis de voz del navegador para avisos hablados.
  */
 export function createSpeechService() {
   let enabled = true;

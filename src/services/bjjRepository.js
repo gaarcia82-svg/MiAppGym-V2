@@ -1,5 +1,5 @@
 /**
- * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra bjj, seg?n el nombre del modulo.
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra bjj, segun el nombre del modulo.
  */
 import { findBjjCourse, getBjjExtraLessonKey, findBjjLesson } from '../domain/bjj.js';
 import { toLocalISODate } from '../domain/date.js';

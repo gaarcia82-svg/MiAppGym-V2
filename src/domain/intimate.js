@@ -1,5 +1,5 @@
 /**
- * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra intimate, seg?n el nombre del modulo.
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra intimate, segun el nombre del modulo.
  */
 import { toLocalISODate } from './date.js';
 

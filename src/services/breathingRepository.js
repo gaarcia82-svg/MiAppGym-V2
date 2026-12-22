@@ -1,5 +1,5 @@
 /**
- * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra breathing, seg?n el nombre del modulo.
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra breathing, segun el nombre del modulo.
  */
 import { createBreathingSession } from '../domain/breathing.js';
 import { loadDatabase, saveDatabase } from './localDatabase.js';

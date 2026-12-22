@@ -1,5 +1,5 @@
 /**
- * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra core, seg?n el nombre del modulo.
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra core, segun el nombre del modulo.
  */
 import { CORE_BASE_EXERCISES } from '../data/coreExercises.js';
 import { matchesSearch } from './text.js';

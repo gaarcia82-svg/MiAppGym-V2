@@ -4,7 +4,7 @@
 export const DATABASE_KEY = 'MiAppGym_Pro_v5';
 export const DATABASE_CHANGED_EVENT = 'miappgym-v2:database-changed';
 
-/** Carga load Database; ofrece este comportamiento a las funcionalidades que lo reciben desde el registro central. */
+/** Lee y normaliza la base local para que los módulos trabajen con una estructura conocida. */
 export function loadDatabase(storage = window.localStorage) {
   const serialized = storage.getItem(DATABASE_KEY);
   if (serialized === null) return null;
@@ -24,7 +24,7 @@ export function loadDatabase(storage = window.localStorage) {
   return database;
 }
 
-/** Guarda save Database; ofrece este comportamiento a las funcionalidades que lo reciben desde el registro central. */
+/** Serializa la base normalizada en el almacenamiento local y avisa a los suscriptores del cambio. */
 export function saveDatabase(database, storage = window.localStorage, options = {}) {
   if (!database || typeof database !== 'object' || Array.isArray(database)) {
     throw new TypeError('Solo se puede guardar un objeto de base de datos.');
@@ -42,7 +42,7 @@ export function saveDatabase(database, storage = window.localStorage, options = 
   }));
 }
 
-/** Suscribe subscribe To Database Changes; ofrece este comportamiento a las funcionalidades que lo reciben desde el registro central. */
+/** Registra una función para reaccionar a cambios locales o a cambios hechos desde otra pestaña. */
 export function subscribeToDatabaseChanges(onChange) {
   const handleLocalChange = (event) => {
     if (event.detail?.key === DATABASE_KEY) {

@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra diary, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra diary, segun el nombre del modulo.
  */
 import { readDiaryEntries } from '../../domain/diary.js';
 import { createElement } from '../../ui/dom.js';

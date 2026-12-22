@@ -54,7 +54,17 @@ import {
   saveBjjReel,
   saveBjjTechnique
 } from '../services/bjjRepository.js';
-import { saveHypopressiveWeek } from '../services/hypopressiveRepository.js';
+import {
+  deleteCustomHypopressiveExercise,
+  deleteHypopressiveLink,
+  saveCustomHypopressiveExercise,
+  saveHypopressiveAssessment,
+  saveHypopressiveLink,
+  saveHypopressivePhoto,
+  saveHypopressiveQuizScore,
+  saveHypopressiveSession,
+  saveHypopressiveWeek
+} from '../services/hypopressiveRepository.js';
 import {
   deleteFasciaEntry,
   saveFasciaEntry,
@@ -191,6 +201,14 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   });
   const hypopressiveFeature = createHypopressiveFeature({
     saveWeek: saveHypopressiveWeek,
+    saveCustomExercise: saveCustomHypopressiveExercise,
+    deleteCustomExercise: deleteCustomHypopressiveExercise,
+    savePhoto: saveHypopressivePhoto,
+    saveLink: saveHypopressiveLink,
+    deleteLink: deleteHypopressiveLink,
+    saveQuizScore: saveHypopressiveQuizScore,
+    saveAssessment: saveHypopressiveAssessment,
+    saveSession: saveHypopressiveSession,
     runAction
   });
   const fasciaFeature = createFasciaFeature({

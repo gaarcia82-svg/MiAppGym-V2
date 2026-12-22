@@ -1,5 +1,5 @@
 /**
- * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a trav?s del registro. Este archivo concentra anatomy, seg?n el nombre del modulo.
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra anatomy, segun el nombre del modulo.
  */
 import {
   createAnatomyCard,

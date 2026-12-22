@@ -1,5 +1,5 @@
 /**
- * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra report, seg?n el nombre del modulo.
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra report, segun el nombre del modulo.
  */
 import { toLocalISODate } from './date.js';
 
@@ -22,7 +22,7 @@ function readRecords(database, property) {
   return value;
 }
 
-/** Obtiene get Report Data; aplica las reglas de negocio del dominio y la usan las funcionalidades o repositorios relacionados. */
+/** Calcula el conjunto de métricas e historiales que necesita la pantalla de informes. */
 export function getReportData(database, date = new Date()) {
   const sessions = readRecords(database, 'sesiones');
   const weights = readRecords(database, 'pesos').map((record) => {

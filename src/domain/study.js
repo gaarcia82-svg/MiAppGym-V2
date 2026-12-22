@@ -1,5 +1,5 @@
 /**
- * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra study, seg?n el nombre del modulo.
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra study, segun el nombre del modulo.
  */
 import { toLocalISODate } from './date.js';
 

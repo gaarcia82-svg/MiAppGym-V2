@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra report, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra report, segun el nombre del modulo.
  */
 import { formatVolume } from '../../domain/dashboard.js';
 import { getReportData } from '../../domain/report.js';
@@ -14,7 +14,7 @@ function localDateLabel(value) {
   return Number.isNaN(parsed.getTime()) ? value : parsed.toLocaleDateString('es-ES');
 }
 
-/** Crea create Report Feature; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
+/** Construye la pantalla de informes y la conecta con el repositorio de peso mediante dependencias inyectadas. */
 export function createReportFeature({ saveWeight, runAction }) {
   const root = document.querySelector('[data-screen="informe"]');
   const metrics = document.getElementById('report-kpis');

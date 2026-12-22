@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra breathing, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra breathing, segun el nombre del modulo.
  */
 import {
   BREATHING_CATEGORIES,

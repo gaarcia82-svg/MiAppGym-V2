@@ -1,5 +1,5 @@
 /**
- * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra anatomy, seg?n el nombre del modulo.
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra anatomy, segun el nombre del modulo.
  */
 export const ANATOMY_CARDS = [
   { id: 'anat_piriforme', nombre: 'Piriforme', nombreEn: 'Piriformis', region: 'Cadera', grupoApp: 'Cadena Posterior', origen: 'Cara anterior del sacro', insercion: 'Borde superior del trocánter mayor del fémur', funcion: 'Rotación externa, abducción y extensión de la cadera' },

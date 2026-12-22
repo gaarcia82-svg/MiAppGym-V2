@@ -53,17 +53,17 @@ export const DEFAULT_ROUTINES = [
   }
 ];
 
-/** Gestiona clone Default Groups; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
+/** Copia profundamente los grupos predeterminados para que las modificaciones no alteren el catálogo base. */
 export function cloneDefaultGroups() {
   return [...DEFAULT_GROUPS];
 }
 
-/** Gestiona clone Default Exercises; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
+/** Copia los ejercicios iniciales antes de combinarlos con el catálogo guardado por el usuario. */
 export function cloneDefaultExercises() {
   return DEFAULT_EXERCISES.map((exercise) => ({ ...exercise }));
 }
 
-/** Gestiona clone Default Routines; forma parte del flujo de interfaz del modulo y se conecta con sus reglas o servicios relacionados. */
+/** Copia las rutinas iniciales para permitir editarlas sin mutar los valores predeterminados. */
 export function cloneDefaultRoutines() {
   return DEFAULT_ROUTINES.map((routine) => ({
     ...routine,

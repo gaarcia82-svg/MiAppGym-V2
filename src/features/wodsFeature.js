@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra wods, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra wods, segun el nombre del modulo.
  */
 import { WODS_CATALOGO_DEFECTO, WODS_EJERCICIOS_BASE, WODS_GLOSARIO } from '../data/wods.js';
 import {

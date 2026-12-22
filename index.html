@@ -855,15 +855,19 @@
       </section>
       <section id="mente-hypopressive-panel" data-mente-panel="hypopressive" hidden>
         <div class="card">
-          <h3>🌿 Posturas y progreso</h3>
-          <p>Explora las posturas a tu ritmo. Mantén una respiración cómoda y continua; no hagas apneas ni fuerces el movimiento.</p>
-          <p class="migration-note">Este contenido es informativo, no una pauta médica. Detén la práctica si notas mareo, dolor o malestar. Consulta con un profesional si tienes dudas o una condición de salud.</p>
+          <h3>🌿 Hipopresivos</h3>
+          <p>Academia, posturas, práctica guiada, plan progresivo y videoteca, conectados con tus datos locales.</p>
+          <p class="migration-note">Contenido educativo, no una pauta médica. Practica sin forzar; detente ante mareo, dolor o malestar. No prolongues la apnea para alcanzar un objetivo y consulta con un profesional si tienes dudas o una condición de salud.</p>
         </div>
-        <h3>Posturas disponibles</h3>
-        <div id="hypopressive-postures" class="list-stack"></div>
-        <h3 class="mt-1">Plan de 8 semanas</h3>
-        <p class="muted">Marca las semanas que quieras registrar; no hay obligación de seguir una progresión o frecuencia.</p>
-        <div id="hypopressive-weeks" class="list-stack"></div>
+        <div class="segmented-control dark-seg mb-1 hypopressive-tabs" role="tablist" aria-label="Secciones de Hipopresivos">
+          <button class="seg-btn active" type="button" role="tab" aria-selected="true" data-hypopressive-tab="academia">🎓 Academia</button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hypopressive-tab="como">🧭 Cómo y test</button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hypopressive-tab="posturas">🧘 Posturas</button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hypopressive-tab="practica">⏱️ Practicar</button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hypopressive-tab="plan">🗓️ Plan 8 semanas</button>
+          <button class="seg-btn" type="button" role="tab" aria-selected="false" data-hypopressive-tab="videos">🎬 Vídeos y enlaces</button>
+        </div>
+        <div id="hypopressive-content" role="tabpanel"></div>
       </section>
       <section id="mente-fascia-panel" data-mente-panel="fascia" hidden>
         <div class="card">

@@ -4,11 +4,11 @@
 
 ## Alcance e inventario
 
-Conteo del árbol Git de esta versión: **96 archivos** (73 módulos JavaScript bajo `src/`, 18 archivos de pruebas, y 5 archivos de arranque/configuración: `index.html`, dos hojas CSS, `manifest.json` y `package.json`). No incluye imágenes ni otros recursos que viven fuera de este repositorio.
+Conteo del árbol del proyecto tras restaurar Hipopresivos: **97 archivos** (74 módulos JavaScript bajo `src/`, 18 archivos de pruebas, y 5 archivos de arranque/configuración: `index.html`, dos hojas CSS, `manifest.json` y `package.json`). No incluye imágenes ni otros recursos que viven fuera de este repositorio.
 
 La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`. El código se separa en datos (`data`), reglas de negocio (`domain`), interfaz (`features`), persistencia/integraciones (`services`) e infraestructura visual (`ui`). Las pruebas de `tests/` cubren principalmente dominio y repositorios.
 
-## Archivos de la aplicación (73 módulos)
+## Archivos de la aplicación (74 módulos)
 
 | Archivo | Qué hace y con qué se relaciona |
 | --- | --- |
@@ -31,6 +31,7 @@ La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`.
 | [`src/domain/date.js`](../../src/domain/date.js) | Reglas y transformaciones de negocio de date; lo usan la feature correspondiente y/o su repositorio. |
 | [`src/domain/diary.js`](../../src/domain/diary.js) | Reglas y transformaciones de negocio de diary; lo usan la feature correspondiente y/o su repositorio. |
 | [`src/domain/intimate.js`](../../src/domain/intimate.js) | Reglas y transformaciones de negocio de intimate; lo usan la feature correspondiente y/o su repositorio. |
+| [`src/domain/hypopressive.js`](../../src/domain/hypopressive.js) | Normaliza datos heredados, posturas, enlaces y resultados del test; la feature lo usa antes de guardar con los servicios. |
 | [`src/domain/report.js`](../../src/domain/report.js) | Reglas y transformaciones de negocio de report; lo usan la feature correspondiente y/o su repositorio. |
 | [`src/domain/shifts.js`](../../src/domain/shifts.js) | Reglas y transformaciones de negocio de shifts; lo usan la feature correspondiente y/o su repositorio. |
 | [`src/domain/study.js`](../../src/domain/study.js) | Reglas y transformaciones de negocio de study; lo usan la feature correspondiente y/o su repositorio. |
@@ -49,7 +50,7 @@ La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`.
 | [`src/features/diary/diaryFeature.js`](../../src/features/diary/diaryFeature.js) | Interfaz y eventos del modulo diaryFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/fasciaFeature.js`](../../src/features/fasciaFeature.js) | Interfaz y eventos del modulo fasciaFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/featureRegistry.js`](../../src/features/featureRegistry.js) | Composition root: importa cada feature y repositorio, inyecta dependencias y centraliza el renderizado. |
-| [`src/features/hypopressiveFeature.js`](../../src/features/hypopressiveFeature.js) | Interfaz y eventos del modulo hypopressiveFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
+| [`src/features/hypopressiveFeature.js`](../../src/features/hypopressiveFeature.js) | Presenta academia interactiva, pautas/test, posturas, práctica temporizada, plan de ocho semanas y videoteca; delega persistencia al repositorio inyectado. |
 | [`src/features/intimate/intimateFeature.js`](../../src/features/intimate/intimateFeature.js) | Interfaz y eventos del modulo intimateFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/mindNavigationFeature.js`](../../src/features/mindNavigationFeature.js) | Interfaz y eventos del modulo mindNavigationFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/report/reportFeature.js`](../../src/features/report/reportFeature.js) | Interfaz y eventos del modulo reportFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
@@ -68,8 +69,8 @@ La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`.
 | [`src/services/diaryRepository.js`](../../src/services/diaryRepository.js) | Añade y consulta entradas del Diario; diaryFeature.js se lo proporciona al formulario. |
 | [`src/services/dictation.js`](../../src/services/dictation.js) | Servicio de dictado de voz reutilizable por formularios como Diario e Intimo. |
 | [`src/services/fasciaRepository.js`](../../src/services/fasciaRepository.js) | Guarda prácticas, entradas y favoritos del diario de fascia. |
-| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Adaptador de sincronizaci?n remota con Firebase, coordinado desde main.js. |
-| [`src/services/hypopressiveRepository.js`](../../src/services/hypopressiveRepository.js) | Registra semanas y progreso del plan de hipopresivos en la base local. |
+| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Adaptador de sincronizacion remota con Firebase, coordinado desde main.js. |
+| [`src/services/hypopressiveRepository.js`](../../src/services/hypopressiveRepository.js) | Guarda semanas, posturas/fotos propias, enlaces, evaluaciones y sesiones en hipoData o en el historial común. |
 | [`src/services/intervalTicker.js`](../../src/services/intervalTicker.js) | Gestiona ticks de temporizadores y limpieza para modulos con intervalos. |
 | [`src/services/intimateRepository.js`](../../src/services/intimateRepository.js) | Persiste ciclo, notas y registros privados; intimateFeature.js utiliza sus operaciones. |
 | [`src/services/localDatabase.js`](../../src/services/localDatabase.js) | Abstrae lectura/escritura y avisos de cambio del almacenamiento local; es la base de los repositorios. |

@@ -1,5 +1,5 @@
 /**
- * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra date, seg?n el nombre del modulo.
+ * Reglas de negocio y transformaciones puras; las funcionalidades las usan y los repositorios las aplican a datos. Este archivo concentra date, segun el nombre del modulo.
  */
 /** Devuelve una fecha ISO usando la zona horaria local del dispositivo. */
 export function toLocalISODate(date) {

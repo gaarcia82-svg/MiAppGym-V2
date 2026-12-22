@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra bjj, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra bjj, segun el nombre del modulo.
  */
 import { BJJ_CURSOS_ES } from '../../data/bjjCourses.js';
 import { getBjjExtraLessonKey, getBjjLessonKey, getBjjProgressSummary } from '../../domain/bjj.js';

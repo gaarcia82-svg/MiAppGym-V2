@@ -1,5 +1,5 @@
 /**
- * Coordina navegaci?n entre pantallas y estado visual de la barra principal.
+ * Coordina navegacion entre pantallas y estado visual de la barra principal.
  */
 export function bindNavigation(onNavigate) {
   document.addEventListener('click', (event) => {
@@ -12,7 +12,7 @@ export function bindNavigation(onNavigate) {
   });
 }
 
-/** Muestra show Screen; sirve como utilidad compartida por las funcionalidades de la interfaz. */
+/** Cambia la pantalla visible y mantiene sincronizado el estado de navegación de la aplicación. */
 export function showScreen(destination) {
   const screens = Array.from(document.querySelectorAll('[data-screen]'));
   const target = screens.find((screen) => screen.dataset.screen === destination);

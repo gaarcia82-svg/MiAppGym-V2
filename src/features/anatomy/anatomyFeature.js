@@ -1,5 +1,5 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra anatomy, seg?n el nombre del modulo.
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra anatomy, segun el nombre del modulo.
  */
 import { matchesSearch } from '../../domain/text.js';
 import { readAnatomyData } from '../../domain/anatomy.js';

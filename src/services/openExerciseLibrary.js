@@ -1,5 +1,5 @@
 /**
- * Consulta y descarga recursos de la biblioteca p?blica de ejercicios.
+ * Consulta y descarga recursos de la biblioteca publica de ejercicios.
  */
 import { OPEN_EXERCISE_MUSCLES } from '../data/openExerciseMuscles.js';
 import { normalizeText } from '../domain/text.js';

@@ -1,5 +1,5 @@
 /**
- * F?bricas compartidas para crear elementos DOM y botones de forma consistente.
+ * Fabricas compartidas para crear elementos DOM y botones de forma consistente.
  */
 /** Crea un elemento DOM y añade clase y texto de forma segura. */
 export function createElement(tag, className = '', text = '') {
