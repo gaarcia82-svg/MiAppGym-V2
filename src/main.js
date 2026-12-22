@@ -1,5 +1,5 @@
 /**
- * Punto de entrada: carga la base, compone modulos, navega y reacciona a cambios.
+ * Punto de entrada: carga la base, compone módulos, navega y sincroniza automáticamente.
  */
 import { createFeatureRegistry } from './features/featureRegistry.js';
 import {
@@ -24,7 +24,6 @@ const feedback = document.getElementById('app-feedback');
 const statusLabel = document.querySelector('.local-only-status');
 const syncButton = document.querySelector('[data-shared-sync-action]');
 
-const SHARED_SYNC_CODE_KEY = 'miappgym-v2:shared-sync-code';
 const SHARED_SYNC_INITIALIZED_KEY = 'miappgym-v2:shared-sync-initialized';
 const DEFAULT_SYNC_CODE = 'miapp_manuel';
 let sharedSyncCode = DEFAULT_SYNC_CODE;
@@ -43,9 +42,7 @@ function setSyncStatus(text) {
   statusLabel.classList.remove('sync-ok', 'sync-saving', 'sync-err');
   if (text.startsWith('⏳')) statusLabel.classList.add('sync-saving');
   else if (text.startsWith('⚠️')) statusLabel.classList.add('sync-err');
-  else if (text.startsWith('☁️') && !text.startsWith('☁️ Inicia')) {
-    statusLabel.classList.add('sync-ok');
-  }
+  else if (text.startsWith('☁️')) statusLabel.classList.add('sync-ok');
 }
 
 function getDatabaseTimestamp(database) {
@@ -57,7 +54,7 @@ function updateSyncButton() {
   syncButton.textContent = sharedSyncConnected ? 'Desconectar nube' : 'Conectar nube';
   syncButton.setAttribute(
     'aria-label',
-    sharedSyncConnected ? 'Desconectar sincronización compartida' : 'Conectar con el código compartido'
+    sharedSyncConnected ? 'Desconectar sincronización automática' : 'Conectar sincronización automática'
   );
   syncButton.title = 'Sincroniza los datos de MiAppGym V2 entre dispositivos';
 }
@@ -114,7 +111,7 @@ async function connectSharedSync(accessCode) {
       setSyncStatus(needsFlush ? '⏳ Guardando los últimos cambios...' : '☁️ Copia V2 compartida');
     } else {
       lastRemoteTimestamp = getDatabaseTimestamp(remote);
-      setSyncStatus('☁️ Listo para sincronizar');
+      setSyncStatus('☁️ Sincronizado');
     }
 
     if (generation !== connectionGeneration) return;
@@ -153,7 +150,7 @@ async function connectSharedSync(accessCode) {
     if (generation !== connectionGeneration) return;
     sharedSyncConnected = false;
     updateSyncButton();
-    console.error('Error al iniciar la sincronización compartida:', error);
+    console.error('Error al iniciar la sincronización:', error);
     setSyncStatus('⚠️ No se pudo conectar con Firebase');
   }
 }
@@ -173,17 +170,13 @@ async function toggleSharedSync() {
   await connectSharedSync(sharedSyncCode);
 }
 
-/** Sincroniza ahora o solicita el código compartido si aún no está configurado. */
+/** Sincroniza ahora con Firebase sin pedir ningún código. */
 async function syncNow() {
   if (!statusLabel || statusLabel.disabled) return;
   statusLabel.disabled = true;
   try {
-    if (!sharedSyncCode) {
-      await toggleSharedSync();
-      return;
-    }
     if (!sharedSyncConnected) {
-      await connectSharedSync(sharedSyncCode);
+      await connectSharedSync(DEFAULT_SYNC_CODE);
       return;
     }
     await pushCurrentLocalDatabase();
@@ -292,8 +285,8 @@ const featureRegistry = createFeatureRegistry({
 
 bindNavigation(showScreen);
 const settingsDialog = document.getElementById('settings-dialog');
-document.getElementById('settings-open').addEventListener('click', () => settingsDialog.showModal());
-document.getElementById('settings-close').addEventListener('click', () => settingsDialog.close());
+document.getElementById('settings-open')?.addEventListener('click', () => settingsDialog?.showModal());
+document.getElementById('settings-close')?.addEventListener('click', () => settingsDialog?.close());
 document.getElementById('download-local-backup')?.addEventListener('click', () => {
   clearActionError();
   try {
@@ -314,8 +307,4 @@ try {
 
 subscribeToDatabaseChanges(refresh);
 updateSyncButton();
-if (sharedSyncCode) {
-  void connectSharedSync(sharedSyncCode);
-} else {
-  setSyncStatus('☁️ Modo local · conecta para sincronizar');
-}
+void connectSharedSync(DEFAULT_SYNC_CODE);

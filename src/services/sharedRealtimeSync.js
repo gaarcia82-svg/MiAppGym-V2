@@ -21,11 +21,6 @@ function getDatabaseUrl(accessCode, cacheBust = false) {
   return cacheBust ? `${url}?t=${Date.now()}` : url;
 }
 
-function getLegacyDatabaseUrl(accessCode) {
-  const code = String(accessCode || '').trim();
-  return `${DATABASE_URL}/${encodeURIComponent(code)}.json?shallow=true`;
-}
-
 function isDatabase(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
