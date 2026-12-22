@@ -10,8 +10,6 @@
   <link rel="stylesheet" href="./estilos.css">
   <link rel="stylesheet" href="./styles.css">
   <script type="module" src="./src/main.js"></script>
-
-  <script type="module" src="./src/main.js"></script>
 </head>
 <body>
   <header class="topbar">
@@ -19,11 +17,12 @@
       <button class="brand-badge" type="button" data-navigate="inicio" aria-label="Ir al inicio">MG</button>
       <div>
         <h1>MiAppGym</h1>
-        <button class="local-only-status" type="button" data-action="sync-now" title="Pulsa para sincronizar ahora">Solo en este dispositivo</button>
+        <button class="local-only-status" type="button" data-action="sync-now" title="Pulsa para sincronizar ahora">☁️ Inicia sesión para sincronizar</button>
       </div>
     </div>
     <div class="topbar-actions">
       <button class="btn-pill header-pill-button" type="button" data-action="open-pill">⚡ Píldora</button>
+      <button class="btn-pill" type="button" data-auth-action="toggle" aria-label="Conectar con Google">Google</button>
       <button class="btn-theme" type="button" data-action="toggle-theme" aria-label="Cambiar tema">🌙</button>
     </div>
   </header>
@@ -51,7 +50,7 @@
       <div id="home-navigation" aria-label="Explorar módulos"></div>
       <p class="migration-note" hidden>
         Nueva versión en construcción. Tus datos se leen desde el almacenamiento local existente;
-        esta pantalla no sincroniza ni envía información.
+        Los datos se guardan localmente y solo se sincronizan con Firebase al conectar una cuenta de Google.
       </p>
     </section>
 
@@ -199,7 +198,7 @@
         </form>
       </dialog>
       <p class="migration-note">
-        Puedes iniciar una sesión local desde una rutina. La versión nueva no conecta con Firebase.
+        Puedes iniciar una sesión local desde una rutina. Al conectar Google, los datos pueden sincronizarse con tus otros dispositivos.
       </p>
     </section>
 
@@ -745,7 +744,7 @@
           <button class="btn-ghost-sm mt-1" type="button" data-core-training-action="close-trainer">Volver a rutinas</button>
         </section>
       </section>
-      <p class="migration-note">Las fotos, rutinas, videoteca y sesiones de Core se guardan solo en este dispositivo.</p>
+      <p class="migration-note">Las fotos, rutinas, videoteca y sesiones de Core se guardan localmente y se sincronizan al conectar Google.</p>
     </section>
 
     <section class="view live-workout-view" id="view-entreno-vivo" data-screen="entreno-vivo" aria-labelledby="live-routine-name" aria-hidden="true">
@@ -969,7 +968,7 @@
             <button class="btn-outline-full" type="button" data-anatomy-action="previous-card">← Anterior</button>
             <button class="btn-primary-full" type="button" data-anatomy-action="next-card">Siguiente →</button>
           </div>
-          <p class="migration-note">Tus tarjetas, ediciones y fotos se guardan solo en este dispositivo.</p>
+          <p class="migration-note">Tus tarjetas, ediciones y fotos se guardan localmente y se sincronizan al conectar Google.</p>
         </div>
       </section>
       <dialog id="anatomy-editor" class="editor-dialog" aria-labelledby="anatomy-editor-title">

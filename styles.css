@@ -3,8 +3,8 @@
   margin-top: 2px;
   padding: 0.15rem 0.55rem;
   border-radius: 99px;
-  background: #dcfce7;
-  color: #166534;
+  background: #f1f5f9;
+  color: #475569;
   font-size: 0.7rem;
   font-weight: 700;
   border: 0;
@@ -12,6 +12,9 @@
 }
 
 .local-only-status:disabled { cursor: progress; opacity: 0.75; }
+.local-only-status.sync-ok { background: #dcfce7; color: #166534; }
+.local-only-status.sync-saving { background: #fef3c7; color: #92400e; }
+.local-only-status.sync-err { background: #fee2e2; color: #991b1b; }
 .brand-badge { cursor: pointer; }
 .header-pill-button { white-space: nowrap; }
 .shift-split-label { align-self: flex-end; font-size: 0.58rem; font-weight: 800; line-height: 1; }
@@ -21,6 +24,7 @@
 
 @media (max-width: 520px) {
   .header-pill-button { padding-inline: 0.5rem; font-size: 0.7rem; }
+  [data-auth-action="toggle"] { padding-inline: 0.55rem; font-size: 0.7rem; }
 }
 
 .migration-note {

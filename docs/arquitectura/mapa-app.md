@@ -8,6 +8,10 @@ Conteo del árbol del proyecto tras restaurar Hipopresivos: **97 archivos** (74 
 
 La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`. El código se separa en datos (`data`), reglas de negocio (`domain`), interfaz (`features`), persistencia/integraciones (`services`) e infraestructura visual (`ui`). Las pruebas de `tests/` cubren principalmente dominio y repositorios.
 
+## Sincronización
+
+La persona inicia sesión con Google en los dispositivos que quiere vincular. Firestore conserva el puntero de revisión por UID y Cloud Storage contiene la base JSON privada de esa cuenta. Los cambios se guardan automáticamente y se escuchan en tiempo real; en el primer enlace de una instalación con copias local y remota, prevalece la local. Habilitar Google en Firebase Authentication, autorizar el dominio `gaarcia82-svg.github.io` y publicar las reglas de `firestore.rules` y `storage.rules` en Firebase Console. El documento antiguo compartido `miappgym_v2/principal` no se migra automáticamente.
+
 ## Archivos de la aplicación (74 módulos)
 
 | Archivo | Qué hace y con qué se relaciona |
@@ -69,7 +73,7 @@ La aplicación arranca en `index.html`, cuyo módulo principal es `src/main.js`.
 | [`src/services/diaryRepository.js`](../../src/services/diaryRepository.js) | Añade y consulta entradas del Diario; diaryFeature.js se lo proporciona al formulario. |
 | [`src/services/dictation.js`](../../src/services/dictation.js) | Servicio de dictado de voz reutilizable por formularios como Diario e Intimo. |
 | [`src/services/fasciaRepository.js`](../../src/services/fasciaRepository.js) | Guarda prácticas, entradas y favoritos del diario de fascia. |
-| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Adaptador de sincronizacion remota con Firebase, coordinado desde main.js. |
+| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Autenticación Google y sincronización Firebase privada por UID; main.js coordina el estado de sesión y el renderizado. |
 | [`src/services/hypopressiveRepository.js`](../../src/services/hypopressiveRepository.js) | Guarda semanas, posturas/fotos propias, enlaces, evaluaciones y sesiones en hipoData o en el historial común. |
 | [`src/services/intervalTicker.js`](../../src/services/intervalTicker.js) | Gestiona ticks de temporizadores y limpieza para modulos con intervalos. |
 | [`src/services/intimateRepository.js`](../../src/services/intimateRepository.js) | Persiste ciclo, notas y registros privados; intimateFeature.js utiliza sus operaciones. |

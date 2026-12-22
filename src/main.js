@@ -8,8 +8,14 @@ import {
   subscribeToDatabaseChanges
 } from './services/localDatabase.js';
 import {
+  hasSyncedAccount,
   listenToCloudDatabase,
-  synchronizeDatabase
+  markAccountSynced,
+  observeFirebaseAuth,
+  pullDatabaseFromCloud,
+  pushDatabaseToCloud,
+  signInWithGoogle,
+  signOutFromFirebase
 } from './services/firebaseSync.js';
 import { createThemeFeature } from './features/themeFeature.js';
 import { bindNavigation, showScreen } from './ui/navigation.js';
@@ -17,23 +23,133 @@ import { bindNavigation, showScreen } from './ui/navigation.js';
 const dashboardContainer = document.getElementById('dashboard-stats');
 const feedback = document.getElementById('app-feedback');
 const statusLabel = document.querySelector('.local-only-status');
+const authButton = document.querySelector('[data-auth-action="toggle"]');
+
+let activeUser = null;
+let connectedUserId = null;
+let stopCloudListener = null;
+let authGeneration = 0;
 
 /** Actualiza la etiqueta de estado en la cabecera. */
 function setSyncStatus(text) {
-  if (statusLabel) statusLabel.textContent = text;
+  if (!statusLabel) return;
+  statusLabel.textContent = text;
+  statusLabel.classList.remove('sync-ok', 'sync-saving', 'sync-err');
+  if (text.startsWith('⏳')) statusLabel.classList.add('sync-saving');
+  else if (text.startsWith('⚠️')) statusLabel.classList.add('sync-err');
+  else if (text.startsWith('☁️') && !text.startsWith('☁️ Inicia')) {
+    statusLabel.classList.add('sync-ok');
+  }
 }
 
-/** Envía al momento la base local a Firebase al pulsar la etiqueta verde. */
+function updateAuthButton(user) {
+  if (!authButton) return;
+  authButton.textContent = user ? 'Salir' : 'Google';
+  authButton.setAttribute('aria-label', user ? 'Cerrar sesión de Google' : 'Conectar con Google');
+  authButton.title = user?.email || 'Vincular dispositivos con Google';
+}
+
+async function connectAccount(user) {
+  const generation = ++authGeneration;
+  activeUser = user;
+  connectedUserId = null;
+  stopCloudListener?.();
+  stopCloudListener = null;
+
+  if (!user) {
+    setSyncStatus('☁️ Inicia sesión para sincronizar');
+    return;
+  }
+
+  setSyncStatus('⏳ Vinculando dispositivos...');
+  try {
+    const local = loadDatabase();
+    const remote = await pullDatabaseFromCloud(user);
+    if (generation !== authGeneration) return;
+
+    if (remote && hasSyncedAccount(user.uid)) {
+      saveDatabase(remote.database, window.localStorage, { sync: false });
+      setSyncStatus('☁️ Sincronizado');
+    } else if (remote && local) {
+      await pushDatabaseToCloud(local, user);
+      setSyncStatus('☁️ Copia local subida');
+    } else if (remote) {
+      saveDatabase(remote.database, window.localStorage, { sync: false });
+      markAccountSynced(user.uid);
+      setSyncStatus('☁️ Datos descargados');
+    } else if (local) {
+      await pushDatabaseToCloud(local, user);
+      setSyncStatus('☁️ Copia local subida');
+    } else {
+      setSyncStatus('☁️ Cuenta conectada; sin datos aún');
+    }
+
+    if (generation !== authGeneration) return;
+    stopCloudListener = listenToCloudDatabase(
+      user,
+      (remoteDatabase) => {
+        if (generation !== authGeneration) return;
+        saveDatabase(remoteDatabase, window.localStorage, { sync: false });
+        markAccountSynced(user.uid);
+        setSyncStatus('☁️ Sincronizado');
+      },
+      (error) => {
+        console.error('Error al escuchar Firebase:', error);
+        setSyncStatus('⚠️ Error de sincronización');
+      }
+    );
+    connectedUserId = user.uid;
+  } catch (error) {
+    if (generation !== authGeneration) return;
+    console.error('Error al iniciar la sincronización con Firebase:', error);
+    setSyncStatus('⚠️ No se pudo sincronizar');
+  }
+}
+
+async function toggleGoogleAccount() {
+  if (activeUser) {
+    try {
+      await signOutFromFirebase();
+    } catch (error) {
+      console.error('Error al cerrar sesión de Firebase:', error);
+      setSyncStatus('⚠️ No se pudo cerrar sesión');
+    }
+    return;
+  }
+
+  if (authButton) authButton.disabled = true;
+  try {
+    await signInWithGoogle();
+  } catch (error) {
+    console.error('Error al iniciar sesión con Google:', error);
+    setSyncStatus('⚠️ No se pudo iniciar sesión');
+  } finally {
+    if (authButton) authButton.disabled = false;
+  }
+}
+
+/** Sube la copia local al pulsar el indicador, o inicia sesión si aún no hay cuenta. */
 async function syncNow() {
   if (!statusLabel || statusLabel.disabled) return;
   statusLabel.disabled = true;
-  setSyncStatus('⏳ Sincronizando…');
   try {
+    if (!activeUser) {
+      await toggleGoogleAccount();
+      return;
+    }
+    if (connectedUserId !== activeUser.uid) {
+      await connectAccount(activeUser);
+      return;
+    }
+
     const database = loadDatabase();
-    if (!database) throw new Error('No hay datos locales para sincronizar.');
-    const synchronized = await synchronizeDatabase(database);
-    if (synchronized !== database) saveDatabase(synchronized, window.localStorage, { sync: false });
-    renderCurrentData();
+    if (!database) {
+      setSyncStatus('☁️ No hay datos locales');
+      return;
+    }
+
+    setSyncStatus('⏳ Guardando en la nube...');
+    await pushDatabaseToCloud(database, activeUser);
     setSyncStatus('☁️ Sincronizado');
   } catch (error) {
     console.error('Error al sincronizar con Firebase:', error);
@@ -76,15 +192,18 @@ function clearActionError() {
 function refresh(info = { sync: false }) {
   try {
     renderCurrentData();
-    if (info.sync) {
+    if (info.sync && activeUser) {
+      const user = activeUser;
       const database = loadDatabase();
       if (database) {
         setSyncStatus('⏳ Guardando en la nube...');
-        pushDatabaseToCloud(database)
-          .then(() => setSyncStatus('☁️ Sincronizado'))
+        pushDatabaseToCloud(database, user)
+          .then(() => {
+            if (activeUser?.uid === user.uid) setSyncStatus('☁️ Sincronizado');
+          })
           .catch((error) => {
             console.error('Error al sincronizar con Firebase:', error);
-            setSyncStatus('⚠️ Solo local (sin nube)');
+            if (activeUser?.uid === user.uid) setSyncStatus('⚠️ Solo local (sin nube)');
           });
       }
     }
@@ -108,6 +227,7 @@ const featureRegistry = createFeatureRegistry({
 
 bindNavigation(showScreen);
 statusLabel?.addEventListener('click', syncNow);
+authButton?.addEventListener('click', () => toggleGoogleAccount());
 showScreen('inicio');
 
 try {
@@ -118,14 +238,14 @@ try {
 
 subscribeToDatabaseChanges(refresh);
 
-// Escucha cambios en tiempo real desde Firebase (tablet, PC, portátil, móvil)
-listenToCloudDatabase(
-  (remoteDatabase) => {
-    saveDatabase(remoteDatabase, window.localStorage, { sync: false });
-    setSyncStatus('☁️ Sincronizado');
+observeFirebaseAuth(
+  (user) => {
+    activeUser = user;
+    updateAuthButton(user);
+    void connectAccount(user);
   },
   (error) => {
-    console.error('Error al escuchar Firebase:', error);
-    setSyncStatus('⚠️ Solo local (sin nube)');
+    console.error('Error al comprobar la sesión de Firebase:', error);
+    setSyncStatus('⚠️ Error de autenticación');
   }
 );
