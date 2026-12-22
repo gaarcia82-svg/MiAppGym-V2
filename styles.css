@@ -1646,3 +1646,30 @@
   .hypopressive-tabs { overflow-x: auto; flex-wrap: nowrap; }
   .hypopressive-tabs .seg-btn { flex: 0 0 auto; }
 }
+.fascia-abdominal-map {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.4rem;
+}
+
+.fascia-abdominal-map button {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.fascia-abdominal-map button[aria-pressed="true"] {
+  background: #dbeafe;
+  color: #173c70;
+}
+
+#apnea-canvas, [data-practice-guide] {
+  display: block;
+  width: 100%;
+  max-width: 600px;
+  height: auto;
+  margin: 0.75rem auto;
+}
+
+#apnea-canvas[hidden] {
+  display: none;
+}

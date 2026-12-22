@@ -1887,6 +1887,13 @@ export const FASCIA_AUTOTEST_OPCIONES = [
     consejo: 'Momento ideal para estiramientos globales en descarga (1-3 min) con exhalación larga en suspiro.'
   },
   {
+    id: 'obj-noche',
+    grupo: 'momento',
+    etiqueta: '🌙 Descarga nocturna',
+    protocoloId: 'proto-postbjj',
+    consejo: 'Busca movimientos suaves y una respiración cómoda, sin forzar.'
+  },
+  {
     id: 'sig-lumbar',
     grupo: 'senal',
     etiqueta: '🧱 Zona lumbar cargada o sensación de compresión',

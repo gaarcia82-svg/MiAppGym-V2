@@ -10,6 +10,7 @@ import {
 } from '../../domain/breathing.js';
 import { createSpeechService } from '../../services/speech.js';
 import { createButton, createElement } from '../../ui/dom.js';
+import { drawBreathingGuide } from '../../ui/breathingGuide.js';
 
 const PHASE_LABELS = {
   inhale: '⬆️ INHALA',
@@ -103,51 +104,6 @@ export function createBreathingFeature({ saveSession, runAction }) {
   let lastSpokenPhase = '';
   let notice = 'Pulsa Comenzar para seguir el ritmo';
 
-  /** Dibuja el recorrido del ciclo y desliza el indicador de forma continua. */
-  function drawGuide(progress) {
-    const context = canvas.getContext('2d');
-    if (!context) return;
-    const width = canvas.width;
-    const height = canvas.height;
-    const points = [
-      { x: 35, y: height - 32 },
-      { x: width * 0.28, y: 32 },
-      { x: width * 0.52, y: 32 },
-      { x: width * 0.76, y: height - 32 },
-      { x: width - 35, y: height - 32 }
-    ];
-    context.clearRect(0, 0, width, height);
-    context.fillStyle = '#64748b';
-    context.font = 'bold 12px sans-serif';
-    context.fillText('INHALA', 50, height * 0.55);
-    context.fillText('MANTÉN', width * 0.34, 22);
-    context.fillText('EXHALA', width * 0.65, height * 0.55);
-    context.fillText('PAUSA', width * 0.83, height - 12);
-    context.strokeStyle = '#334155';
-    context.lineWidth = 6;
-    context.lineCap = 'round';
-    context.lineJoin = 'round';
-    context.beginPath();
-    context.moveTo(points[0].x, points[0].y);
-    points.slice(1).forEach((point) => context.lineTo(point.x, point.y));
-    context.stroke();
-
-    const boundedProgress = Math.min(1, Math.max(0, progress));
-    const segment = Math.min(3, Math.floor(boundedProgress * 4));
-    const segmentProgress = boundedProgress >= 1 ? 1 : boundedProgress * 4 - segment;
-    const start = points[segment];
-    const end = points[segment + 1];
-    const x = start.x + (end.x - start.x) * segmentProgress;
-    const y = start.y + (end.y - start.y) * segmentProgress;
-    context.shadowColor = '#38bdf8';
-    context.shadowBlur = 16;
-    context.fillStyle = '#38bdf8';
-    context.beginPath();
-    context.arc(x, y, 10, 0, Math.PI * 2);
-    context.fill();
-    context.shadowBlur = 0;
-  }
-
   /** Devuelve los milisegundos acumulados incluyendo el tramo que está en curso. */
   function getElapsedMilliseconds(now = Date.now()) {
     return elapsedMilliseconds + (running ? now - startedAt : 0);
@@ -188,7 +144,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
 
     toggleButton.textContent = running ? '⏸ Pausar' : elapsedMilliseconds > 0 ? '▶ Reanudar' : '▶ Comenzar';
     saveButton.disabled = wholeSeconds < 1;
-    drawGuide(phase.progress);
+    drawBreathingGuide(canvas, phase.progress);
   }
 
   /** Actualiza la animación de forma fluida usando milisegundos reales. */

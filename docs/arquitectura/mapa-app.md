@@ -150,8 +150,10 @@ La interfaz depende de `featureRegistry.js` para recibir funciones de guardado y
 ## Prácticas y segundo plano
 
 - Respiración anuncia únicamente los cambios de fase, sin pitidos ni cuentas atrás habladas.
-- En Fascia, el recomendador admite varias señales: antes de entrenar añade movilidad suave para cada zona y después prioriza la primera zona seleccionada de la lista. Cada ejercicio se inicia manualmente, muestra su tiempo orientativo y anuncia los últimos tres segundos cuando la página está visible; el siguiente se abre desde el diálogo.
-- Hipopresivos muestra el tiempo de cada fase y pausa la práctica al ocultar la página, por seguridad. La pausa sin aire es opcional; se debe detener la práctica si aparece malestar.
+- Apnea ofrece explicación de CO₂ y O₂, ritmo y duración de preparación configurables y una marca personal guardada en la base. La guía visual acompaña la preparación, el descanso y la retención; la voz puede silenciarse. En el descanso el ritmo es orientativo y nunca debe forzarse. La práctica se pausa al ocultar la página o salir de la sección y no debe continuarse conteniendo el aire durante la pausa.
+- La Píldora permite registrar repeticiones o completar un temporizador por segundos antes del registro.
+- En Fascia, el recomendador admite varias señales: antes de entrenar añade movilidad suave para cada zona y después prioriza la primera zona seleccionada de la lista. El tiempo de cada ejercicio se puede editar, y los unilaterales se repiten por ambos lados. El mapa de nueve regiones es orientativo y no diagnóstico.
+- Hipopresivos muestra la guía visual y el tiempo de cada fase y pausa la práctica al ocultar la página o salir de la sección, por seguridad. La pausa sin aire es opcional; se debe detener la práctica si aparece malestar.
 - Los navegadores pueden suspender las pestañas en segundo plano: no se garantiza que la voz ni los avisos suenen mientras se usa otra aplicación. Los temporizadores basados en la hora recuperan su posición al volver, siempre que la página siga abierta.
 
 ## Mejoras que quiero estudiar (editable)

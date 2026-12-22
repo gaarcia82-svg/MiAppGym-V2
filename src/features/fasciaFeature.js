@@ -11,6 +11,18 @@ import { createSpeechService } from '../services/speech.js';
 import { confirmAction } from '../ui/confirmAction.js';
 import { createButton, createElement } from '../ui/dom.js';
 
+const ABDOMINAL_REGIONS = [
+  ['Hipocondrio derecho', 'Parte superior derecha, bajo las costillas.', 'gom-18', 'Plancha lateral con rodillas apoyadas sobre el lado derecho: eleva suavemente la cadera y respira con normalidad; repite también al otro lado.'],
+  ['Epigastrio', 'Parte superior central, entre las costillas.', 'gom-18', 'Plancha de antebrazos con rodillas apoyadas: mantén hombros, tronco y caderas alineados sin contener la respiración.'],
+  ['Hipocondrio izquierdo', 'Parte superior izquierda, bajo las costillas.', 'gom-18', 'Plancha lateral con rodillas apoyadas sobre el lado izquierdo: eleva suavemente la cadera y respira con normalidad; repite también al otro lado.'],
+  ['Costado derecho', 'Zona lateral derecha, a la altura de la cintura.', 'gom-02', 'Paseo con una carga ligera en la mano derecha: camina erguido sin inclinarte; cambia después de mano.'],
+  ['Región umbilical', 'Zona central alrededor del ombligo.', 'gom-10', 'Dead bug sencillo: boca arriba con rodillas flexionadas, baja un talón hacia el suelo y vuelve sin arquear la espalda; alterna las piernas.'],
+  ['Costado izquierdo', 'Zona lateral izquierda, a la altura de la cintura.', 'gom-02', 'Paseo con una carga ligera en la mano izquierda: camina erguido sin inclinarte; cambia después de mano.'],
+  ['Fosa ilíaca derecha', 'Parte inferior derecha, próxima a la pelvis.', 'gom-08', 'Bird dog: a cuatro apoyos, estira suavemente la pierna derecha hacia atrás sin girar la pelvis; vuelve y cambia de pierna.'],
+  ['Hipogastrio', 'Parte inferior central, sobre el pubis.', 'gom-10', 'Puente de glúteos: boca arriba con rodillas dobladas, eleva y baja la pelvis de forma controlada mientras respiras.'],
+  ['Fosa ilíaca izquierda', 'Parte inferior izquierda, próxima a la pelvis.', 'gom-08', 'Bird dog: a cuatro apoyos, estira suavemente la pierna izquierda hacia atrás sin girar la pelvis; vuelve y cambia de pierna.']
+];
+
 function formatPracticeClock(seconds) {
   const total = Math.max(0, Math.floor(Number(seconds) || 0));
   return `${String(Math.floor(total / 60)).padStart(2, '0')}:${String(total % 60).padStart(2, '0')}`;
@@ -35,6 +47,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   const practiceDetails = document.getElementById('fascia-practice-details');
   const practiceSteps = document.getElementById('fascia-practice-steps');
   const bothSides = document.getElementById('fascia-practice-both-sides');
+  const practiceDuration = document.getElementById('fascia-practice-duration');
   const practicePhase = document.getElementById('fascia-practice-phase');
   const practiceClock = document.getElementById('fascia-practice-clock');
   const practiceFeedback = document.getElementById('fascia-practice-feedback');
@@ -145,6 +158,34 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     });
   }
 
+  function renderAbdominalMap() {
+    const map = document.getElementById('fascia-abdominal-map');
+    const detail = document.getElementById('fascia-abdominal-detail');
+    ABDOMINAL_REGIONS.forEach(([name, description, practiceId, strength], index) => {
+      const button = createButton(`${index + 1}. ${name}`, 'btn-outline-full', {
+        'aria-pressed': 'false'
+      });
+      button.addEventListener('click', () => {
+        map.querySelectorAll('button').forEach((item) => item.setAttribute('aria-pressed', String(item === button)));
+        const practice = FASCIA_PRACTICAS.find((item) => item.id === practiceId);
+        if (!practice) throw new Error(`No se encontró la práctica ${practiceId}.`);
+        detail.replaceChildren(
+          createElement('h4', '', name),
+          createElement('p', '', description),
+          createElement('p', 'muted', 'Para relajarte, prueba la práctica con suavidad, sin presionar una zona dolorosa.'),
+          createElement('p', '', `Fortalecimiento general: ${strength}`),
+          createElement('p', 'muted', 'Estos movimientos trabajan varias zonas a la vez; no tratan ni diagnostican órganos. Detente si provocan dolor.'),
+          createButton(`🌿 Relajar: ${practice.nombre}`, 'btn-outline-full', {
+            'data-fascia-action': 'start-practice',
+            'data-practice-id': practice.id
+          }),
+          createButton('💪 Explorar Core', 'btn-ghost-sm', { 'data-navigate': 'core' })
+        );
+      });
+      map.append(button);
+    });
+  }
+
   function renderRecommendation(formData) {
     const result = recommendFasciaSession({
       momentoId: String(formData.get('momento') ?? ''),
@@ -185,6 +226,8 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
       if (!practice) throw new Error(`La sesión "${result.sesion.id}" referencia una práctica inexistente: ${practiceId}.`);
       return practice;
     });
+    const totalSeconds = recommendedSequence.reduce((total, practice) => total + practice.duracionSeg * (practice.unilateral ? 2 : 1), 0);
+    card.querySelector('p').textContent = `${result.sesion.categoria} · ${Math.ceil(totalSeconds / 60)} min estimados`;
     card.append(createButton('▶ Empezar rutina', 'btn-primary-full mt-1', {
       'data-fascia-action': 'start-recommended'
     }));
@@ -223,6 +266,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     toggleButton.textContent = timer.finished ? '✓ Completado' : (timer.running ? '⏸ Pausar' : '▶ Iniciar');
     toggleButton.disabled = timer.finished;
     bothSides.disabled = timer.running || timer.sideIndex > 0 || timer.finished;
+    practiceDuration.disabled = timer.running || timer.sideIndex > 0;
   }
 
   function clearPracticeInterval() {
@@ -274,6 +318,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     practiceSteps.replaceChildren();
     practice.pasos.forEach((step) => practiceSteps.append(createElement('li', '', step)));
     bothSides.checked = Boolean(practice.unilateral);
+    practiceDuration.value = String(practice.duracionSeg);
     practiceFeedback.textContent = '';
     const durationSeconds = Math.max(1, Math.floor(Number(practice.duracionSeg) || 1));
     timer = {
@@ -295,7 +340,10 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     if (!activePractice) return;
     clearPracticeInterval();
     lastCount = 0;
-    const durationSeconds = Math.max(1, Math.floor(Number(activePractice.duracionSeg) || 1));
+    if (!practiceDuration.checkValidity() || !Number.isInteger(Number(practiceDuration.value))) {
+      throw new Error('Introduce una duración entera entre 1 y 1800 segundos.');
+    }
+    const durationSeconds = Number(practiceDuration.value);
     timer = {
       durationSeconds,
       remainingSeconds: durationSeconds,
@@ -434,7 +482,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
       }, runAction);
     }
     if (button.dataset.fasciaAction === 'toggle-practice-timer') togglePracticeTimer();
-    if (button.dataset.fasciaAction === 'reset-practice-timer') resetPracticeTimer();
+    if (button.dataset.fasciaAction === 'reset-practice-timer') runAction(resetPracticeTimer);
     if (button.dataset.fasciaAction === 'close-practice') {
       if (timer?.running) togglePracticeTimer();
       practiceDialog.close();
@@ -488,6 +536,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     timer.sideCount = bothSides.checked ? 2 : 1;
     renderPracticeTimer();
   });
+  practiceDuration.addEventListener('change', () => runAction(resetPracticeTimer));
   practiceDialog.addEventListener('cancel', () => {
     if (timer?.running) togglePracticeTimer();
   });
@@ -505,6 +554,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   visibilityObserver.observe(fasciaPanel, { attributes: true, attributeFilter: ['hidden'] });
   renderTargets();
   renderChains();
+  renderAbdominalMap();
   setTab(activeTab);
 
   return {

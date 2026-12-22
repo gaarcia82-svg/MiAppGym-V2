@@ -186,16 +186,23 @@
           </div>
         </form>
       </dialog>
+    </section>
       <dialog id="pill-dialog" class="editor-dialog" aria-labelledby="pill-title">
         <form id="pill-form">
           <div class="flex-between"><h2 id="pill-title">⚡ Píldora en descanso</h2><button class="btn-ghost-sm" type="button" data-action="close-pill">Cerrar ✕</button></div>
           <p class="muted">Registra un ejercicio breve durante un descanso, por ejemplo 20 sentadillas.</p>
           <label for="pill-name">Ejercicio</label><input id="pill-name" value="Sentadillas" maxlength="120" required>
-          <div class="form-grid"><label for="pill-reps">Repeticiones</label><label for="pill-minutes">Minutos aproximados</label><input id="pill-reps" type="number" min="1" max="9999" value="20" required><input id="pill-minutes" type="number" min="1" max="180" value="2" required></div>
+          <label for="pill-mode">Modalidad: <strong id="pill-mode-label">Repeticiones</strong></label>
+          <input id="pill-mode" type="range" min="0" max="1" step="1" value="0" aria-label="Modalidad: 0 repeticiones, 1 tiempo">
+          <div id="pill-reps-fields" class="form-grid"><label for="pill-reps">Repeticiones<input id="pill-reps" type="number" min="1" max="9999" value="20" required></label><label for="pill-minutes">Minutos aproximados<input id="pill-minutes" type="number" min="1" max="180" value="2" required></label></div>
+          <div id="pill-timer-fields" hidden>
+            <label for="pill-seconds">Duración (segundos)<input id="pill-seconds" type="number" min="1" max="10800" value="60" required disabled></label>
+            <div class="interval-display"><span id="pill-timer-status" aria-live="polite">Listo</span><strong id="pill-clock">01:00</strong></div>
+            <div class="btn-row-2"><button type="button" class="btn-outline-full" data-action="toggle-pill-timer">▶ Iniciar</button><button type="button" class="btn-ghost-sm" data-action="reset-pill-timer">↺ Reiniciar</button></div>
+          </div>
           <button class="btn-primary-full mt-1" type="submit">Registrar píldora</button>
         </form>
       </dialog>
-    </section>
 
     <section class="view" id="view-rutinas" data-screen="rutinas" aria-labelledby="rutinas-title">
       <div class="routine-blue-header">
@@ -1006,18 +1013,29 @@
             <span class="badge-blue">Gradual</span>
           </div>
           <details class="guia-box" open>
-            <summary>Guía: diferencia entre CO₂ y O₂</summary>
-            <p><strong>CO₂ (dióxido de carbono):</strong> mantiene una retención basada en tu marca personal y acorta los descansos. Sirve para habituarse a la sensación de aumento de CO₂, no para superar límites.</p>
-            <p><strong>O₂ (oxígeno):</strong> mantiene un descanso fijo de 90 segundos y alarga progresivamente las retenciones. Sirve para trabajar la adaptación a tiempos mayores con menos aire.</p>
-            <p><strong>Importante:</strong> el CO₂ no se mide con esta app. “Ganas de respirar” describe una sensación personal, no un nivel seguro medido de sangre o de gas.</p>
+            <summary>Guía diafragmática y diferencia entre CO₂ y O₂</summary>
+            <p><strong>Preparación:</strong> respira con comodidad, sin hiperventilar. Al inspirar deja que se muevan suavemente el abdomen y las costillas; al espirar, relaja sin forzar.</p>
+            <p><strong>CO₂ (dióxido de carbono):</strong> es un gas producido por el organismo que eliminamos al espirar. Sus cambios contribuyen al impulso de respirar. La tabla CO₂ acorta los descansos entre retenciones.</p>
+            <p><strong>O₂ (oxígeno):</strong> es el gas que el cuerpo utiliza para obtener energía. La tabla O₂ propone descansos fijos y retenciones progresivas; no mide el oxígeno ni predice una pérdida de conocimiento.</p>
+            <p><strong>Seguridad:</strong> ni CO₂ ni O₂ se miden con esta app. Las ganas de respirar no indican un nivel seguro. Detente ante cualquier malestar; nunca hiperventiles ni fuerces una retención. Consulta a un profesional si tienes dudas o alguna condición de salud.</p>
           </details>
           <div class="form-grid mt-1">
             <label for="apnea-preparation">Preparación diafragmática
               <select id="apnea-preparation">
-                <option value="4-6">2:00 · Ritmo 4-6</option>
-                <option value="4-8">2:00 · Ritmo 4-8 si hay tensión</option>
+                <option value="4-6">Ritmo 4-6</option>
+                <option value="4-8">Ritmo 4-8</option>
+                <option value="custom">Ritmo personalizado</option>
                 <option value="0">Sin preparación</option>
               </select>
+            </label>
+            <label for="apnea-preparation-seconds">Duración de preparación (segundos)
+              <input id="apnea-preparation-seconds" type="number" min="0" max="600" value="120">
+            </label>
+            <label for="apnea-inhale">Inspiración personalizada (segundos)
+              <input id="apnea-inhale" type="number" min="1" max="20" value="4">
+            </label>
+            <label for="apnea-exhale">Espiración personalizada (segundos)
+              <input id="apnea-exhale" type="number" min="1" max="20" value="6">
             </label>
             <label for="apnea-pb">Marca máxima PB (segundos)
               <input id="apnea-pb" type="number" min="15" max="600" value="90">
@@ -1026,15 +1044,18 @@
               <input id="apnea-intensity" type="range" min="30" max="80" value="50">
             </label>
           </div>
-          <p class="migration-note">Practica siempre sentado o tumbado en seco. Nunca en el agua, conduciendo, bajo el agua ni cuando puedas desmayarte sin supervisión.</p>
+          <p class="migration-note">Practica sentado o tumbado en seco, con supervisión. Nunca en el agua, conduciendo ni en lugares donde una pérdida de conocimiento pueda causar una lesión. La guía se pausa al cambiar de pestaña.</p>
           <div class="btn-row-2">
             <button class="btn-primary-full" type="button" data-apnea-action="start-co2">🌊 Iniciar Tabla CO₂</button>
             <button class="btn-outline-full" type="button" data-apnea-action="start-o2">🫁 Iniciar Tabla O₂</button>
           </div>
           <div id="apnea-runner" class="breathing-visual mt-1" hidden>
             <div id="apnea-phase" class="phase-badge" aria-live="polite">Preparación</div>
+            <canvas id="apnea-canvas" width="600" height="180" aria-label="Guía visual de la preparación, el descanso y la fase de apnea"></canvas>
             <div id="apnea-clock" class="timer-big" aria-live="off">02:00</div>
             <div id="apnea-next" class="muted"></div>
+            <button class="btn-ghost-sm" type="button" data-apnea-action="toggle-voice" aria-pressed="true">🔊 Voz activada</button>
+            <button class="btn-ghost-sm" type="button" data-apnea-action="resume" hidden>▶ Reanudar</button>
             <p id="apnea-marks" class="muted mt-1"></p>
             <div class="btn-row-2 mt-1">
               <button class="btn-outline-full" type="button" data-apnea-action="mark-breath">✋ Ganas de respirar</button>
@@ -1090,7 +1111,8 @@
             <fieldset class="fascia-choice-group">
               <legend>¿En qué momento estás?</legend>
               <label class="inline-check"><input type="radio" name="momento" value="obj-pre" required> Voy a entrenar ahora</label>
-              <label class="inline-check"><input type="radio" name="momento" value="obj-post" checked> Después de entrenar o para descargar</label>
+              <label class="inline-check"><input type="radio" name="momento" value="obj-post" checked> Acabo de entrenar</label>
+              <label class="inline-check"><input type="radio" name="momento" value="obj-noche"> Descarga nocturna</label>
             </fieldset>
             <fieldset class="fascia-choice-group">
               <legend>¿Qué tensiones o sensaciones notas? Puedes elegir varias.</legend>
@@ -1114,6 +1136,12 @@
             <p class="migration-note">Resumen educativo de los meridianos miofasciales de Anatomy Trains. Son mapas descriptivos, no estructuras aisladas ni una herramienta diagnóstica; las conexiones pueden variar entre personas y modelos.</p>
           </div>
           <div id="fascia-chains" class="list-stack mt-1"></div>
+          <section class="card mt-1">
+            <h3>Mapa abdominal de nueve regiones</h3>
+            <p class="muted">Inspirado en el mapa de la versión anterior. Es una orientación anatómica, no sirve para diagnosticar dolor ni atribuirlo a órganos o cadenas musculares. Evita presionar el abdomen si hay dolor.</p>
+            <div id="fascia-abdominal-map" class="fascia-abdominal-map" aria-label="Selecciona una región abdominal"></div>
+            <div id="fascia-abdominal-detail" aria-live="polite"></div>
+          </section>
         </section>
         <section data-fascia-panel="diario" hidden>
           <details class="card mt-1" id="fascia-entry-details"><summary>＋ Añadir registro</summary>
@@ -1156,6 +1184,9 @@
         <label class="inline-check">
           <input id="fascia-practice-both-sides" type="checkbox">
           Repetir también en el lado contrario
+        </label>
+        <label for="fascia-practice-duration">Duración por lado o ejercicio (segundos)
+          <input id="fascia-practice-duration" type="number" min="1" max="1800" value="60">
         </label>
         <div class="interval-display">
           <span id="fascia-practice-phase" aria-live="polite">Listo</span>

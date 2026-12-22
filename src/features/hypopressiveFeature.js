@@ -19,6 +19,7 @@ import {
 import { createSpeechService } from '../services/speech.js';
 import { createElement } from '../ui/dom.js';
 import { confirmAction } from '../ui/confirmAction.js';
+import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
 
 const el = (tag, className = '', text = '') => createElement(tag, className, text);
 
@@ -306,7 +307,11 @@ export function createHypopressiveFeature({
     status.dataset.practiceStatus = 'true';
     const stage = el('div', 'hypopressive-stage');
     stage.append(orb);
-    panel.append(settings, stage, status);
+    const guide = document.createElement('canvas');
+    guide.width = 600; guide.height = 180;
+    guide.dataset.practiceGuide = 'true';
+    guide.setAttribute('aria-label', 'Guía visual de inspiración, espiración y pausa opcional');
+    panel.append(settings, stage, guide, status);
     const controls = el('div', 'btn-row-2 mt-1');
     controls.append(actionButton(timer ? '⏸ Pausar' : '▶ Iniciar', 'toggle-practice', {}, 'btn-primary-full'));
     controls.append(actionButton('Siguiente postura', 'next-exercise', {}, 'btn-outline-full'));
@@ -316,6 +321,7 @@ export function createHypopressiveFeature({
     saveButton.disabled = elapsedPracticeSeconds < 1;
     controls.append(saveButton);
     panel.append(controls); content.replaceChildren(panel);
+    updatePracticeDisplay();
   }
 
   /** Vuelve utilizable el programa progresivo mostrando dosis, ejercicios y carga al entrenador. */
@@ -392,11 +398,19 @@ export function createHypopressiveFeature({
     const clock = content.querySelector('[data-practice-clock]');
     const status = content.querySelector('[data-practice-status]');
     const orb = content.querySelector('.hipo-orb');
+    const guide = content.querySelector('[data-practice-guide]');
     const saveButton = content.querySelector('[data-hypopressive-action="save-session"]');
     const phaseText = { idle: 'Preparado', inhale: 'Inspira', exhale: 'Exhala despacio', pause: 'Pausa sin aire opcional' }[phase];
     if (clock) clock.textContent = phase === 'idle' ? 'LISTO' : `${secondsLeft} s`;
     if (status) status.textContent = `${activeExercise().nombre} · ciclo ${cycle}/3 · repetición ${repetition} · ${phaseText}${practiceNotice ? ` · ${practiceNotice}` : ''}`;
     if (orb) orb.className = `hipo-orb phase-${phase}`;
+    if (guide) {
+      const guidePhase = phase === 'pause' ? 'holdOut' : (phase === 'exhale' ? 'exhale' : 'inhale');
+      const duration = practiceSettings[phase === 'pause' ? 'practice-hold' : phase === 'exhale' ? 'practice-exhale' : 'practice-inhale'];
+      const remaining = timer ? Math.max(0, (phaseDeadline - Date.now()) / 1000) : secondsLeft;
+      const fraction = phase === 'idle' ? 0 : 1 - remaining / duration;
+      drawBreathingGuide(guide, breathingGuideProgress(guidePhase, fraction));
+    }
     if (saveButton) {
       saveButton.textContent = `Guardar práctica (${Math.floor(elapsedPracticeSeconds / 60)}:${String(elapsedPracticeSeconds % 60).padStart(2, '0')})`;
       saveButton.disabled = elapsedPracticeSeconds < 1;
@@ -448,7 +462,7 @@ export function createHypopressiveFeature({
       if (!timer && activeTab === 'practica') renderPractice();
       else updatePracticeDisplay();
     };
-    timer = setInterval(practiceTick, 1000);
+    timer = setInterval(practiceTick, 250);
     renderPractice();
   }
 
@@ -476,7 +490,12 @@ export function createHypopressiveFeature({
   /** Atiende clics de toda la subaplicación mediante atributos data, sin handlers inline. */
   function handleClick(event) {
     const tab = event.target.closest('[data-hypopressive-tab]');
-    if (tab) { activeTab = tab.dataset.hypopressiveTab; renderActiveTab(); return; }
+    if (tab) {
+      if (timer && tab.dataset.hypopressiveTab !== 'practica') togglePractice();
+      activeTab = tab.dataset.hypopressiveTab;
+      renderActiveTab();
+      return;
+    }
     const button = event.target.closest('[data-hypopressive-action]');
     if (!button) return;
     const { hypopressiveAction: action } = button.dataset;
@@ -572,10 +591,10 @@ export function createHypopressiveFeature({
   root.addEventListener('submit', handleSubmit);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', handleInput);
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState !== 'hidden' || !timer) return;
+  function pauseWhenHidden() {
+    if (!timer) return;
     secondsLeft = Math.max(0, Math.ceil((phaseDeadline - Date.now()) / 1000));
-    if (secondsLeft === 0) {
+    if (secondsLeft === 0 || phase === 'pause') {
       phase = 'inhale';
       secondsLeft = practiceSettings['practice-inhale'];
       cycle = 1;
@@ -584,7 +603,15 @@ export function createHypopressiveFeature({
     timer = null;
     practiceNotice = 'Pausado al salir; reanuda cuando estés preparado.';
     if (activeTab === 'practica') renderPractice();
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') pauseWhenHidden();
   });
+  const visibilityObserver = new MutationObserver(() => {
+    if (root.hidden || !document.getElementById('view-mente').classList.contains('active')) pauseWhenHidden();
+  });
+  visibilityObserver.observe(root, { attributes: true, attributeFilter: ['hidden'] });
+  visibilityObserver.observe(document.getElementById('view-mente'), { attributes: true, attributeFilter: ['class'] });
 
   return {
     /** Recibe la fotografía actual de la base y repinta la subpestaña activa. */

@@ -46,7 +46,7 @@ import { loadTrainingData, saveTrainingData } from '../services/trainingReposito
 import { saveCompletedWorkout } from '../services/workoutRepository.js';
 import { saveStudyBlock } from '../services/studyRepository.js';
 import { saveBreathingSession } from '../services/breathingRepository.js';
-import { saveApneaSession } from '../services/apneaRepository.js';
+import { saveApneaPersonalBest, saveApneaSession } from '../services/apneaRepository.js';
 import {
   readCalisteniaData,
   saveCalisteniaPark,
@@ -155,7 +155,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   catalogFeature.setSoloWorkoutStarter(workoutFeature.startSolo);
   createPillsFeature({
     runAction,
-    savePill({ name, repetitions, minutes }) {
+    savePill({ name, repetitions, minutes, seconds }) {
       const now = new Date();
       const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       saveCompletedWorkout({
@@ -166,13 +166,13 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
           hora: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
           disciplina: 'Píldora Rápida',
           subtipo: 'Descanso activo',
-          nombre: `${repetitions} ${name}`,
+          nombre: seconds ? `${name} · ${seconds} s` : `${repetitions} ${name}`,
           minutos,
-          segundos: minutes * 60,
+          segundos: seconds || minutes * 60,
           volumen: 0,
           musculos: {},
           valoracion: '',
-          notas: `${repetitions} repeticiones durante un descanso activo.`
+          notas: seconds ? `${seconds} segundos durante un descanso activo.` : `${repetitions} repeticiones durante un descanso activo.`
         }
       });
       showToast('✓ Píldora registrada');
@@ -235,6 +235,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   });
   const apneaFeature = createApneaFeature({
     saveSession: saveApneaSession,
+    savePersonalBest: saveApneaPersonalBest,
     getDatabase: loadDatabase,
     runAction
   });

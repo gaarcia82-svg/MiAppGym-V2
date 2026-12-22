@@ -2,9 +2,14 @@ import { toLocalISODate } from './date.js';
 
 export const APNEA_TYPES = ['CO2', 'O2'];
 
-export function createApneaTable({ type, personalBestSeconds, intensity = 50, preparation = '4-6' }) {
+export function createApneaTable({ type, personalBestSeconds, intensity = 50, preparation = '4-6', preparationSeconds = 120 }) {
   if (!APNEA_TYPES.includes(type)) throw new Error('El tipo de tabla de apnea no es válido.');
-  if (!['4-6', '4-8', '0'].includes(preparation)) throw new Error('El ritmo de preparación no es válido.');
+  const timing = /^(\d+)-(\d+)$/.exec(preparation);
+  if (preparation !== '0' && (!timing || timing.slice(1).some((value) => Number(value) < 1 || Number(value) > 20))) {
+    throw new Error('El ritmo de preparación no es válido.');
+  }
+  const duration = Number(preparationSeconds);
+  if (!Number.isInteger(duration) || duration < 0 || duration > 600) throw new Error('La preparación debe durar entre 0 y 600 segundos.');
   const pb = Math.max(15, Math.min(600, Number(personalBestSeconds) || 90));
   const pct = Math.max(30, Math.min(80, Number(intensity) || 50)) / 100;
   const rounds = Array.from({ length: 6 }, (_, index) => ({
@@ -18,7 +23,7 @@ export function createApneaTable({ type, personalBestSeconds, intensity = 50, pr
     personalBestSeconds: pb,
     intensity: Math.round(pct * 100),
     preparation,
-    preparationSeconds: preparation === '0' ? 0 : 120,
+    preparationSeconds: preparation === '0' ? 0 : duration,
     rounds
   };
 }

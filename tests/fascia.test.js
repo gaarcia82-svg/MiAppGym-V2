@@ -22,6 +22,11 @@ test('uses the selected moment when no specific signal is provided', () => {
   assert.equal(recommendation.sesion.id, 'proto-pre3d');
 });
 
+test('ofrece una rutina de descarga nocturna y respeta las señales de alarma', () => {
+  assert.equal(recommendFasciaSession({ momentoId: 'obj-noche' }).sesion.id, 'proto-postbjj');
+  assert.equal(recommendFasciaSession({ momentoId: 'obj-noche', senalesDeAlarma: true }).requiereValoracion, true);
+});
+
 test('prioritizes the pre-training protocol while retaining the selected tension signal', () => {
   const recommendation = recommendFasciaSession({
     momentoId: 'obj-pre',
