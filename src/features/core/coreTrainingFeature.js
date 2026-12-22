@@ -7,7 +7,7 @@ import {
   readCoreRoutines
 } from '../../domain/coreTraining.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
-import { createSpeechService } from '../../services/speech.js';
+import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
 import { createButton, createElement } from '../../ui/dom.js';
 
 /** Encapsula las rutinas de Core y su entrenador por intervalos. */
@@ -34,6 +34,7 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
   const trainerSave = document.getElementById('core-trainer-save');
   const trainerVoice = document.getElementById('core-trainer-voice');
   const speech = createSpeechService();
+  const sound = createSoundCueService();
   let database = {};
   let exercises = [];
   let routines = [];
@@ -51,11 +52,16 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
     if (!running || !activeRoutine) return;
     if (phase === 'work') elapsedSeconds += 1;
     secondsRemaining = Math.max(0, secondsRemaining - 1);
+    if (secondsRemaining > 0 && secondsRemaining <= 5) {
+      announceEnglishCountdown(speech, secondsRemaining);
+      sound.beep(secondsRemaining === 1 ? 'finish' : 'transition');
+    }
     if (secondsRemaining === 0) {
       if (phase === 'work') {
         phase = 'rest';
         secondsRemaining = activeRoutine.descansoSeg;
         speech.speak('Descansa');
+        sound.beep('finish');
       } else {
         advanceStep(true);
         return;
@@ -240,6 +246,7 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
       phase = 'complete';
       secondsRemaining = 0;
       speech.speak('Circuito de Core completado');
+      sound.beep('finish');
       renderTrainer();
       return;
     }
@@ -247,7 +254,11 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
     secondsRemaining = activeRoutine.trabajoSeg;
     renderTrainerStep();
     renderTrainerStatus();
-    if (fromTimer) speech.speak(`Siguiente: ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`);
+    if (fromTimer) {
+      speech.speak(`Siguiente: ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`);
+      announceEnglishCountdown(speech, 5);
+      sound.beep('transition');
+    }
     else {
       ticker.stop();
       running = false;
@@ -268,6 +279,8 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
       phase = 'work';
       secondsRemaining = activeRoutine.trabajoSeg;
       speech.speak(`Empieza ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`);
+      announceEnglishCountdown(speech, 5);
+      sound.beep('transition');
     }
     running = true;
     ticker.start();

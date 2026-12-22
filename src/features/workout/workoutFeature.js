@@ -4,7 +4,7 @@
 import { createWorkoutRecord, formatWorkoutClock } from '../../domain/workout.js';
 import { normalizeText } from '../../domain/text.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
-import { createSpeechService } from '../../services/speech.js';
+import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
 import { createButton } from '../../ui/dom.js';
 
 function numberOr(value, fallback) {
@@ -28,6 +28,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   const addDialog = document.getElementById('live-add-exercise-dialog');
   const addForm = document.getElementById('live-add-exercise-form');
   const speech = createSpeechService();
+  const sound = createSoundCueService();
   let workout = null;
   let rest = null;
   let timedSet = null;
@@ -195,11 +196,15 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   function tickCountdown() {
     if (rest && !rest.finished) {
       rest.secondsLeft = Math.max(0, rest.secondsLeft - 1);
-      if (rest.secondsLeft > 0 && rest.secondsLeft <= 10) speech.speak(String(rest.secondsLeft));
+      if (rest.secondsLeft > 0 && rest.secondsLeft <= 5) {
+        announceEnglishCountdown(speech, rest.secondsLeft);
+        sound.beep(rest.secondsLeft === 1 ? 'finish' : 'transition');
+      }
       if (rest.secondsLeft === 0) {
         rest.finished = true;
         countdownTicker.stop();
         speech.speak('Descanso terminado');
+        sound.beep('finish');
       }
       renderRest();
       return;
@@ -209,20 +214,24 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     timedSet.secondsLeft = Math.max(0, timedSet.secondsLeft - 1);
     if (timedSet.phase === 'prep') {
       if (timedSet.secondsLeft > 0) {
-        speech.speak(String(timedSet.secondsLeft));
+        announceEnglishCountdown(speech, timedSet.secondsLeft);
+        sound.beep(timedSet.secondsLeft === 1 ? 'finish' : 'transition');
       } else {
         timedSet.phase = 'work';
         timedSet.secondsLeft = timedSet.duration;
         speech.speak('Ya');
+        sound.beep('transition');
       }
-    } else if (timedSet.secondsLeft > 0 && timedSet.secondsLeft <= 10) {
-      speech.speak(String(timedSet.secondsLeft));
+    } else if (timedSet.secondsLeft > 0 && timedSet.secondsLeft <= 5) {
+      announceEnglishCountdown(speech, timedSet.secondsLeft);
+      sound.beep(timedSet.secondsLeft === 1 ? 'finish' : 'transition');
     } else if (timedSet.secondsLeft === 0) {
       const set = getSet(timedSet.exerciseIndex, timedSet.setIndex);
       if (set) set.done = true;
       timedSet = null;
       countdownTicker.stop();
-      speech.speak('Serie terminada');
+      speech.speak('Descansa. Serie terminada');
+      sound.beep('finish');
       render();
       return;
     }
@@ -245,6 +254,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     clearTimedSet();
     rest = { secondsLeft: seconds, finished: false };
     speech.speak(`Descanso de ${seconds} segundos`);
+    sound.beep('transition');
     countdownTicker.start();
     renderRest();
   }
@@ -265,11 +275,13 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
         exerciseIndex,
         setIndex,
         phase: 'prep',
-        secondsLeft: 3,
+        secondsLeft: 5,
         duration: timedDuration(set.reps),
         paused: false
       };
       speech.speak('Preparados');
+      announceEnglishCountdown(speech, 5);
+      sound.beep('transition');
       countdownTicker.start();
     }
     renderTimedSetButtons();
