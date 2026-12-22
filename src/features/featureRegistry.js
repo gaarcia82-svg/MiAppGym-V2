@@ -1,3 +1,6 @@
+/**
+ * Composition root: crea funcionalidades, inyecta servicios y ordena los renderizadores.
+ */
 import { getDashboardStats } from '../domain/dashboard.js';
 import { createAgendaFeature } from './agenda/agendaFeature.js';
 import { createAnatomyFeature } from './anatomy/anatomyFeature.js';
@@ -7,6 +10,7 @@ import { createCatalogFeature } from './catalog/catalogFeature.js';
 import { createCoreFeature } from './core/coreFeature.js';
 import { createCoreTrainingFeature } from './core/coreTrainingFeature.js';
 import { renderDashboard } from './dashboard/renderDashboard.js';
+import { createHomeNavigationFeature } from './dashboard/homeNavigationFeature.js';
 import { createDiaryFeature } from './diary/diaryFeature.js';
 import { createIntimateFeature } from './intimate/intimateFeature.js';
 import { createHypopressiveFeature } from './hypopressiveFeature.js';
@@ -50,7 +54,17 @@ import {
   saveBjjReel,
   saveBjjTechnique
 } from '../services/bjjRepository.js';
-import { saveHypopressiveWeek } from '../services/hypopressiveRepository.js';
+import {
+  deleteCustomHypopressiveExercise,
+  deleteHypopressiveLink,
+  saveCustomHypopressiveExercise,
+  saveHypopressiveAssessment,
+  saveHypopressiveLink,
+  saveHypopressivePhoto,
+  saveHypopressiveQuizScore,
+  saveHypopressiveSession,
+  saveHypopressiveWeek
+} from '../services/hypopressiveRepository.js';
 import {
   deleteFasciaEntry,
   saveFasciaEntry,
@@ -96,6 +110,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     runAction
   });
   const mindNavigationFeature = createMindNavigationFeature();
+  const homeNavigationFeature = createHomeNavigationFeature({
+    root: document.getElementById('home-navigation'),
+    showScreen,
+    selectMentePanel: mindNavigationFeature.select
+  });
   const anatomyFeature = createAnatomyFeature({
     getDatabase: loadDatabase,
     saveCard: saveAnatomyCard,
@@ -182,6 +201,14 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   });
   const hypopressiveFeature = createHypopressiveFeature({
     saveWeek: saveHypopressiveWeek,
+    saveCustomExercise: saveCustomHypopressiveExercise,
+    deleteCustomExercise: deleteCustomHypopressiveExercise,
+    savePhoto: saveHypopressivePhoto,
+    saveLink: saveHypopressiveLink,
+    deleteLink: deleteHypopressiveLink,
+    saveQuizScore: saveHypopressiveQuizScore,
+    saveAssessment: saveHypopressiveAssessment,
+    saveSession: saveHypopressiveSession,
     runAction
   });
   const fasciaFeature = createFasciaFeature({

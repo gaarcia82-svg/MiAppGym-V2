@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra mindNavigation, segun el nombre del modulo.
+ */
 /** Gestiona de forma independiente las pestañas internas de Mente. */
 export function createMindNavigationFeature() {
   const root = document.getElementById('view-mente');

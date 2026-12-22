@@ -1,3 +1,6 @@
+/**
+ * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra fascia, segun el nombre del modulo.
+ */
 import { FASCIA_PRACTICAS, FASCIA_SESIONES } from '../data/fasciaCatalog.js';
 import { createButton, createElement } from '../ui/dom.js';
 
