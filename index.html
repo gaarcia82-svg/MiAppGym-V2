@@ -32,8 +32,9 @@
       <button class="btn-ghost-sm" type="button" id="settings-close" aria-label="Cerrar ajustes">Cerrar ✕</button>
     </div>
     <h3>Sincronización</h3>
-    <p>La sincronización compartida está pendiente de revisión. Esta versión intenta conectarse automáticamente al arrancar; no la uses con datos importantes hasta verificar las copias y el acceso.</p>
-    <button class="btn-pill" type="button" data-shared-sync-action aria-label="Conectar con el código compartido" title="Sincroniza los datos de MiAppGym V2 entre dispositivos">Conectar nube</button>
+    <p>Inicia sesión con tu cuenta Google para sincronizar esta misma copia de MiAppGym entre tus dispositivos. Los datos quedan asociados a tu cuenta y no usan el código compartido.</p>
+    <p id="firebase-account-status" class="muted" role="status" aria-live="polite">No has iniciado sesión.</p>
+    <button class="btn-pill" type="button" data-shared-sync-action aria-label="Iniciar sesión con Google" title="Sincroniza los datos de MiAppGym V2 con tu cuenta Google">Conectar con Google</button>
     <h3 id="local-backup-title">Copia de seguridad local</h3>
     <p>Descarga la base principal y los cuatro almacenes antiguos conocidos de esta dirección y navegador. No incluye datos de otros dispositivos, direcciones ni otros tipos de almacenamiento.</p>
     <p>La copia puede contener información personal. Guárdala en un lugar privado; todavía no hay restauración automática.</p>
