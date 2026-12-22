@@ -1,6 +1,10 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra workout, segun el nombre del modulo.
+ */
 import { loadTrainingData } from './trainingRepository.js';
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 
+/** Guarda la sesión completada y actualiza sus métricas de rutina en los almacenes correspondientes. */
 export function saveCompletedWorkout({ routineId, session }) {
   const database = loadDatabase() ?? {};
   const trainingData = loadTrainingData(database);

@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra study, segun el nombre del modulo.
+ */
 import { createStudyRecords, readStudyHistory } from '../domain/study.js';
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import { prependActivitySession } from './sessionRepository.js';

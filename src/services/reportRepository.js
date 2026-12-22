@@ -1,6 +1,10 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra report, segun el nombre del modulo.
+ */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import { toLocalISODate } from '../domain/date.js';
 
+/** Añade una medición de peso fechada a la base que consulta después la pantalla de informes. */
 export function addWeightRecord({ kg, date = new Date() }) {
   const value = Number(kg);
   if (!Number.isFinite(value) || value <= 0) {

@@ -1,3 +1,6 @@
+/**
+ * Adapta el reconocimiento de voz para dictar texto en formularios.
+ */
 /** Crea un servicio de dictado que informa los fallos asíncronos al punto de entrada. */
 export function createDictationService({ reportError }) {
   /** Inicia el reconocimiento en español y añade el resultado al campo indicado. */

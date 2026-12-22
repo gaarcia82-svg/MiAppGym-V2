@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra core, segun el nombre del modulo.
+ */
 import {
   CORE_QUIZ,
   evaluateCoreAssessment,

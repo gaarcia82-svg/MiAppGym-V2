@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra agenda, segun el nombre del modulo.
+ */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import { toLocalISODate } from '../domain/date.js';
 

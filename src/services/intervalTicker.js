@@ -1,3 +1,6 @@
+/**
+ * Gestiona intervalos de tiempo y su limpieza para evitar temporizadores duplicados.
+ */
 export function createIntervalTicker(onTick, interval = 1000) {
   let intervalId = null;
 

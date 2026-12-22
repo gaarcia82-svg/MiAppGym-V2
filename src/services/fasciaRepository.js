@@ -1,3 +1,6 @@
+/**
+ * Persistencia, integraciones y utilidades con efectos externos; las funcionalidades las reciben a traves del registro. Este archivo concentra fascia, segun el nombre del modulo.
+ */
 import { FASCIA_PRACTICAS, FASCIA_SESIONES } from '../data/fasciaCatalog.js';
 import { toLocalISODate } from '../domain/date.js';
 import { loadDatabase, saveDatabase } from './localDatabase.js';

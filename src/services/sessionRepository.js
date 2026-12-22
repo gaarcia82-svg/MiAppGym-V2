@@ -1,3 +1,6 @@
+/**
+ * Funciones compartidas para registrar sesiones en la base de actividad.
+ */
 /** Valida y antepone una sesión sin modificar el resto de la base local. */
 export function prependActivitySession(database, session) {
   const sessions = database.sesiones ?? [];
