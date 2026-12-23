@@ -23,6 +23,13 @@
 .home-continue { margin-top: 0.5rem; }
 .live-progress { padding: 0.75rem; }
 .live-progress progress { display: block; width: 100%; }
+#view-entreno-vivo.solo-workout .live-add-exercise { display: none; }
+#view-entreno-vivo .solo-exercise-config label { display: block; margin-top: 0.5rem; }
+#view-entreno-vivo .solo-exercise-config .solo-exercise-side-option { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; }
+#view-entreno-vivo .solo-exercise-side-option input { width: auto; margin: 0; }
+#view-entreno-vivo .solo-exercise-media { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin: 0.6rem 0; }
+#view-entreno-vivo .solo-exercise-media img,
+#view-entreno-vivo .solo-exercise-media video { max-width: 100%; width: auto; max-height: 220px; object-fit: contain; border-radius: 10px; }
 .app-toast { position: fixed; z-index: 1000; bottom: 5rem; left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 0.75rem 1rem; border-radius: 0.75rem; background: #193550; color: #fff; box-shadow: 0 4px 16px #0004; }
 .app-toast[hidden] { display: none; }
 :focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }
