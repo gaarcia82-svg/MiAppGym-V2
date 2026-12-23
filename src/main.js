@@ -11,10 +11,17 @@ import {
   getSharedSyncClientId,
   listenToSharedDatabase,
   pullSharedDatabase,
-  pushSharedDatabase
+  pushSharedDatabase,
+  SharedSyncConflictError
 } from './services/sharedRealtimeSync.js';
 import { selectInitialSyncAction } from './services/syncCoordinator.js';
-import { downloadLocalBackup } from './services/localBackup.js';
+import {
+  downloadLocalBackup,
+  hasLocalBackupData,
+  parseLocalBackup,
+  restoreLocalBackup,
+  summarizeLocalBackup
+} from './services/localBackup.js';
 import { createThemeFeature } from './features/themeFeature.js';
 import { bindNavigation, showScreen } from './ui/navigation.js';
 import { showToast } from './ui/toast.js';
@@ -33,6 +40,7 @@ let stopCloudListener = null;
 let connectionGeneration = 0;
 let localWriteVersion = 0;
 let lastRemoteTimestamp = 0;
+let lastSyncedLocalContent = null;
 let writeQueue = Promise.resolve();
 
 /** Actualiza la etiqueta de estado en la cabecera. */
@@ -49,6 +57,36 @@ function getDatabaseTimestamp(database) {
   return Number(database?._ultimaActualizacion) || 0;
 }
 
+function sameDatabaseContent(left, right) {
+  if (!left || !right) return left === right;
+  return getDatabaseContentKey(left) === getDatabaseContentKey(right);
+}
+
+function getDatabaseContentKey(database) {
+  if (!database) return null;
+  const copy = { ...database };
+  delete copy._ultimaActualizacion;
+  delete copy._syncOrigin;
+  const sortKeys = (value) => {
+    if (Array.isArray(value)) return value.map(sortKeys);
+    if (!value || typeof value !== 'object') return value;
+    return Object.keys(value).sort().reduce((result, key) => {
+      result[key] = sortKeys(value[key]);
+      return result;
+    }, {});
+  };
+  return JSON.stringify(sortKeys(copy));
+}
+
+function pauseSyncForConflict() {
+  connectionGeneration += 1;
+  stopCloudListener?.();
+  stopCloudListener = null;
+  sharedSyncConnected = false;
+  updateSyncButton();
+  setSyncStatus('⚠️ Conflicto: datos locales conservados; sincronización pausada');
+}
+
 function updateSyncButton() {
   if (!syncButton) return;
   syncButton.textContent = sharedSyncConnected ? 'Desconectar nube' : 'Conectar nube';
@@ -62,7 +100,7 @@ function updateSyncButton() {
 async function uploadInitialDatabase(database, generation) {
   const versionAtStart = localWriteVersion;
   const snapshotAtStart = JSON.stringify(database);
-  const uploaded = await pushSharedDatabase(sharedSyncCode, database);
+  const uploaded = await pushSharedDatabase(sharedSyncCode, database, lastRemoteTimestamp);
   if (generation !== connectionGeneration) return false;
 
   lastRemoteTimestamp = getDatabaseTimestamp(uploaded);
@@ -72,6 +110,7 @@ async function uploadInitialDatabase(database, generation) {
   if (!changedDuringUpload) {
     saveDatabase(uploaded, window.localStorage, { sync: false });
   }
+  lastSyncedLocalContent = getDatabaseContentKey(uploaded);
   return !changedDuringUpload;
 }
 
@@ -89,28 +128,44 @@ async function connectSharedSync(accessCode) {
     const snapshotAtStart = JSON.stringify(localAtStart);
     const remote = await pullSharedDatabase(sharedSyncCode);
     if (generation !== connectionGeneration) return;
+    lastRemoteTimestamp = getDatabaseTimestamp(remote);
 
     const local = loadDatabase();
     const localChangedDuringFetch = versionAtStart !== localWriteVersion
       || JSON.stringify(local) !== snapshotAtStart;
-    const preferLocal = window.localStorage.getItem(SHARED_SYNC_INITIALIZED_KEY) !== 'true';
     const action = selectInitialSyncAction(
       remote,
       local,
-      localChangedDuringFetch,
-      preferLocal
+      localChangedDuringFetch
     );
     let needsFlush = false;
 
-    if (action === 'download' && remote) {
+    if (action === 'conflict' && remote && local) {
+      const useRemote = window.confirm(
+        'Hay datos distintos en este dispositivo y en la nube. No se combinarán automáticamente.\n\n' +
+        'Aceptar: descargar primero una copia local y después usar la copia de la nube.\n' +
+        'Cancelar: conservar los datos de este dispositivo y dejar la sincronización desconectada.'
+      );
+      if (!useRemote) {
+        setSyncStatus('⚠️ Conflicto sin resolver · datos locales conservados');
+        return;
+      }
+      downloadLocalBackup();
       saveDatabase(remote, window.localStorage, { sync: false });
       lastRemoteTimestamp = getDatabaseTimestamp(remote);
+      lastSyncedLocalContent = getDatabaseContentKey(remote);
+      setSyncStatus('☁️ Copia local descargada · usando copia compartida');
+    } else if (action === 'download' && remote) {
+      saveDatabase(remote, window.localStorage, { sync: false });
+      lastRemoteTimestamp = getDatabaseTimestamp(remote);
+      lastSyncedLocalContent = getDatabaseContentKey(remote);
       setSyncStatus('☁️ Copia compartida descargada');
     } else if (action === 'upload' && local) {
       needsFlush = !(await uploadInitialDatabase(local, generation));
       setSyncStatus(needsFlush ? '⏳ Guardando los últimos cambios...' : '☁️ Copia V2 compartida');
     } else {
       lastRemoteTimestamp = getDatabaseTimestamp(remote);
+      lastSyncedLocalContent = getDatabaseContentKey(local);
       setSyncStatus('☁️ Sincronizado');
     }
 
@@ -129,14 +184,17 @@ async function connectSharedSync(accessCode) {
         }
 
         const currentLocal = loadDatabase();
-        if (currentLocal && getDatabaseTimestamp(currentLocal) >= remoteTimestamp) {
-          lastRemoteTimestamp = remoteTimestamp;
-          void pushCurrentLocalDatabase();
+        const hasPendingLocalChanges = currentLocal
+          && lastSyncedLocalContent !== getDatabaseContentKey(currentLocal)
+          && !sameDatabaseContent(currentLocal, remoteDatabase);
+        if (hasPendingLocalChanges) {
+          pauseSyncForConflict();
           return;
         }
 
         lastRemoteTimestamp = remoteTimestamp;
         saveDatabase(remoteDatabase, window.localStorage, { sync: false });
+        lastSyncedLocalContent = getDatabaseContentKey(remoteDatabase);
         setSyncStatus('☁️ Sincronizado en tiempo real');
       },
       (error) => {
@@ -151,7 +209,9 @@ async function connectSharedSync(accessCode) {
     sharedSyncConnected = false;
     updateSyncButton();
     console.error('Error al iniciar la sincronización:', error);
-    setSyncStatus('⚠️ No se pudo conectar con Firebase');
+    setSyncStatus(error instanceof SharedSyncConflictError
+      ? '⚠️ Conflicto detectado · copia local conservada; sincronización pausada'
+      : '⚠️ No se pudo conectar con Firebase');
   }
 }
 
@@ -193,13 +253,14 @@ async function pushCurrentLocalDatabase() {
   if (!sharedSyncConnected || !accessCode) return;
 
   const write = writeQueue.catch(() => undefined).then(async () => {
+    if (!sharedSyncConnected || sharedSyncCode !== accessCode) return;
     const database = loadDatabase();
     if (!database) return;
 
     const versionAtStart = localWriteVersion;
     const snapshotAtStart = JSON.stringify(database);
     setSyncStatus('⏳ Guardando en la nube...');
-    const uploaded = await pushSharedDatabase(accessCode, database);
+    const uploaded = await pushSharedDatabase(accessCode, database, lastRemoteTimestamp);
     if (sharedSyncCode !== accessCode) return;
 
     lastRemoteTimestamp = getDatabaseTimestamp(uploaded);
@@ -213,6 +274,7 @@ async function pushCurrentLocalDatabase() {
     }
 
     saveDatabase(uploaded, window.localStorage, { sync: false });
+    lastSyncedLocalContent = getDatabaseContentKey(uploaded);
     setSyncStatus('☁️ Sincronizado');
   });
   writeQueue = write;
@@ -221,7 +283,8 @@ async function pushCurrentLocalDatabase() {
     await write;
   } catch (error) {
     console.error('Error al sincronizar con Firebase:', error);
-    setSyncStatus('⚠️ Solo local (sin nube)');
+    if (error instanceof SharedSyncConflictError) pauseSyncForConflict();
+    else setSyncStatus('⚠️ Solo local (sin nube)');
   }
 }
 
@@ -295,6 +358,62 @@ document.getElementById('download-local-backup')?.addEventListener('click', () =
     reportActionError(error);
   }
 });
+const restoreBackupInput = document.getElementById('restore-local-backup-file');
+const restoreBackupStatus = document.getElementById('restore-local-backup-status');
+const backupBeforeRestore = document.getElementById('backup-before-restore');
+const backupStoreLabels = {
+  MiAppGym_Pro_v5: 'Base principal',
+  miGym_rutinas_v1: 'Rutinas antiguas',
+  miGym_historial_v1: 'Historial antiguo',
+  miGym_biblio_ediciones_v1: 'Ediciones de biblioteca',
+  miGym_biblio_papelera_v1: 'Papelera de biblioteca'
+};
+
+restoreBackupInput?.addEventListener('change', async () => {
+  const file = restoreBackupInput.files?.[0];
+  if (!file) return;
+  restoreBackupInput.value = '';
+  if (restoreBackupStatus) restoreBackupStatus.textContent = 'Validando copia…';
+
+  try {
+    if (file.size > 25 * 1024 * 1024) {
+      throw new Error('El archivo supera el límite de 25 MB.');
+    }
+    const backup = parseLocalBackup(await file.text());
+    const summary = summarizeLocalBackup(backup);
+    const replaces = summary.replaces.map((key) => `• ${backupStoreLabels[key]}`).join('\n') || '• Ninguno';
+    const removes = summary.removes.map((key) => `• ${backupStoreLabels[key]}`).join('\n') || '• Ninguno';
+    const willDownloadBackup = backupBeforeRestore?.checked && hasLocalBackupData();
+    const confirmation = [
+      `Copia creada: ${new Date(summary.createdAt).toLocaleString()}`,
+      `Origen: ${summary.origin || 'no indicado'}`,
+      '',
+      'Se reemplazarán:', replaces,
+      '',
+      'Se eliminarán porque no están en el archivo:', removes,
+      '',
+      willDownloadBackup
+        ? 'Antes se descargará una copia del estado actual de este navegador.'
+        : 'No se descargará una copia previa del estado actual.',
+      '',
+      'La nube no se modificará y la aplicación quedará en modo local tras restaurar.',
+      '¿Continuar? La aplicación se recargará al terminar.'
+    ].join('\n');
+
+    if (!window.confirm(confirmation)) {
+      if (restoreBackupStatus) restoreBackupStatus.textContent = 'Restauración cancelada; no se cambiaron datos.';
+      return;
+    }
+    if (willDownloadBackup) downloadLocalBackup();
+    restoreLocalBackup(backup);
+    window.localStorage.removeItem(SHARED_SYNC_INITIALIZED_KEY);
+    if (restoreBackupStatus) restoreBackupStatus.textContent = 'Copia restaurada. Recargando la aplicación…';
+    window.location.reload();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    if (restoreBackupStatus) restoreBackupStatus.textContent = `No se restauró la copia: ${message}`;
+  }
+});
 statusLabel?.addEventListener('click', syncNow);
 syncButton?.addEventListener('click', () => toggleSharedSync());
 showScreen('inicio');
@@ -307,4 +426,8 @@ try {
 
 subscribeToDatabaseChanges(refresh);
 updateSyncButton();
-void connectSharedSync(DEFAULT_SYNC_CODE);
+if (window.localStorage.getItem(SHARED_SYNC_INITIALIZED_KEY) === 'true') {
+  void connectSharedSync(DEFAULT_SYNC_CODE);
+} else {
+  setSyncStatus('☁️ Modo local · pulsa para conectar');
+}

@@ -32,13 +32,20 @@
       <button class="btn-ghost-sm" type="button" id="settings-close" aria-label="Cerrar ajustes">Cerrar ✕</button>
     </div>
     <h3>Sincronización</h3>
-    <p>Inicia sesión con tu cuenta Google para sincronizar esta misma copia de MiAppGym entre tus dispositivos. Los datos quedan asociados a tu cuenta y no usan el código compartido.</p>
-    <p id="firebase-account-status" class="muted" role="status" aria-live="polite">No has iniciado sesión.</p>
-    <button class="btn-pill" type="button" data-shared-sync-action aria-label="Iniciar sesión con Google" title="Sincroniza los datos de MiAppGym V2 con tu cuenta Google">Conectar con Google</button>
+    <p>Conecta con el espacio compartido de MiAppGym para sincronizar tus dispositivos. Los datos compartidos no están asociados a una cuenta personal; no los uses para información que necesite privacidad.</p>
+    <p id="shared-sync-status" class="muted" role="status" aria-live="polite">La sincronización se activa solo después de conectar.</p>
+    <button class="btn-pill" type="button" data-shared-sync-action aria-label="Conectar sincronización compartida" title="Sincroniza los datos de MiAppGym V2 con el espacio compartido">Conectar nube</button>
     <h3 id="local-backup-title">Copia de seguridad local</h3>
     <p>Descarga la base principal y los cuatro almacenes antiguos conocidos de esta dirección y navegador. No incluye datos de otros dispositivos, direcciones ni otros tipos de almacenamiento.</p>
-    <p>La copia puede contener información personal. Guárdala en un lugar privado; todavía no hay restauración automática.</p>
+    <p>La copia puede contener información personal. Guárdala en un lugar privado. Al restaurar, los almacenes conocidos que falten en el archivo se eliminarán para recuperar exactamente esa copia. La restauración es local y no cambia la nube.</p>
     <button class="btn-outline-full" type="button" id="download-local-backup">Descargar copia local</button>
+    <label class="backup-restore-option mt-1">
+      <input id="backup-before-restore" type="checkbox" checked>
+      Descargar una copia del estado actual antes de restaurar
+    </label>
+    <label for="restore-local-backup-file" class="mt-1">Restaurar desde archivo JSON</label>
+    <input id="restore-local-backup-file" type="file" accept=".json,application/json">
+    <p id="restore-local-backup-status" class="muted" role="status" aria-live="polite"></p>
   </dialog>
 
   <dialog id="live-summary-dialog" class="editor-dialog" aria-labelledby="live-summary-title">

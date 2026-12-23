@@ -2,21 +2,43 @@ function snapshot(database) {
   return JSON.stringify(database);
 }
 
-function databaseTimestamp(database) {
-  return Number(database?._ultimaActualizacion) || 0;
+function sameContent(left, right) {
+  if (!left || !right) return left === right;
+  const normalize = (database) => {
+    const copy = { ...database };
+    delete copy._ultimaActualizacion;
+    delete copy._syncOrigin;
+    const sortKeys = (value) => {
+      if (Array.isArray(value)) return value.map(sortKeys);
+      if (!value || typeof value !== 'object') return value;
+      return Object.keys(value).sort().reduce((result, key) => {
+        result[key] = sortKeys(value[key]);
+        return result;
+      }, {});
+    };
+    return JSON.stringify(sortKeys(copy));
+  };
+  return normalize(left) === normalize(right);
 }
 
 export function selectInitialSyncAction(
   remote,
   local,
-  localChangedDuringFetch,
-  preferLocal = false
+  localChangedDuringFetch
 ) {
-  if (localChangedDuringFetch) return local ? 'upload' : (remote ? 'download' : 'empty');
+  // An edit during the initial read means neither snapshot is authoritative.
+  // Never resolve that race by silently replacing the shared copy.
+  if (localChangedDuringFetch) {
+    if (remote && local) return 'conflict';
+    if (local) return 'upload';
+    return remote ? 'download' : 'empty';
+  }
   if (!remote) return local ? 'upload' : 'empty';
   if (!local) return 'download';
-  if (preferLocal) return 'upload';
-  return databaseTimestamp(remote) >= databaseTimestamp(local) ? 'download' : 'upload';
+  if (sameContent(remote, local)) return 'download';
+  // Timestamps and per-browser flags cannot prove which divergent copy is safe
+  // to replace. Require an explicit user decision instead of last-write-wins.
+  return 'conflict';
 }
 
 function localChanged(getLocalDatabase, getLocalVersion, initialSnapshot, initialVersion) {

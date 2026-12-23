@@ -282,6 +282,21 @@
   margin-top: 0;
 }
 
+.backup-restore-option {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  color: var(--text);
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.backup-restore-option input {
+  flex: 0 0 auto;
+  width: auto;
+  margin-top: 0.2rem;
+}
+
 .exercise-list-details {
   display: flex;
   flex: 1;

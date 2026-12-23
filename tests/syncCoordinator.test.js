@@ -221,25 +221,24 @@ test('auto-upload is only allowed after account reconciliation succeeds', () => 
   assert.equal(shouldAutoPushLocal(user.uid, user.uid, null), true);
 });
 
-test('prefers V2 local data when initializing the shared copy', () => {
-  assert.equal(
-    selectInitialSyncAction(
-      { _ultimaActualizacion: 20 },
-      { _ultimaActualizacion: 10 },
-      false,
-      true
-    ),
-    'upload'
-  );
-});
-
-test('uses the newest timestamp after the shared copy has been initialized', () => {
+test('requires conflict resolution when first connecting divergent local and shared copies', () => {
   assert.equal(
     selectInitialSyncAction(
       { _ultimaActualizacion: 20 },
       { _ultimaActualizacion: 10 },
       false
     ),
-    'download'
+    'conflict'
+  );
+});
+
+test('does not use timestamps alone to overwrite divergent copies', () => {
+  assert.equal(
+    selectInitialSyncAction(
+      { _ultimaActualizacion: 20 },
+      { _ultimaActualizacion: 10 },
+      false
+    ),
+    'conflict'
   );
 });
