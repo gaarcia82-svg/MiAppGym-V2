@@ -13,6 +13,8 @@ import {
   normalizeWodConfig
 } from '../domain/wods.js';
 import { matchesSearch } from '../domain/text.js';
+import { createIntervalTicker } from '../services/intervalTicker.js';
+import { createVoiceCoach } from '../services/voiceCoach.js';
 import { createButton, createElement } from '../ui/dom.js';
 import { confirmAction } from '../ui/confirmAction.js';
 
@@ -44,12 +46,16 @@ export function createWodsFeature({
   let selectedWodId = 'wod-fran';
   let config = null;
   let configWodId = '';
-  let timerInterval = null;
+  const voiceCoach = createVoiceCoach();
   let timerPhase = 'idle';
   let timerSeconds = 0;
   let prepSeconds = 0;
   let restSeconds = 0;
   let emomMinute = 1;
+  let phaseDeadline = 0;
+  let workStartedAt = 0;
+  let workElapsedMs = 0;
+  let workDurationSeconds = 0;
   let timerStarted = false;
   let timerFinished = false;
   let rounds = 0;
@@ -423,54 +429,114 @@ export function createWodsFeature({
   function toggleTimer() {
     if (timerFinished) return;
     if (timerPhase !== 'idle') {
+      syncElapsedBeforePause();
       clearTimer(true);
       updateTimerDisplay();
       return;
     }
     const firstStart = !timerStarted;
     timerStarted = true;
+    voiceCoach.unlockVoice({ silentSpeech: false });
+    const now = Date.now();
     if (firstStart) {
       prepSeconds = 3;
       timerPhase = 'prep';
+      phaseDeadline = now + prepSeconds * 1000;
+      voiceCoach.announcePhase('Preparados');
     } else {
       timerPhase = 'work';
+      if (/AMRAP|EMOM/i.test(config.formato)) {
+        workDurationSeconds = config.minutos * 60;
+        phaseDeadline = now + timerSeconds * 1000;
+      } else {
+        workStartedAt = now;
+      }
+      voiceCoach.resetTimerCues();
     }
     startTimerInterval();
     updateTimerDisplay();
   }
 
+  function syncElapsedBeforePause() {
+    const now = Date.now();
+    if (timerPhase === 'prep') {
+      prepSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+    } else if (timerPhase === 'rest') {
+      restSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+    } else if (timerPhase === 'work') {
+      if (/AMRAP|EMOM/i.test(config.formato)) {
+        timerSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+      } else if (workStartedAt > 0) {
+        workElapsedMs += Math.max(0, now - workStartedAt);
+        timerSeconds = Math.floor(workElapsedMs / 1000);
+      }
+    }
+  }
+
+  function tickWodTimer() {
+    if (timerPhase === 'idle') return;
+    const now = Date.now();
+    if (timerPhase === 'prep') {
+      prepSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+      if (prepSeconds <= 0) {
+        timerPhase = 'work';
+        if (/AMRAP|EMOM/i.test(config.formato)) {
+          workDurationSeconds = config.minutos * 60;
+          phaseDeadline = now + timerSeconds * 1000;
+        } else {
+          workStartedAt = now;
+        }
+        voiceCoach.announcePhase('¡Empieza!');
+      } else {
+        voiceCoach.onTimerTick({ durationSeconds: 3, remainingSeconds: prepSeconds, enableMotivation: false, countdownFrom: 3 });
+      }
+    } else if (timerPhase === 'rest') {
+      restSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+      if (restSeconds <= 0) {
+        timerPhase = 'work';
+        if (/AMRAP|EMOM/i.test(config.formato)) {
+          phaseDeadline = now + timerSeconds * 1000;
+        } else {
+          workStartedAt = now;
+        }
+        voiceCoach.announcePhase('Fin del descanso');
+      } else {
+        voiceCoach.onTimerTick({ durationSeconds: config.descansoSeg || restSeconds, remainingSeconds: restSeconds, enableMotivation: false, countdownFrom: 10, minCountdownDuration: 10, excludeInitialSecond: true });
+      }
+    } else if (/AMRAP|EMOM/i.test(config.formato)) {
+      const previousSeconds = timerSeconds;
+      timerSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+      if (/EMOM/i.test(config.formato) && timerSeconds > 0 && timerSeconds !== previousSeconds && timerSeconds % 60 === 0) {
+        emomMinute += 1;
+        rounds += 1;
+        voiceCoach.announcePhase(`Minuto ${emomMinute}`);
+      }
+      if (timerSeconds === 0) {
+        clearTimer(true);
+        timerFinished = true;
+        voiceCoach.announceFinish('Tiempo terminado');
+      } else {
+        voiceCoach.onTimerTick({ durationSeconds: workDurationSeconds || config.minutos * 60, remainingSeconds: timerSeconds, excludeInitialSecond: true });
+      }
+    } else {
+      timerSeconds = Math.floor((workElapsedMs + Math.max(0, now - workStartedAt)) / 1000);
+    }
+    updateTimerDisplay();
+  }
+
+  const wodTicker = createIntervalTicker(tickWodTimer, 250);
+
   /** Crea el intervalo del reloj si aún no existe y avanza sus fases. */
   function startTimerInterval() {
-    if (timerInterval) return;
-    timerInterval = window.setInterval(() => {
-      if (timerPhase === 'prep') {
-        prepSeconds -= 1;
-        if (prepSeconds <= 0) timerPhase = 'work';
-      } else if (timerPhase === 'rest') {
-        restSeconds -= 1;
-        if (restSeconds <= 0) timerPhase = 'work';
-      } else if (/AMRAP|EMOM/i.test(config.formato)) {
-        timerSeconds = Math.max(0, timerSeconds - 1);
-        if (/EMOM/i.test(config.formato) && timerSeconds > 0 && timerSeconds % 60 === 0) {
-          emomMinute += 1;
-          rounds += 1;
-        }
-        if (timerSeconds === 0) {
-          clearTimer(true);
-          timerFinished = true;
-        }
-      } else {
-        timerSeconds += 1;
-      }
-      updateTimerDisplay();
-    }, 1000);
+    wodTicker.start();
   }
 
   /** Limpia el intervalo y actualiza si el siguiente inicio debe reanudar. */
   function clearTimer(paused) {
-    if (timerInterval) window.clearInterval(timerInterval);
-    timerInterval = null;
+    wodTicker.stop();
+    voiceCoach.stop();
     timerPhase = 'idle';
+    workStartedAt = 0;
     if (!paused) timerStarted = false;
   }
 
@@ -480,17 +546,24 @@ export function createWodsFeature({
     timerFinished = false;
     rounds = 0;
     emomMinute = 1;
+    workElapsedMs = 0;
+    phaseDeadline = 0;
     timerSeconds = /AMRAP|EMOM/i.test(config.formato) ? config.minutos * 60 : 0;
+    workDurationSeconds = timerSeconds;
     updateTimerDisplay();
   }
 
   /** Inicia el descanso configurado y suma una ronda completada. */
   function startRoundRest() {
     if (!config.descansoSeg) return;
+    syncElapsedBeforePause();
     rounds += 1;
     restSeconds = config.descansoSeg;
     timerPhase = 'rest';
     timerStarted = true;
+    phaseDeadline = Date.now() + restSeconds * 1000;
+    voiceCoach.unlockVoice({ silentSpeech: false });
+    voiceCoach.announcePhase(`Descanso de ${restSeconds} segundos`);
     startTimerInterval();
     updateTimerDisplay();
   }
@@ -696,6 +769,13 @@ export function createWodsFeature({
   }
 
   initialize();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && timerPhase !== 'idle') {
+      syncElapsedBeforePause();
+      clearTimer(true);
+      updateTimerDisplay();
+    }
+  });
 
   return {
     /** Renderiza el módulo desde la fotografía local actual de la aplicación. */
@@ -704,6 +784,15 @@ export function createWodsFeature({
       const selected = getWods().find((wod) => wod.id === selectedWodId) ?? WODS_CATALOGO_DEFECTO[0];
       if (!config || configWodId !== selected.id) setWodConfig(selected);
       render();
+    },
+    onHide() {
+      if (timerPhase !== 'idle') {
+        syncElapsedBeforePause();
+        clearTimer(true);
+        updateTimerDisplay();
+      } else {
+        voiceCoach.stop();
+      }
     }
   };
 }

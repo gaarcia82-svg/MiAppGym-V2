@@ -7,7 +7,8 @@ import {
   FASCIA_SESIONES
 } from '../data/fasciaCatalog.js';
 import { recommendFasciaSession } from '../domain/fascia.js';
-import { createSpeechService } from '../services/speech.js';
+import { createIntervalTicker } from '../services/intervalTicker.js';
+import { createVoiceCoach } from '../services/voiceCoach.js';
 import { confirmAction } from '../ui/confirmAction.js';
 import { createButton, createElement } from '../ui/dom.js';
 
@@ -51,7 +52,8 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   const practicePhase = document.getElementById('fascia-practice-phase');
   const practiceClock = document.getElementById('fascia-practice-clock');
   const practiceFeedback = document.getElementById('fascia-practice-feedback');
-  const speech = createSpeechService();
+  const voiceCoach = createVoiceCoach();
+  const practiceTicker = createIntervalTicker(tickPracticeTimer, 250);
   let database = {};
   let activeTab = 'practicas';
   let activePractice = null;
@@ -59,8 +61,6 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   let recommendationSequences = [];
   let sequenceIndex = -1;
   let timer = null;
-  let timerInterval = null;
-  let lastCount = 0;
   let needsRender = true;
 
   function setTab(tab) {
@@ -280,9 +280,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   }
 
   function clearPracticeInterval() {
-    if (timerInterval === null) return;
-    window.clearInterval(timerInterval);
-    timerInterval = null;
+    practiceTicker.stop();
   }
 
   function announcePracticeComplete() {
@@ -296,9 +294,15 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     if (!timer?.running) return;
     timer.remainingSeconds = Math.max(0, Math.ceil((timer.deadline - Date.now()) / 1000));
     if (timer.remainingSeconds > 0) {
-      if (!document.hidden && timer.remainingSeconds <= 3 && timer.remainingSeconds !== lastCount) {
-        lastCount = timer.remainingSeconds;
-        speech.speak({ 3: 'Tres', 2: 'Dos', 1: 'Uno' }[lastCount]);
+      if (!document.hidden) {
+        voiceCoach.onTimerTick({
+          durationSeconds: timer.durationSeconds,
+          remainingSeconds: timer.remainingSeconds,
+          enableMotivation: true,
+          countdownFrom: 10,
+          minCountdownDuration: 10,
+          excludeInitialSecond: true
+        });
       }
       renderPracticeTimer();
       return;
@@ -306,7 +310,10 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
 
     timer.running = false;
     clearPracticeInterval();
-    if (!document.hidden) speech.speak(timer.sideIndex + 1 < timer.sideCount ? 'Cambia de lado' : 'Ejercicio terminado');
+    if (!document.hidden) {
+      if (timer.sideIndex + 1 < timer.sideCount) voiceCoach.announcePhase('Cambia de lado');
+      else voiceCoach.announceFinish('Ejercicio terminado');
+    }
     if (timer.sideIndex + 1 < timer.sideCount) {
       timer.sideIndex += 1;
       timer.remainingSeconds = timer.durationSeconds;
@@ -322,7 +329,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   function startPractice(practice) {
     activePractice = practice;
     clearPracticeInterval();
-    lastCount = 0;
+    voiceCoach.stop();
     practiceTitle.textContent = practice.nombre;
     practiceDetails.textContent = `${practice.zona} · ${practice.cadena} · ${practice.duracionSeg} segundos recomendados${practice.unilateral ? ' por lado' : ''}`;
     practiceSteps.replaceChildren();
@@ -349,7 +356,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   function resetPracticeTimer() {
     if (!activePractice) return;
     clearPracticeInterval();
-    lastCount = 0;
+    voiceCoach.stop();
     if (!practiceDuration.checkValidity() || !Number.isInteger(Number(practiceDuration.value))) {
       throw new Error('Introduce una duración entera entre 1 y 1800 segundos.');
     }
@@ -377,13 +384,15 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
       timer.remainingSeconds = Math.max(0, Math.ceil((timer.deadline - Date.now()) / 1000));
       timer.running = false;
       clearPracticeInterval();
+      voiceCoach.stop();
       renderPracticeTimer();
       return;
     }
     timer.deadline = Date.now() + timer.remainingSeconds * 1000;
     timer.running = true;
-    lastCount = 0;
-    timerInterval = window.setInterval(tickPracticeTimer, 250);
+    voiceCoach.unlockVoice({ silentSpeech: true });
+    voiceCoach.resetTimerCues();
+    practiceTicker.start();
     renderPracticeTimer();
   }
 

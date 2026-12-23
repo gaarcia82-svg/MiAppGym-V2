@@ -11,7 +11,6 @@ function format(seconds) {
 
 export function createApneaFeature({ saveSession, savePersonalBest, getDatabase, runAction }) {
   const root = document.getElementById('mente-apnea-panel');
-  const typeInput = document.getElementById('apnea-type');
   const pbInput = document.getElementById('apnea-pb');
   const intensityInput = document.getElementById('apnea-intensity');
   const intensityValue = document.getElementById('apnea-intensity-value');

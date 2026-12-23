@@ -1,4 +1,7 @@
 import { DATABASE_KEY } from './localDatabase.js';
+import { describeDatabaseSummary } from './syncCoordinator.js';
+
+const AUTO_ROLLBACK_KEY = `${DATABASE_KEY}_prev`;
 
 const BACKUP_KEYS = [
   DATABASE_KEY,
@@ -48,12 +51,31 @@ export function parseLocalBackup(serialized) {
 
 export function summarizeLocalBackup(backup) {
   const validated = validateBackup(backup);
+  let contentSummary = null;
+  if (Object.hasOwn(validated.entries, DATABASE_KEY)) {
+    try {
+      contentSummary = describeDatabaseSummary(JSON.parse(validated.entries[DATABASE_KEY]));
+    } catch {
+      contentSummary = null;
+    }
+  }
   return {
     createdAt: validated.createdAt,
     origin: validated.origin,
     replaces: BACKUP_KEYS.filter((key) => Object.hasOwn(validated.entries, key)),
-    removes: BACKUP_KEYS.filter((key) => !Object.hasOwn(validated.entries, key))
+    removes: BACKUP_KEYS.filter((key) => !Object.hasOwn(validated.entries, key)),
+    contentSummary
   };
+}
+
+/** Guarda un respaldo local rotativo antes de sobrescribir la base actual. */
+export function saveAutoRollbackSnapshot(storage = window.localStorage) {
+  try {
+    const current = storage.getItem(DATABASE_KEY);
+    if (current) storage.setItem(AUTO_ROLLBACK_KEY, current);
+  } catch {
+    // Si localStorage está casi lleno, no bloqueamos la operación principal.
+  }
 }
 
 export function hasLocalBackupData(storage = window.localStorage) {

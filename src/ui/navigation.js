@@ -1,6 +1,20 @@
 /**
  * Coordina navegacion entre pantallas y estado visual de la barra principal.
  */
+const screenChangeListeners = new Set();
+let activeScreen = 'inicio';
+
+export function getActiveScreen() {
+  return activeScreen;
+}
+
+/** Suscribe un oyente a los cambios de pantalla para renderizado perezoso y limpieza al salir. */
+export function onScreenChange(listener) {
+  if (typeof listener !== 'function') return () => {};
+  screenChangeListeners.add(listener);
+  return () => { screenChangeListeners.delete(listener); };
+}
+
 export function bindNavigation(onNavigate) {
   document.addEventListener('click', (event) => {
     if (!(event.target instanceof Element)) return;
@@ -18,6 +32,9 @@ export function showScreen(destination) {
   const target = screens.find((screen) => screen.dataset.screen === destination);
   if (!target) throw new Error(`No existe la pantalla "${destination}".`);
 
+  const previous = activeScreen;
+  activeScreen = destination;
+
   screens.forEach((screen) => {
     const isActive = screen === target;
     screen.classList.toggle('active', isActive);
@@ -34,6 +51,14 @@ export function showScreen(destination) {
       control.setAttribute('aria-current', 'page');
     } else {
       control.removeAttribute('aria-current');
+    }
+  });
+
+  screenChangeListeners.forEach((listener) => {
+    try {
+      listener({ previous, current: destination });
+    } catch {
+      // Un fallo en un suscriptor nunca bloquea la navegación principal.
     }
   });
 

@@ -7,7 +7,7 @@ import {
   readCoreRoutines
 } from '../../domain/coreTraining.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
-import { announceEnglishCountdown, createSoundCueService, createSpeechService } from '../../services/speech.js';
+import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoach.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 
@@ -34,8 +34,7 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
   const trainerToggle = document.getElementById('core-trainer-toggle');
   const trainerSave = document.getElementById('core-trainer-save');
   const trainerVoice = document.getElementById('core-trainer-voice');
-  const speech = createSpeechService();
-  const sound = createSoundCueService();
+  const voiceCoach = createVoiceCoach();
   let database = {};
   let exercises = [];
   let routines = [];
@@ -45,33 +44,52 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
   let currentRound = 1;
   let phase = 'idle';
   let secondsRemaining = 0;
+  let phaseDuration = 0;
+  let phaseDeadline = 0;
+  let lastTickAt = 0;
+  let elapsedMs = 0;
   let elapsedSeconds = 0;
   let running = false;
 
-  /** Ejecuta un paso del temporizador y transiciona entre trabajo y descanso. */
+  /** Ejecuta un paso del temporizador basado en reloj real sin deriva en móvil. */
   function tick() {
     if (!running || !activeRoutine) return;
-    if (phase === 'work') elapsedSeconds += 1;
-    secondsRemaining = Math.max(0, secondsRemaining - 1);
-    if (secondsRemaining > 0 && secondsRemaining <= 5) {
-      announceEnglishCountdown(speech, secondsRemaining);
-      sound.beep(secondsRemaining === 1 ? 'finish' : 'transition');
+    const now = Date.now();
+    if (phase === 'work') {
+      elapsedMs += Math.max(0, Math.min(now, phaseDeadline) - lastTickAt);
+      elapsedSeconds = Math.floor(elapsedMs / 1000);
     }
+    lastTickAt = now;
+    const nextRemaining = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+    if (nextRemaining === secondsRemaining && nextRemaining > 0) return;
+    secondsRemaining = nextRemaining;
+
     if (secondsRemaining === 0) {
       if (phase === 'work') {
         phase = 'rest';
-        secondsRemaining = activeRoutine.descansoSeg;
-        speech.speak('Descansa');
-        sound.beep('finish');
+        phaseDuration = activeRoutine.descansoSeg;
+        secondsRemaining = phaseDuration;
+        phaseDeadline = now + phaseDuration * 1000;
+        lastTickAt = now;
+        voiceCoach.announcePhase('Descansa');
       } else {
         advanceStep(true);
         return;
       }
+    } else {
+      voiceCoach.onTimerTick({
+        durationSeconds: phaseDuration,
+        remainingSeconds: secondsRemaining,
+        enableMotivation: phase === 'work',
+        countdownFrom: 10,
+        minCountdownDuration: 10,
+        excludeInitialSecond: true
+      });
     }
     renderTrainerStatus();
   }
 
-  const ticker = createIntervalTicker(tick);
+  const ticker = createIntervalTicker(tick, 250);
 
   /** Crea un botón con el espacio de nombres propio de las acciones de Core. */
   function makeButton(label, action, className = 'btn-ghost-sm', attributes = {}) {
@@ -246,43 +264,60 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
       running = false;
       phase = 'complete';
       secondsRemaining = 0;
-      speech.speak('Circuito de Core completado');
-      sound.beep('finish');
+      voiceCoach.announceFinish('Circuito de Core completado');
       renderTrainer();
       return;
     }
     phase = fromTimer ? 'work' : 'idle';
-    secondsRemaining = activeRoutine.trabajoSeg;
+    phaseDuration = activeRoutine.trabajoSeg;
+    secondsRemaining = phaseDuration;
     renderTrainerStep();
     renderTrainerStatus();
     if (fromTimer) {
-      speech.speak(`Siguiente: ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`);
-      announceEnglishCountdown(speech, 5);
-      sound.beep('transition');
+      const now = Date.now();
+      phaseDeadline = now + phaseDuration * 1000;
+      lastTickAt = now;
+      voiceCoach.announcePhase(`Siguiente: ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`.trim());
     }
     else {
       ticker.stop();
+      voiceCoach.stop();
       running = false;
     }
+  }
+
+  function pauseTimer({ silent = false } = {}) {
+    if (!running) return;
+    const now = Date.now();
+    if (phase === 'work') {
+      elapsedMs += Math.max(0, Math.min(now, phaseDeadline) - lastTickAt);
+      elapsedSeconds = Math.floor(elapsedMs / 1000);
+    }
+    secondsRemaining = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
+    ticker.stop();
+    running = false;
+    voiceCoach.stop();
+    if (!silent) renderTrainerStatus();
   }
 
   /** Inicia, pausa o reanuda el temporizador del bloque activo. */
   function toggleTimer() {
     if (!activeRoutine || phase === 'complete') return;
     if (running) {
-      ticker.stop();
-      running = false;
-      speech.speak('Pausa');
-      renderTrainerStatus();
+      pauseTimer();
       return;
     }
-    if (phase === 'idle') {
+    const startingIdle = phase === 'idle';
+    voiceCoach.unlockVoice({ silentSpeech: !startingIdle });
+    if (startingIdle) {
       phase = 'work';
-      secondsRemaining = activeRoutine.trabajoSeg;
-      speech.speak(`Empieza ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`);
-      announceEnglishCountdown(speech, 5);
-      sound.beep('transition');
+      phaseDuration = activeRoutine.trabajoSeg;
+      secondsRemaining = phaseDuration;
+      voiceCoach.announcePhase(`Empieza ${steps[stepIndex].exercise.nombre} ${steps[stepIndex].side}`.trim());
     }
+    const now = Date.now();
+    lastTickAt = now;
+    phaseDeadline = now + secondsRemaining * 1000;
     running = true;
     ticker.start();
     renderTrainerStatus();
@@ -313,12 +348,15 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
   function resetTrainer() {
     if (!activeRoutine) return;
     ticker.stop();
+    voiceCoach.stop();
     running = false;
     phase = 'idle';
     stepIndex = 0;
     currentRound = 1;
+    elapsedMs = 0;
     elapsedSeconds = 0;
-    secondsRemaining = activeRoutine.trabajoSeg;
+    phaseDuration = activeRoutine.trabajoSeg;
+    secondsRemaining = phaseDuration;
     renderTrainerStep();
     renderTrainerStatus();
   }
@@ -326,10 +364,13 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
   /** Cierra el entrenador y vuelve a la lista sin guardar una sesión. */
   function closeTrainer() {
     ticker.stop();
+    voiceCoach.stop();
     running = false;
     activeRoutine = null;
     steps = [];
     phase = 'idle';
+    elapsedMs = 0;
+    elapsedSeconds = 0;
     renderTrainer();
   }
 
@@ -420,8 +461,8 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
       return;
     }
     if (action === 'toggle-voice') {
-      speech.setEnabled(!speech.enabled);
-      trainerVoice.textContent = speech.enabled ? '🔊 Voz activada' : '🔇 Voz desactivada';
+      voiceCoach.toggleEnabled();
+      syncVoiceToggleButton(trainerVoice, voiceCoach.enabled);
       return;
     }
     if (action === 'save-session') {
@@ -454,11 +495,21 @@ export function createCoreTrainingFeature({ saveRoutine, deleteRoutine, saveSess
     renderTrainer();
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) pauseTimer();
+  });
+
   root.addEventListener('click', handleClick);
   builderForm.addEventListener('submit', handleRoutineSubmit);
   [trainerWork, trainerRest, trainerRounds].forEach((input) => {
     input.addEventListener('change', handleSettingsChange);
   });
 
-  return { render };
+  return {
+    render,
+    onHide() {
+      if (running) pauseTimer();
+      else voiceCoach.stop();
+    }
+  };
 }

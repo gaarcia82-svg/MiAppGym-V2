@@ -8,7 +8,7 @@ import {
   getBreathingPhase,
   normalizeBreathingTiming
 } from '../../domain/breathing.js';
-import { createSpeechService } from '../../services/speech.js';
+import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoach.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { drawBreathingGuide } from '../../ui/breathingGuide.js';
 
@@ -91,8 +91,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
     holdOut: document.getElementById('breathing-hold-out')
   };
 
-  const speech = createSpeechService();
-  speech.setEnabled(true);
+  const voiceCoach = createVoiceCoach({ enabled: true });
 
   let activeCategory = 'calma';
   let selectedTechnique = BREATHING_TECHNIQUES[0];
@@ -127,7 +126,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
       phaseLabel.textContent = PHASE_LABELS[phase.id];
       if (phase.id !== lastSpokenPhase) {
         lastSpokenPhase = phase.id;
-        speech.speak(PHASE_VOICE[phase.id]);
+        voiceCoach.announcePhase(PHASE_VOICE[phase.id]);
       }
     } else {
       phaseLabel.textContent = notice;
@@ -158,7 +157,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
       running = false;
       window.cancelAnimationFrame(animationFrame);
       notice = '¡Sesión completada! Pulsa Guardar sesión si quieres registrarla.';
-      speech.speak('Descansa. Sesión completada');
+      voiceCoach.announceFinish('Descansa. Sesión completada');
       renderTimer(targetSeconds);
       return;
     }
@@ -173,6 +172,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
     running = true;
     lastSpokenPhase = '';
     notice = '';
+    voiceCoach.unlockVoice({ silentSpeech: false });
     animationFrame = window.requestAnimationFrame(updateFrame);
     renderTimer();
   }
@@ -183,6 +183,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
     elapsedMilliseconds = getElapsedMilliseconds();
     running = false;
     window.cancelAnimationFrame(animationFrame);
+    voiceCoach.stop();
     notice = 'Respiración pausada';
     renderTimer();
   }
@@ -194,6 +195,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
     elapsedMilliseconds = 0;
     startedAt = 0;
     lastSpokenPhase = '';
+    voiceCoach.stop();
     notice = message;
     renderTimer(0);
   }
@@ -279,11 +281,8 @@ export function createBreathingFeature({ saveSession, runAction }) {
         else startTimer();
       }
       if (action === 'toggle-voice') {
-        speech.setEnabled(!speech.enabled);
-        if (voiceButton) {
-          voiceButton.textContent = speech.enabled ? '🔊 Voz activada' : '🔇 Silenciado';
-          voiceButton.setAttribute('aria-pressed', String(speech.enabled));
-        }
+        voiceCoach.toggleEnabled();
+        syncVoiceToggleButton(voiceButton, voiceCoach.enabled);
       }
       if (action === 'reset-timer') resetTimer();
       if (action === 'save-session') {
@@ -325,10 +324,20 @@ export function createBreathingFeature({ saveSession, runAction }) {
     renderTimer();
   }
 
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) pauseTimer();
+  });
+
   root.addEventListener('click', handleClick);
   Object.values(timingInputs).forEach((input) => input.addEventListener('change', handleTimingChange));
   if (targetInput) targetInput.addEventListener('change', () => renderTimer());
   selectTechnique(selectedTechnique);
 
-  return { render };
+  return {
+    render,
+    onHide() {
+      if (running) pauseTimer();
+      else voiceCoach.stop();
+    }
+  };
 }

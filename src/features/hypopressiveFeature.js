@@ -644,7 +644,7 @@ export function createHypopressiveFeature({
     else if (action === 'next-exercise') { resetPracticeState(false); exerciseIndex = (exerciseIndex + 1) % sequence.length; renderPractice(); }
     else if (action === 'toggle-voice') { voiceEnabled = !voiceEnabled; voiceCoach.setEnabled(voiceEnabled); if (!voiceEnabled) voiceInUse = false; renderPractice(); }
     else if (action === 'test-voice') { voiceCoach.testSound(); voiceInUse = true; }
-    else if (action === 'save-session') runAction(() => { saveSession({ seconds: Math.floor(elapsedPracticeMs / 1000), exercises: sequence.map((id) => getExercises().find((item) => item.id === id)?.nombre).filter(Boolean) }); elapsedPracticeMs = 0; if (typeof window.renderCurrentData === 'function') window.renderCurrentData(); renderPractice(); });
+    else if (action === 'save-session') runAction(() => { saveSession({ seconds: Math.floor(elapsedPracticeMs / 1000), exercises: sequence.map((id) => getExercises().find((item) => item.id === id)?.nombre).filter(Boolean) }); elapsedPracticeMs = 0; renderPractice(); });
     else if (action === 'load-week') {
       const week = HIPO_PLAN_8_SEMANAS.find((item) => item.sem === Number(button.dataset.week));
       if (week) { resetPracticeState(false); sequence = week.ejercicios.slice(); exerciseIndex = 0; activeTab = 'practica'; renderActiveTab(); }
@@ -732,10 +732,20 @@ export function createHypopressiveFeature({
   root.addEventListener('submit', handleSubmit);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', handleInput);
+  function stopEmbeddedVideos() {
+    content.querySelectorAll('[data-youtube-slot]').forEach((slot) => {
+      if (!slot.hidden) {
+        slot.replaceChildren();
+        slot.hidden = true;
+      }
+    });
+  }
+
   function pauseWhenHidden() {
     if (timer) pausePractice('Pausado al salir; reanuda cuando estés preparado.');
     else stopPracticeVoice();
     pauseIntervalWidget();
+    stopEmbeddedVideos();
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') pauseWhenHidden();
@@ -751,6 +761,7 @@ export function createHypopressiveFeature({
     render(nextDatabase) {
       database = nextDatabase ?? {};
       renderActiveTab();
-    }
+    },
+    onHide: pauseWhenHidden
   };
 }

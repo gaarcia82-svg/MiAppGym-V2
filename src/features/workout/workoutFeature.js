@@ -52,7 +52,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
 
   const stopwatchTicker = createIntervalTicker(() => {
     if (!workout) return;
-    workout.elapsedSeconds += 1;
+    workout.elapsedSeconds = Math.max(0, Math.floor((Date.now() - workout.startedAt) / 1000));
     stopwatch.textContent = formatWorkoutClock(workout.elapsedSeconds);
   });
   const countdownTicker = createIntervalTicker(tickCountdown, 250);
@@ -658,6 +658,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       throw new Error('Marca o completa al menos una serie antes de guardar el ejercicio.');
     }
     stopwatchTicker.stop();
+    workout.elapsedSeconds = Math.max(workout.elapsedSeconds, Math.floor((Date.now() - workout.startedAt) / 1000));
     stopTimerSpeech();
     countdownTicker.stop();
     rest = null;
@@ -719,6 +720,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       routineId,
       previousWorkout: getPreviousWorkout(data.database, routineId),
       name: routine.nombre || 'Entreno',
+      startedAt: Date.now(),
       elapsedSeconds: 0,
       exercises: (Array.isArray(routine.ejercicios) ? routine.ejercicios : []).flatMap((exercise) => {
         const timed = isTimedExercise(exercise);
@@ -755,6 +757,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     workout = {
       routineId: null,
       name: `${exercise.nombre || 'Ejercicio'} · ejercicio suelto`,
+      startedAt: Date.now(),
       elapsedSeconds: 0,
       solo: { exercise, mode: soloMode, bySide },
       exercises: createSoloExercises(exercise, soloMode, bySide)

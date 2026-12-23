@@ -574,6 +574,13 @@ export function createCoreFeature({
       renderQuiz();
       renderLibrary();
       renderVideos();
+    },
+    onHide() {
+      root.querySelectorAll('iframe').forEach((frame) => {
+        const container = frame.parentElement;
+        frame.remove();
+        if (container) container.hidden = true;
+      });
     }
   };
 }

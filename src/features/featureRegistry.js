@@ -105,6 +105,7 @@ import {
 } from '../services/openExerciseLibrary.js';
 import { createDictationService } from '../services/dictation.js';
 import { createActionRunner } from '../ui/actionRunner.js';
+import { getActiveScreen, onScreenChange } from '../ui/navigation.js';
 import { showToast } from '../ui/toast.js';
 import {
   deleteWodAttempt,
@@ -168,7 +169,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
       saveCompletedWorkout({
         routineId: null,
         session: {
-          id: Date.now(),
+          id: globalThis.crypto?.randomUUID?.() || `pill-${Date.now()}-${Math.random().toString(36).slice(2)}`,
           fecha: date,
           hora: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
           disciplina: 'Píldora Rápida',
@@ -182,6 +183,8 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
           notas: seconds ? `${seconds} segundos durante un descanso activo.` : `${repetitions} repeticiones durante un descanso activo.`
         }
       });
+      const database = loadDatabase();
+      renderDashboardFeature({ database, trainingData: loadTrainingData(database) });
       showToast('✓ Píldora registrada');
     }
   });
@@ -438,37 +441,72 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     reportFeature.render(database);
   }
 
-  const renderers = [
-    renderDashboardFeature,
-    renderCatalogFeature,
-    renderRoutinesFeature,
-    renderAgendaFeature,
-    renderDiaryFeature,
-    renderShiftsFeature,
-    renderIntimateFeature,
-    renderMindNavigationFeature,
-    renderBreathingFeature,
-    renderCalisteniaFeature,
-    renderApneaFeature,
-    renderBjjFeature,
-    renderHypopressiveFeature,
-    renderFasciaFeature,
-    renderCoreFeature,
-    renderWodsFeature,
-    renderAnatomyFeature,
-    renderYogaFeature,
-    renderStudyFeature,
-    renderReportFeature
-  ];
+  const screenRenderers = {
+    inicio: [renderDashboardFeature],
+    ejercicios: [renderCatalogFeature],
+    rutinas: [renderRoutinesFeature],
+    agenda: [renderAgendaFeature, renderDiaryFeature, renderShiftsFeature, renderIntimateFeature],
+    mente: [
+      renderMindNavigationFeature,
+      renderBreathingFeature,
+      renderApneaFeature,
+      renderHypopressiveFeature,
+      renderFasciaFeature,
+      renderAnatomyFeature,
+      renderYogaFeature,
+      renderStudyFeature
+    ],
+    calistenia: [renderCalisteniaFeature],
+    bjj: [renderBjjFeature],
+    core: [renderCoreFeature],
+    wods: [renderWodsFeature],
+    informe: [renderReportFeature]
+  };
+
+  const screenHideHandlers = {
+    mente: [() => breathingFeature.onHide?.(), () => hypopressiveFeature.onHide?.()],
+    core: [() => coreTrainingFeature.onHide?.(), () => coreFeature.onHide?.()],
+    wods: [() => wodsFeature.onHide?.()]
+  };
+
+  let latestContext = null;
+  const dirtyScreens = new Set(Object.keys(screenRenderers));
+
+  /** Ejecuta los renderizadores de una pantalla aislando errores por módulo. */
+  function renderScreen(screenId) {
+    if (!latestContext) return;
+    const list = screenRenderers[screenId];
+    if (!list) return;
+    dirtyScreens.delete(screenId);
+    list.forEach((renderFeature) => {
+      try {
+        renderFeature(latestContext);
+      } catch (error) {
+        reportError(error);
+      }
+    });
+  }
+
+  onScreenChange(({ previous, current }) => {
+    if (previous && previous !== current) {
+      screenHideHandlers[previous]?.forEach((handler) => {
+        try { handler(); } catch { /* limpieza defensiva */ }
+      });
+    }
+    if (dirtyScreens.has(current)) {
+      renderScreen(current);
+    }
+  });
 
   return {
-    /** Renderiza todos los módulos con una única fotografía de la base local. */
+    /** Actualiza la fotografía de la base y renderiza solo la pantalla activa (el resto se pinta al entrar). */
     render(database) {
-      const context = {
+      latestContext = {
         database,
         trainingData: loadTrainingData(database)
       };
-      renderers.forEach((renderFeature) => renderFeature(context));
+      Object.keys(screenRenderers).forEach((screenId) => dirtyScreens.add(screenId));
+      renderScreen(getActiveScreen());
     }
   };
 }

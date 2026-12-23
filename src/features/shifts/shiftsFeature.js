@@ -51,7 +51,8 @@ export function createShiftsFeature({ saveOverride, saveCycle, addAnnotation, de
   const modeButtons = [...root.querySelectorAll('[data-shift-mode]')];
   const now = new Date();
   let currentData = null;
-  let selectedDate = toLocalISODate(now);
+  let lastTodayISO = toLocalISODate(now);
+  let selectedDate = lastTodayISO;
   let cursor = new Date(now.getFullYear(), now.getMonth(), 1);
   let mode = 'month';
 
@@ -266,6 +267,20 @@ export function createShiftsFeature({ saveOverride, saveCycle, addAnnotation, de
   overrideSelect.addEventListener('change', handleOverrideChange);
   annotationForm.addEventListener('submit', handleAnnotationSubmit);
   cycleForm.addEventListener('submit', handleCycleSubmit);
+
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) return;
+    const currentNow = new Date();
+    const todayISO = toLocalISODate(currentNow);
+    if (todayISO !== lastTodayISO) {
+      if (selectedDate === lastTodayISO) {
+        selectedDate = todayISO;
+        cursor = new Date(currentNow.getFullYear(), currentNow.getMonth(), 1);
+      }
+      lastTodayISO = todayISO;
+      if (currentData) render();
+    }
+  });
 
   return { render };
 }

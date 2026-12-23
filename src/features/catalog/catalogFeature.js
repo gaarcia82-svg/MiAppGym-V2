@@ -29,6 +29,10 @@ export function createCatalogFeature({
   const exerciseFilter = document.getElementById('catalog-muscle-filter');
   const exerciseDialog = document.getElementById('exercise-dialog');
   const exerciseForm = document.getElementById('exercise-form');
+  const renameGroupDialog = document.getElementById('catalog-rename-group-dialog');
+  const renameGroupForm = document.getElementById('catalog-rename-group-form');
+  const renameGroupInput = document.getElementById('catalog-rename-group-input');
+  let renamingGroupIndex = -1;
   let activeTab = 'exercises';
   let publicExercises = [];
   let publicResultsLoaded = false;
@@ -497,13 +501,12 @@ export function createCatalogFeature({
     input.value = '';
   }
 
-  function renameGroup(index) {
+  function applyGroupRename(index, rawName) {
     const data = getTrainingData();
     const current = data.groups[index];
     if (current === undefined) return;
-    const answer = window.prompt('Nuevo nombre para el grupo muscular:', current);
-    if (answer === null || !answer.trim() || answer.trim() === current) return;
-    const name = answer.trim();
+    const name = String(rawName ?? '').trim();
+    if (!name || name === current) return;
     if (data.groups.some((group, i) => i !== index && normalizeText(group) === normalizeText(name))) {
       throw new Error('Ese grupo muscular ya existe.');
     }
@@ -522,6 +525,22 @@ export function createCatalogFeature({
         : routine.ejercicios
     }));
     saveTrainingData({ ...data, groups, exercises, routines });
+  }
+
+  function renameGroup(index) {
+    const data = getTrainingData();
+    const current = data.groups[index];
+    if (current === undefined) return;
+    if (renameGroupDialog && renameGroupInput && typeof renameGroupDialog.showModal === 'function') {
+      renamingGroupIndex = index;
+      renameGroupInput.value = current;
+      renameGroupDialog.showModal();
+      renameGroupInput.focus();
+      renameGroupInput.select?.();
+      return;
+    }
+    const answer = window.prompt('Nuevo nombre para el grupo muscular:', current);
+    if (answer !== null) applyGroupRename(index, answer);
   }
 
   function deleteGroup(index) {
@@ -614,6 +633,20 @@ export function createCatalogFeature({
     runAction(addGroup);
   });
   exerciseForm.addEventListener('submit', (event) => runAction(() => handleExerciseSubmit(event)));
+  renameGroupDialog?.addEventListener('click', (event) => {
+    if (event.target instanceof Element && event.target.closest('[data-catalog-action="close-rename-group"]')) {
+      renameGroupDialog.close();
+    }
+  });
+  renameGroupForm?.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runAction(() => {
+      if (renamingGroupIndex < 0) return;
+      applyGroupRename(renamingGroupIndex, renameGroupInput.value);
+      renamingGroupIndex = -1;
+      renameGroupDialog.close();
+    });
+  });
   renderOpenLibraryMuscles();
 
   return {

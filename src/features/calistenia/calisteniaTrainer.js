@@ -1,5 +1,5 @@
 import { createIntervalTicker } from '../../services/intervalTicker.js';
-import { createSoundCueService } from '../../services/speech.js';
+import { createVoiceCoach } from '../../services/voiceCoach.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 
@@ -7,7 +7,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
   const panel = createElement('section', 'card calistenia-trainer');
   panel.hidden = true;
   root.insertBefore(panel, root.querySelector('[data-calistenia-panel]'));
-  const sound = createSoundCueService();
+  const voiceCoach = createVoiceCoach();
   let session = null;
   let timer = null;
   let activeTab = 'park';
@@ -23,11 +23,21 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
     const display = panel.querySelector('[data-trainer-clock]');
     if (display) display.textContent = `${timer.kind === 'rest' ? 'Descanso' : 'Ejercicio'}${timer.paused ? ' pausado' : ''}: ${clock(seconds)}`;
     if (seconds === 0 && !timer.paused) {
-      if (timer.kind === 'work') session.ejercicios[timer.stepIndex].series[timer.setIndex].completada = true;
+      const wasRest = timer.kind === 'rest';
+      if (!wasRest) session.ejercicios[timer.stepIndex].series[timer.setIndex].completada = true;
       timer = null;
       ticker.stop();
-      sound.beep('finish');
+      voiceCoach.announceFinish(wasRest ? 'Descanso terminado' : 'Tiempo terminado');
       render();
+    } else if (!timer.paused && seconds > 0) {
+      voiceCoach.onTimerTick({
+        durationSeconds: timer.durationSeconds,
+        remainingSeconds: seconds,
+        enableMotivation: true,
+        countdownFrom: 10,
+        minCountdownDuration: 10,
+        excludeInitialSecond: true
+      });
     }
   }
 
@@ -40,11 +50,13 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
     timer.remainingMs = Math.max(0, timer.deadline - performance.now());
     timer.paused = true;
     ticker.stop();
+    voiceCoach.stop();
     render();
   }
 
   function clearTimer() {
     ticker.stop();
+    voiceCoach.stop();
     timer = null;
   }
 
@@ -140,6 +152,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
       if (timer.paused) {
         timer.paused = false;
         timer.deadline = performance.now() + timer.remainingMs;
+        voiceCoach.unlockVoice({ silentSpeech: true });
         ticker.start();
       } else {
         pauseTimer();
@@ -147,7 +160,9 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
     } else {
       if (timer) throw new Error('Cancela o termina el reloj actual antes de iniciar otro.');
       const seconds = kind === 'rest' ? session.descansoSeg : session.ejercicios[session.index].series[setIndex].segundos;
-      timer = { kind, stepIndex: session.index, setIndex, remainingMs: seconds * 1000, deadline: performance.now() + seconds * 1000, paused: false };
+      voiceCoach.unlockVoice({ silentSpeech: true });
+      voiceCoach.resetTimerCues();
+      timer = { kind, stepIndex: session.index, setIndex, durationSeconds: seconds, remainingMs: seconds * 1000, deadline: performance.now() + seconds * 1000, paused: false };
       ticker.start();
     }
     render();

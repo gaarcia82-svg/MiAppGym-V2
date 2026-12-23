@@ -56,7 +56,8 @@ export function createAgendaFeature({
   const shiftsPanel = document.getElementById('turnos-panel');
   const intimatePanel = document.getElementById('intimate-panel');
   const now = new Date();
-  let selectedDate = toLocalISODate(now);
+  let lastTodayISO = toLocalISODate(now);
+  let selectedDate = lastTodayISO;
   let monthDate = new Date(now.getFullYear(), now.getMonth(), 1);
   let currentDatabase = null;
   let activeTab = 'agenda';
@@ -535,6 +536,20 @@ export function createAgendaFeature({
     event.stopPropagation();
     suppressCalendarClick = false;
   }, true);
+
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) return;
+    const currentNow = new Date();
+    const todayISO = toLocalISODate(currentNow);
+    if (todayISO !== lastTodayISO) {
+      if (selectedDate === lastTodayISO) {
+        selectedDate = todayISO;
+        monthDate = new Date(currentNow.getFullYear(), currentNow.getMonth(), 1);
+      }
+      lastTodayISO = todayISO;
+      if (currentDatabase) render();
+    }
+  });
 
   return { render, select: selectTab };
 }

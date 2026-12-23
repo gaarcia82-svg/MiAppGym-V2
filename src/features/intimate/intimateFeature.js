@@ -60,7 +60,8 @@ export function createIntimateFeature({
   const customReasonField = document.getElementById('intimate-custom-reason-field');
   const now = new Date();
   let currentDatabase = null;
-  let selectedDate = toLocalISODate(now);
+  let lastTodayISO = toLocalISODate(now);
+  let selectedDate = lastTodayISO;
   let monthCursor = new Date(now.getFullYear(), now.getMonth(), 1);
   let period = 'mes';
 
@@ -343,6 +344,20 @@ export function createIntimateFeature({
   rangeStart.addEventListener('change', handleRangeChange);
   rangeEnd.addEventListener('change', handleRangeChange);
   handleEntryTypeChange();
+
+  document.addEventListener?.('visibilitychange', () => {
+    if (document.hidden) return;
+    const currentNow = new Date();
+    const todayISO = toLocalISODate(currentNow);
+    if (todayISO !== lastTodayISO) {
+      if (selectedDate === lastTodayISO) {
+        selectedDate = todayISO;
+        monthCursor = new Date(currentNow.getFullYear(), currentNow.getMonth(), 1);
+      }
+      lastTodayISO = todayISO;
+      if (currentDatabase) render();
+    }
+  });
 
   return { render };
 }

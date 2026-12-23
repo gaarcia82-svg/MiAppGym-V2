@@ -40,7 +40,7 @@ function parseDatabase(value) {
   return value;
 }
 
-export async function pullSharedDatabase(accessCode) {
+export async function pullSharedDatabaseWithMeta(accessCode) {
   const response = await fetch(getDatabaseUrl(accessCode, true), {
     cache: 'no-store',
     headers: { 'X-Firebase-ETag': 'true' }
@@ -48,31 +48,45 @@ export async function pullSharedDatabase(accessCode) {
   if (!response.ok) {
     throw new Error(`Firebase no permitió leer los datos (${response.status}).`);
   }
-  return parseDatabase(await response.json());
+  return {
+    database: parseDatabase(await response.json()),
+    etag: response.headers.get('ETag') || null
+  };
 }
 
-export async function pushSharedDatabase(accessCode, database, expectedRemoteTimestamp = 0) {
+export async function pullSharedDatabase(accessCode) {
+  const { database } = await pullSharedDatabaseWithMeta(accessCode);
+  return database;
+}
+
+export async function pushSharedDatabaseWithMeta(
+  accessCode,
+  database,
+  { expectedRemoteTimestamp = 0, expectedEtag = null, force = false } = {}
+) {
   if (!isDatabase(database)) {
     throw new TypeError('Solo se puede sincronizar una base de datos válida.');
   }
 
-  // Read the latest revision and use Firebase's conditional write. The
-  // timestamp check catches stale clients; If-Match closes the read/write race.
-  const currentResponse = await fetch(getDatabaseUrl(accessCode, true), {
-    cache: 'no-store',
-    headers: { 'X-Firebase-ETag': 'true' }
-  });
-  if (!currentResponse.ok) {
-    throw new Error(`Firebase no permitió comprobar la revisión (${currentResponse.status}).`);
-  }
-  const currentDatabase = parseDatabase(await currentResponse.json());
-  const currentTimestamp = Number(currentDatabase?._ultimaActualizacion) || 0;
-  if (currentTimestamp !== expectedRemoteTimestamp) {
-    throw new SharedSyncConflictError();
-  }
-  const etag = currentResponse.headers.get('ETag');
+  let etag = expectedEtag;
   if (!etag) {
-    throw new Error('Firebase no devolvió una revisión segura; se canceló la escritura.');
+    // Only fetch current revision when we do not already have a verified ETag in memory.
+    const currentResponse = await fetch(getDatabaseUrl(accessCode, true), {
+      cache: 'no-store',
+      headers: { 'X-Firebase-ETag': 'true' }
+    });
+    if (!currentResponse.ok) {
+      throw new Error(`Firebase no permitió comprobar la revisión (${currentResponse.status}).`);
+    }
+    const currentDatabase = parseDatabase(await currentResponse.json());
+    const currentTimestamp = Number(currentDatabase?._ultimaActualizacion) || 0;
+    if (!force && currentTimestamp !== expectedRemoteTimestamp) {
+      throw new SharedSyncConflictError();
+    }
+    etag = currentResponse.headers.get('ETag');
+    if (!etag) {
+      throw new Error('Firebase no devolvió una revisión segura; se canceló la escritura.');
+    }
   }
 
   const timestamp = Math.max(
@@ -86,7 +100,11 @@ export async function pushSharedDatabase(accessCode, database, expectedRemoteTim
   };
   const response = await fetch(getDatabaseUrl(accessCode), {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'If-Match': etag },
+    headers: {
+      'Content-Type': 'application/json',
+      'X-Firebase-ETag': 'true',
+      'If-Match': etag
+    },
     body: JSON.stringify(payload)
   });
   if (response.status === 412) throw new SharedSyncConflictError();
@@ -95,6 +113,16 @@ export async function pushSharedDatabase(accessCode, database, expectedRemoteTim
   }
   const saved = parseDatabase(await response.json());
   if (!saved) throw new Error('Firebase respondió sin la copia guardada.');
+  return {
+    database: saved,
+    etag: response.headers.get('ETag') || null
+  };
+}
+
+export async function pushSharedDatabase(accessCode, database, expectedRemoteTimestamp = 0) {
+  const { database: saved } = await pushSharedDatabaseWithMeta(accessCode, database, {
+    expectedRemoteTimestamp
+  });
   return saved;
 }
 

@@ -8,6 +8,8 @@ const EXERCISE_GIFS_URL = 'https://cdn.jsdelivr.net/gh/JahelCuadrado/ExerciseGym
 const FREE_EXERCISE_API_URL = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/dist/exercises.json';
 const FREE_EXERCISE_IMAGE_URL = 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/';
 const MAX_OPEN_EXERCISE_IMAGE_BYTES = 350000;
+const DEFAULT_FETCH_TIMEOUT_MS = 12000;
+let cachedFreeExerciseCatalog = null;
 
 const FALLBACK_MUSCLE_ALIASES = {
   abs: ['abdominal', 'abs'],
@@ -95,9 +97,27 @@ function readExerciseArray(payload) {
   return exercises;
 }
 
+async function fetchWithTimeout(fetchImpl, url, timeoutMs = DEFAULT_FETCH_TIMEOUT_MS) {
+  if (typeof AbortController !== 'function') {
+    return fetchImpl(url);
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetchImpl(url, { signal: controller.signal });
+  } catch (error) {
+    if (error?.name === 'AbortError') {
+      throw new Error('Tiempo de espera agotado al conectar con el repositorio.');
+    }
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Descarga un JSON remoto y notifica errores HTTP con el nombre de su origen. */
 async function fetchJson(fetchImpl, url, provider) {
-  const response = await fetchImpl(url);
+  const response = await fetchWithTimeout(fetchImpl, url);
   if (!response.ok) {
     throw new Error(`${provider} respondió con el estado ${response.status}.`);
   }
@@ -112,7 +132,7 @@ export async function downloadOpenExerciseImage(imageUrl, fetchImpl = globalThis
     throw new Error('Este navegador no permite descargar la imagen externa.');
   }
 
-  const response = await fetchImpl(url);
+  const response = await fetchWithTimeout(fetchImpl, url);
   if (!response.ok) {
     throw new Error(`El servidor de imágenes respondió con el estado ${response.status}.`);
   }
@@ -162,8 +182,12 @@ export async function searchOpenExerciseLibrary(muscleId, fetchImpl = globalThis
     };
   } catch (primaryError) {
     try {
-      const payload = await fetchJson(fetchImpl, FREE_EXERCISE_API_URL, 'Free Exercise DB');
+      const useCache = fetchImpl === globalThis.fetch;
+      const payload = (useCache && cachedFreeExerciseCatalog)
+        ? cachedFreeExerciseCatalog
+        : await fetchJson(fetchImpl, FREE_EXERCISE_API_URL, 'Free Exercise DB');
       const entries = readExerciseArray(payload);
+      if (useCache) cachedFreeExerciseCatalog = entries;
       const aliases = FALLBACK_MUSCLE_ALIASES[muscleId] ?? [];
       const filtered = muscleId === 'ALL'
         ? entries

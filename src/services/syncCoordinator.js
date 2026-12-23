@@ -2,23 +2,67 @@ function snapshot(database) {
   return JSON.stringify(database);
 }
 
-function sameContent(left, right) {
-  if (!left || !right) return left === right;
-  const normalize = (database) => {
-    const copy = { ...database };
-    delete copy._ultimaActualizacion;
-    delete copy._syncOrigin;
-    const sortKeys = (value) => {
-      if (Array.isArray(value)) return value.map(sortKeys);
-      if (!value || typeof value !== 'object') return value;
-      return Object.keys(value).sort().reduce((result, key) => {
-        result[key] = sortKeys(value[key]);
-        return result;
-      }, {});
-    };
-    return JSON.stringify(sortKeys(copy));
+/** Genera una clave canónica del contenido real ignorando metadatos de sincronización. */
+export function getDatabaseContentKey(database) {
+  if (!database) return null;
+  const copy = { ...database };
+  delete copy._ultimaActualizacion;
+  delete copy._syncOrigin;
+  const sortKeys = (value) => {
+    if (Array.isArray(value)) return value.map(sortKeys);
+    if (!value || typeof value !== 'object') return value;
+    return Object.keys(value).sort().reduce((result, key) => {
+      result[key] = sortKeys(value[key]);
+      return result;
+    }, {});
   };
-  return normalize(left) === normalize(right);
+  return JSON.stringify(sortKeys(copy));
+}
+
+export function sameDatabaseContent(left, right) {
+  if (!left || !right) return left === right;
+  return getDatabaseContentKey(left) === getDatabaseContentKey(right);
+}
+
+/** Resume cuántos registros reales contiene una base para ayudar a decidir conflictos o restauraciones. */
+export function describeDatabaseSummary(database) {
+  if (!database || typeof database !== 'object') {
+    return {
+      sessions: 0,
+      routines: 0,
+      exercises: 0,
+      agenda: 0,
+      notes: 0,
+      diary: 0,
+      total: 0,
+      text: 'Vacía (sin datos guardados)'
+    };
+  }
+  const sessions = Array.isArray(database.sesiones) ? database.sesiones.length : 0;
+  const routines = Array.isArray(database.rutinas) ? database.rutinas.length : 0;
+  const exercises = Array.isArray(database.catalogoEjercicios) ? database.catalogoEjercicios.length : 0;
+  const agenda = Array.isArray(database.agenda) ? database.agenda.length : 0;
+  const notes = (Array.isArray(database.agendaNotas) ? database.agendaNotas.length : 0)
+    + (Array.isArray(database.agendaCuaderno) ? database.agendaCuaderno.length : 0);
+  const diary = Array.isArray(database.diario) ? database.diario.length : 0;
+  const parts = [];
+  if (sessions) parts.push(`${sessions} sesiones`);
+  if (routines) parts.push(`${routines} rutinas`);
+  if (exercises) parts.push(`${exercises} ejercicios`);
+  if (agenda) parts.push(`${agenda} tareas/citas`);
+  if (notes) parts.push(`${notes} notas/hojas`);
+  if (diary) parts.push(`${diary} diario`);
+  const total = sessions + routines + exercises + agenda + notes + diary;
+  return {
+    sessions,
+    routines,
+    exercises,
+    agenda,
+    notes,
+    diary,
+    total,
+    text: parts.length ? parts.join(' · ') : 'Vacía (sin registros principales)'
+  };
 }
 
 export function selectInitialSyncAction(
@@ -35,7 +79,7 @@ export function selectInitialSyncAction(
   }
   if (!remote) return local ? 'upload' : 'empty';
   if (!local) return 'download';
-  if (sameContent(remote, local)) return 'download';
+  if (sameDatabaseContent(remote, local)) return 'download';
   // Timestamps and per-browser flags cannot prove which divergent copy is safe
   // to replace. Require an explicit user decision instead of last-write-wins.
   return 'conflict';

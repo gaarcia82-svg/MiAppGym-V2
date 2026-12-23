@@ -15,7 +15,7 @@ export function addDiaryEntry({ health, positives, improvement }) {
   const database = loadDatabase() ?? {};
   const diary = readDiaryEntries(database);
   const entry = {
-    id: Date.now(),
+    id: globalThis.crypto?.randomUUID?.() || `diary-${Date.now()}-${Math.random().toString(36).slice(2)}`,
     fecha: toLocalISODate(new Date()),
     salud: String(healthValue),
     buenas: String(positives ?? '').trim(),

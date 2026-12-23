@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   applyRemoteIfUnchanged,
+  describeDatabaseSummary,
   reconcileAccountData,
   selectInitialSyncAction,
   shouldAutoPushLocal
@@ -224,21 +225,37 @@ test('auto-upload is only allowed after account reconciliation succeeds', () => 
 test('requires conflict resolution when first connecting divergent local and shared copies', () => {
   assert.equal(
     selectInitialSyncAction(
-      { _ultimaActualizacion: 20 },
-      { _ultimaActualizacion: 10 },
+      { sesiones: [{ id: 'nube' }], _ultimaActualizacion: 20 },
+      { sesiones: [{ id: 'local' }], _ultimaActualizacion: 10 },
       false
     ),
     'conflict'
   );
 });
 
-test('does not use timestamps alone to overwrite divergent copies', () => {
+test('does not use timestamps alone to overwrite divergent copies and downloads identical content', () => {
   assert.equal(
     selectInitialSyncAction(
-      { _ultimaActualizacion: 20 },
-      { _ultimaActualizacion: 10 },
+      { rutinas: [{ id: 'r1' }], _ultimaActualizacion: 20 },
+      { rutinas: [{ id: 'r2' }], _ultimaActualizacion: 10 },
       false
     ),
     'conflict'
   );
+  assert.equal(
+    selectInitialSyncAction(
+      { rutinas: [{ id: 'r1' }], _ultimaActualizacion: 20 },
+      { rutinas: [{ id: 'r1' }], _ultimaActualizacion: 10 },
+      false
+    ),
+    'download'
+  );
+  const summary = describeDatabaseSummary({
+    sesiones: [{ id: 1 }, { id: 2 }],
+    rutinas: [{ id: 'r1' }],
+    agenda: [{ id: 'a1' }]
+  });
+  assert.equal(summary.sessions, 2);
+  assert.equal(summary.routines, 1);
+  assert.match(summary.text, /2 sesiones · 1 rutinas · 1 tareas\/citas/);
 });

@@ -62,6 +62,41 @@
     </form>
   </dialog>
 
+  <dialog id="sync-conflict-dialog" class="editor-dialog" aria-labelledby="sync-conflict-title">
+    <h2 id="sync-conflict-title">Conflicto de sincronización</h2>
+    <p class="muted">Hay datos distintos en este dispositivo y en la nube. Elige qué copia quieres conservar (se descargará una copia de seguridad local antes de reemplazar nada).</p>
+    <div id="sync-conflict-summary" class="list-stack mt-1"></div>
+    <form method="dialog" class="list-stack mt-1">
+      <button class="btn-primary-full" value="upload-local">⬆ Subir copia de este dispositivo a la nube</button>
+      <button class="btn-outline-full" value="use-remote">⬇ Usar la copia de la nube</button>
+      <button class="btn-ghost-sm" value="cancel">Cancelar y seguir en modo local</button>
+    </form>
+  </dialog>
+
+  <dialog id="restore-backup-dialog" class="editor-dialog" aria-labelledby="restore-backup-title">
+    <h2 id="restore-backup-title">Confirmar restauración</h2>
+    <div id="restore-backup-details" class="list-stack"></div>
+    <form method="dialog" class="btn-row-2 mt-1">
+      <button class="btn-outline-full" value="cancel">Cancelar</button>
+      <button class="btn-primary-full" value="confirm">Restaurar copia</button>
+    </form>
+  </dialog>
+
+  <dialog id="catalog-rename-group-dialog" class="editor-dialog" aria-labelledby="catalog-rename-group-title">
+    <form id="catalog-rename-group-form">
+      <div class="flex-between">
+        <h2 id="catalog-rename-group-title">Renombrar grupo muscular</h2>
+        <button class="btn-ghost-sm" type="button" data-catalog-action="close-rename-group">Cerrar ✕</button>
+      </div>
+      <label for="catalog-rename-group-input">Nuevo nombre</label>
+      <input id="catalog-rename-group-input" type="text" maxlength="60" required>
+      <div class="btn-row-2 mt-1">
+        <button class="btn-outline-full" type="button" data-catalog-action="close-rename-group">Cancelar</button>
+        <button class="btn-primary-full" type="submit">Guardar nombre</button>
+      </div>
+    </form>
+  </dialog>
+
   <p id="app-feedback" class="app-feedback" role="alert" hidden></p>
   <p id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></p>
 
