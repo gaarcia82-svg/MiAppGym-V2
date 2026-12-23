@@ -346,7 +346,7 @@ export function createRoutinesFeature({ getTrainingData, saveTrainingData, start
       .find((item) => normalizeText(item.nombre) === nameKey);
     const timed = isTimedExercise(exercise);
     draftExercises.push({
-      source: null,
+      source: { catalogExerciseId: exercise.id },
       nombre: exercise.nombre,
       musculo: exercise.musculo || data.groups[0] || 'General',
       modo: isUnilateralExercise(exercise) ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
