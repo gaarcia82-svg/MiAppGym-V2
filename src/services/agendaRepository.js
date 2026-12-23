@@ -3,6 +3,7 @@
  */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import { toLocalISODate } from '../domain/date.js';
+import { agendaOccurrenceDate } from '../domain/agenda.js';
 
 const categories = new Set(['Entreno', 'Estudio', 'Familia', 'Salud']);
 
@@ -21,7 +22,7 @@ function readAgenda(database) {
 }
 
 /** Añade una cita o tarea al principio de la agenda para el día elegido. */
-export function addAgendaReminder({ date, time, category, text, note }) {
+export function addAgendaReminder({ date, time, category, text, note, type, repeatAnnually = false }) {
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
     throw new Error('Selecciona una fecha válida para la cita.');
   }
@@ -36,6 +37,10 @@ export function addAgendaReminder({ date, time, category, text, note }) {
     throw new Error('La hora de la cita no es válida.');
   }
   if (!categories.has(category)) throw new Error('Selecciona una categoría válida.');
+  if (type !== undefined && !['tarea', 'cita'].includes(type)) throw new Error('Selecciona un tipo de entrada válido.');
+  if (typeof repeatAnnually !== 'boolean' || (repeatAnnually && type !== 'cita')) {
+    throw new Error('Solo las citas pueden repetirse cada año.');
+  }
 
   const database = loadDatabase() ?? {};
   const agenda = readAgenda(database);
@@ -48,21 +53,63 @@ export function addAgendaReminder({ date, time, category, text, note }) {
     nota: String(note || '').trim().slice(0, 500),
     hecho: false
   };
+  if (type) record.tipo = type;
+  if (repeatAnnually) record.recurrencia = 'anual';
   saveDatabase({ ...database, agenda: [record, ...agenda] });
   return record;
 }
 
 /** Invierte el estado de una tarea existente sin reemplazar sus demás campos. */
-export function toggleAgendaReminder(index) {
+export function toggleAgendaReminder(index, occurrenceDate) {
   const database = loadDatabase() ?? {};
   const agenda = readAgenda(database);
   if (!Number.isInteger(index) || index < 0 || index >= agenda.length) {
     throw new Error('La tarea seleccionada ya no está disponible.');
   }
-  const updated = agenda.map((record, currentIndex) => (
-    currentIndex === index ? { ...record, hecho: !record.hecho } : record
-  ));
+  const record = agenda[index];
+  let replacement;
+  if (record.recurrencia === 'anual') {
+    if (typeof occurrenceDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(occurrenceDate)
+      || agendaOccurrenceDate(record, Number(occurrenceDate.slice(0, 4))) !== occurrenceDate) {
+      throw new Error('La fecha de esta cita periódica no es válida.');
+    }
+    const completedDates = record.fechasHechas ?? {};
+    if (!completedDates || typeof completedDates !== 'object' || Array.isArray(completedDates)) {
+      throw new Error('Las fechas completadas de la cita no son válidas.');
+    }
+    replacement = { ...record, fechasHechas: { ...completedDates, [occurrenceDate]: !completedDates[occurrenceDate] } };
+  } else {
+    replacement = { ...record, hecho: !record.hecho };
+  }
+  const updated = agenda.map((item, currentIndex) => currentIndex === index ? replacement : item);
   saveDatabase({ ...database, agenda: updated });
+}
+
+/** Guarda notas libres separadas de las tareas y citas. */
+export function addAgendaNote(date, text) {
+  const [year, month, day] = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? date.split('-').map(Number) : [];
+  if (!year || toLocalISODate(new Date(year, month - 1, day)) !== date) {
+    throw new Error('Selecciona una fecha válida para la nota.');
+  }
+  if (typeof text !== 'string' || !text.trim() || text.trim().length > 2000) {
+    throw new Error('Escribe una nota de hasta 2000 caracteres.');
+  }
+  const database = loadDatabase() ?? {};
+  const notes = database.agendaNotas ?? [];
+  if (!Array.isArray(notes)) throw new Error('Las notas de agenda no contienen una lista válida.');
+  const record = { fecha: date, texto: text.trim() };
+  saveDatabase({ ...database, agendaNotas: [record, ...notes] });
+  return record;
+}
+
+export function deleteAgendaNote(index) {
+  const database = loadDatabase() ?? {};
+  const notes = database.agendaNotas ?? [];
+  if (!Array.isArray(notes) || !Number.isInteger(index) || index < 0 || index >= notes.length) {
+    throw new Error('La nota seleccionada ya no está disponible.');
+  }
+  saveDatabase({ ...database, agendaNotas: notes.filter((_, currentIndex) => currentIndex !== index) });
 }
 
 /** Elimina una tarea concreta de la agenda después de validar su posición. */

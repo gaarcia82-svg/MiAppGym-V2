@@ -243,13 +243,18 @@ test('conecta voiceCoach en Píldora en descanso (modo por tiempo) y cancela al 
   const docListeners = {};
   const dialogListeners = {};
   class FakeEl {
-    constructor(action = '') {
-      this.dataset = action ? { action } : {};
+    constructor(action = '', extra = {}) {
+      this.dataset = action ? { action, ...extra } : { ...extra };
       this.textContent = '';
       this.disabled = false;
       this.hidden = false;
       this.value = '';
+      this.checked = false;
+      this.children = [];
+      this.classList = { toggle() {} };
     }
+    append(...nodes) { this.children.push(...nodes); }
+    replaceChildren(...nodes) { this.children = [...nodes]; }
     closest() { return this; }
     setAttribute() {}
     addEventListener() {}
@@ -257,12 +262,12 @@ test('conecta voiceCoach en Píldora en descanso (modo por tiempo) y cancela al 
   }
   const toggleBtn = new FakeEl('toggle-pill-timer');
   const voiceBtn = new FakeEl('toggle-pill-voice');
+  const timedModeBtn = new FakeEl('set-pill-mode', { mode: 'timed' });
   const secondsInput = new FakeEl();
   secondsInput.value = '40';
-  const modeInput = new FakeEl();
-  modeInput.value = '1';
   const dialog = {
     querySelector: (sel) => (sel.includes('toggle-pill-timer') ? toggleBtn : sel.includes('toggle-pill-voice') ? voiceBtn : null),
+    querySelectorAll: (sel) => (sel.includes('set-pill-mode') ? [new FakeEl('set-pill-mode', { mode: 'reps' }), timedModeBtn] : []),
     addEventListener: (type, fn) => { dialogListeners[type] = fn; },
     showModal() {},
     close() { dialogListeners.close?.(); }
@@ -270,16 +275,19 @@ test('conecta voiceCoach en Píldora en descanso (modo por tiempo) y cancela al 
   const elements = {
     'pill-dialog': dialog,
     'pill-form': new FakeEl(),
+    'pill-exercise-search': new FakeEl(),
+    'pill-exercise-select': new FakeEl(),
     'pill-name': new FakeEl(),
     'pill-reps': new FakeEl(),
     'pill-minutes': new FakeEl(),
-    'pill-mode': modeInput,
-    'pill-mode-label': new FakeEl(),
+    'pill-bilateral': new FakeEl(),
     'pill-reps-fields': new FakeEl(),
     'pill-timer-fields': new FakeEl(),
     'pill-seconds': secondsInput,
     'pill-clock': new FakeEl(),
-    'pill-timer-status': new FakeEl()
+    'pill-timer-status': new FakeEl(),
+    'pill-progress': new FakeEl(),
+    'pill-submit': new FakeEl()
   };
 
   let fakeNow = 10000;
@@ -288,6 +296,8 @@ test('conecta voiceCoach en Píldora en descanso (modo por tiempo) y cancela al 
   globalThis.Element = FakeEl;
   globalThis.SpeechSynthesisUtterance = fake.host.SpeechSynthesisUtterance;
   globalThis.document = {
+    hidden: false,
+    createElement: () => new FakeEl(),
     getElementById: (id) => elements[id],
     addEventListener: (type, fn) => { docListeners[type] = fn; }
   };
@@ -298,9 +308,10 @@ test('conecta voiceCoach en Píldora en descanso (modo por tiempo) y cancela al 
   };
 
   try {
-    createPillsFeature({ savePill() {}, runAction: (fn) => fn() });
+    createPillsFeature({ savePill() {}, runAction: (fn) => fn(), getExercises: () => [] });
 
-    // Probar sonido en Píldora
+    // Cambiar a modo Por tiempo con el botón segmentado y probar sonido
+    docListeners.click({ target: timedModeBtn });
     docListeners.click({ target: new FakeEl('test-pill-voice') });
     assert.equal(fake.beeps.length, 1);
     assert.equal(fake.spoken.at(-1).text, 'Sonido y voz activados');

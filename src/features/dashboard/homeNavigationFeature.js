@@ -37,11 +37,7 @@ const categories = [
     id: 'organize', title: 'Agenda y progreso', kicker: 'ORGANIZA · REGISTRA',
     cards: [
       ['📅', 'Calendario', 'Agenda', 'Consulta y organiza tus actividades', 'agenda', 'blue-deep', 'agenda'],
-      ['✅', 'Seguimiento', 'Registro del día', 'Revisa tu actividad y progreso', 'agenda', 'emerald', 'done'],
-      ['📖', 'Personal', 'Diario', 'Deja nota de cómo ha ido tu día', 'agenda', 'purple', 'diary'],
-      ['🔄', 'Calendario', 'Turnos', 'Consulta tus turnos', 'agenda', 'blue', 'turnos'],
-      ['💜', 'Personal', 'Íntimo', 'Consulta tus registros personales', 'agenda', 'purple', 'intimo'],
-      ['📊', 'Estadísticas', 'Informe global', 'Una vista general de tu evolución', 'informe', 'slate']
+      ['📖', 'Personal', 'Diario', 'Deja nota de cómo ha ido tu día', 'agenda', 'purple', 'diary']
     ]
   }
 ];

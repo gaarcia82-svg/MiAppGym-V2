@@ -114,3 +114,13 @@ test('ofrece acceso a Yoga desde la portada y abre su panel', () => {
     else globalThis.Element = previousElement;
   }
 });
+
+test('la sección de organización muestra solo Agenda y Diario', () => {
+  const { root } = setup();
+  const section = root.innerHTML.match(/<section class="home-category" aria-labelledby="home-organize-title">([\s\S]*?)<\/section>/);
+  assert.ok(section);
+  const panels = [...section[1].matchAll(/data-home-destination="agenda" data-home-panel="([^"]+)"/g)]
+    .map((match) => match[1]);
+  assert.deepEqual(panels, ['agenda', 'diary']);
+  assert.equal((section[1].match(/class="visual-card /g) ?? []).length, 2);
+});

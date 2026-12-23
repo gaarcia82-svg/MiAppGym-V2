@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { getAgendaViewData } from '../src/domain/agenda.js';
+import { addAgendaNote, addAgendaReminder, deleteAgendaNote, toggleAgendaReminder } from '../src/services/agendaRepository.js';
 
 test('builds a Monday-first calendar and marks dates with tasks, sessions or diary entries', () => {
   const view = getAgendaViewData({
@@ -36,4 +37,60 @@ test('rejects invalid selected dates and malformed local collections', () => {
     () => getAgendaViewData({ diario: 'invalid' }, new Date(2026, 0, 1), '2026-01-01'),
     /diario/
   );
+});
+
+test('muestra citas anuales desde su inicio y respeta los años bisiestos', () => {
+  const database = {
+    agenda: [
+      { fecha: '2024-02-29', tipo: 'cita', recurrencia: 'anual', texto: 'Revisión', fechasHechas: { '2028-02-29': true } },
+      { fecha: '2028-03-01', tipo: 'cita', texto: 'Examen' },
+      { fecha: '2028-02-29', texto: 'Antigua', hecho: false }
+    ],
+    agendaNotas: [{ fecha: '2028-02-29', texto: 'Nota personal' }]
+  };
+  const view = getAgendaViewData(database, new Date(2028, 1, 1), '2028-02-29');
+  assert.deepEqual(view.annualAppointments.map(({ record }) => [record.fecha, record.texto, Boolean(record.hecho)]), [
+    ['2028-02-29', 'Revisión', true], ['2028-03-01', 'Examen', false]
+  ]);
+  assert.equal(view.notes[0].record.texto, 'Nota personal');
+  assert.equal(view.days.find((day) => day.iso === '2028-02-29').hasNote, true);
+  assert.equal(view.reminders.find(({ record }) => record.texto === 'Antigua').record.tipo, undefined);
+  assert.equal(getAgendaViewData(database, new Date(2025, 1, 1), '2025-02-28').annualAppointments.length, 0);
+  assert.equal(getAgendaViewData(database, new Date(2020, 1, 1), '2020-02-29').annualAppointments.length, 0);
+});
+
+test('guarda tareas, citas recurrentes y notas sin alterar los registros anteriores', () => {
+  const originalWindow = globalThis.window;
+  const originalCustomEvent = globalThis.CustomEvent;
+  const legacy = { fecha: '2026-03-10', texto: 'Antigua', hecho: false };
+  let serialized = JSON.stringify({ agenda: [legacy], otraInformacion: 'conservar' });
+  globalThis.window = {
+    localStorage: { getItem: () => serialized, setItem: (_key, value) => { serialized = value; } },
+    dispatchEvent() {}
+  };
+  globalThis.CustomEvent = class CustomEvent {};
+  try {
+    addAgendaReminder({ date: '2026-03-10', category: 'Salud', text: 'Médico', type: 'cita', repeatAnnually: true });
+    addAgendaReminder({ date: '2026-03-10', category: 'Estudio', text: 'Estudiar', type: 'tarea' });
+    addAgendaNote('2026-03-10', '  Nota privada  ');
+    toggleAgendaReminder(1, '2027-03-10');
+    let data = JSON.parse(serialized);
+    assert.equal(data.agenda[1].fechasHechas['2027-03-10'], true);
+    assert.equal(data.agenda[1].hecho, false);
+    assert.deepEqual(data.agenda[2], legacy);
+    assert.equal(data.agendaNotas[0].texto, 'Nota privada');
+    assert.equal(data.otraInformacion, 'conservar');
+    assert.throws(() => toggleAgendaReminder(1, '2027-03-11'), /fecha/);
+    assert.throws(() => addAgendaNote('2026-02-30', 'Nota'), /fecha/);
+    assert.throws(() => addAgendaReminder({ date: '2026-03-10', category: 'Salud', text: 'Tarea', type: 'tarea', repeatAnnually: true }), /Solo las citas/);
+    deleteAgendaNote(0);
+    data = JSON.parse(serialized);
+    assert.deepEqual(data.agendaNotas, []);
+    assert.deepEqual(data.agenda[2], legacy);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+    if (originalCustomEvent === undefined) delete globalThis.CustomEvent;
+    else globalThis.CustomEvent = originalCustomEvent;
+  }
 });

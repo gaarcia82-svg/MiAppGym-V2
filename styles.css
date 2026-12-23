@@ -1155,6 +1155,19 @@
   font-size: 0.75rem;
 }
 
+#agenda-calendar-grid {
+  touch-action: pan-y;
+}
+
+#agenda-repeat-label[hidden],
+#agenda-year-control[hidden] {
+  display: none;
+}
+
+#view-diario .agenda-note-dot {
+  background: #d97706;
+}
+
 .agenda-calendar-legend span {
   display: inline-flex;
   align-items: center;
@@ -1908,4 +1921,86 @@
 
 #apnea-canvas[hidden] {
   display: none;
+}
+
+/* Estilos encapsulados de la modal "Píldora en descanso". */
+#pill-dialog .pill-form {
+  display: grid;
+  gap: 0.75rem;
+}
+
+#pill-dialog .pill-exercise-picker,
+#pill-dialog .pill-reps-panel,
+#pill-dialog .pill-timer-panel,
+#pill-dialog .pill-duration-picker {
+  display: grid;
+  gap: 0.55rem;
+}
+
+#pill-dialog .pill-mode-group {
+  display: grid;
+  gap: 0.35rem;
+}
+
+#pill-dialog .pill-section-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text);
+}
+
+#pill-dialog .pill-mode-segmented {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.3rem;
+}
+
+#pill-dialog .pill-mode-segmented .seg-btn {
+  min-height: 2.5rem;
+  font-size: 0.9rem;
+}
+
+#pill-dialog .pill-bilateral-option {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-soft);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+#pill-dialog .pill-bilateral-option input[type="checkbox"] {
+  width: auto;
+  margin: 0;
+  flex: 0 0 auto;
+}
+
+#pill-dialog .pill-duration-buttons {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+
+#pill-dialog .pill-timer-display {
+  display: grid;
+  justify-items: center;
+  gap: 0.35rem;
+  padding: 0.85rem;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface-soft);
+  text-align: center;
+}
+
+#pill-dialog .pill-timer-clock {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+
+#pill-dialog .pill-timer-display progress {
+  width: 100%;
 }

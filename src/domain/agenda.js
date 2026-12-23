@@ -32,6 +32,28 @@ function parseISODate(value) {
   return date;
 }
 
+/** Devuelve la fecha de una cita en un año, sin anticiparla ni inventar el 29 de febrero. */
+export function agendaOccurrenceDate(record, year) {
+  if (record.recurrencia !== 'anual') {
+    return typeof record.fecha === 'string' && record.fecha.startsWith(`${year}-`) ? record.fecha : null;
+  }
+  const start = parseISODate(record.fecha);
+  if (year < start.getFullYear()) return null;
+  const date = new Date(year, start.getMonth(), start.getDate());
+  return date.getFullYear() === year && date.getMonth() === start.getMonth() ? toLocalISODate(date) : null;
+}
+
+function agendaOccurrences(agenda, year) {
+  return agenda.flatMap((record, index) => {
+    const date = agendaOccurrenceDate(record, year);
+    if (!date) return [];
+    const occurrence = record.recurrencia === 'anual'
+      ? { ...record, fecha: date, hecho: Boolean(record.fechasHechas?.[date]) }
+      : record;
+    return [{ record: occurrence, index }];
+  });
+}
+
 /** Prepara el calendario, las tareas, las sesiones y el diario de la fecha elegida. */
 export function getAgendaViewData(database, monthDate, selectedDate, today = new Date()) {
   if (!(monthDate instanceof Date) || Number.isNaN(monthDate.getTime())) {
@@ -41,12 +63,15 @@ export function getAgendaViewData(database, monthDate, selectedDate, today = new
   const agenda = readList(database, 'agenda');
   const sessions = readList(database, 'sesiones');
   const diary = readDiaryEntries(database);
+  const notes = readList(database, 'agendaNotas');
   const year = monthDate.getFullYear();
   const month = monthDate.getMonth();
   const firstDayOffset = (new Date(year, month, 1).getDay() + 6) % 7;
   const daysInMonth = new Date(year, month + 1, 0).getDate();
   const cellCount = Math.ceil((firstDayOffset + daysInMonth) / 7) * 7;
-  const agendaDates = new Set(agenda.map((item) => item.fecha));
+  const occurrences = agendaOccurrences(agenda, year);
+  const agendaDates = new Set(occurrences.map(({ record }) => record.fecha));
+  const noteDates = new Set(notes.map((item) => item.fecha));
   const sessionDates = new Set(sessions.map((item) => item.fecha));
   const diaryDates = new Set(diary.map((item) => item.fecha));
   const days = Array.from({ length: cellCount }, (_, index) => {
@@ -61,6 +86,7 @@ export function getAgendaViewData(database, monthDate, selectedDate, today = new
       isToday: iso === toLocalISODate(today),
       isSelected: iso === selectedDate,
       hasAgenda: agendaDates.has(iso),
+      hasNote: noteDates.has(iso),
       hasSessions: sessionDates.has(iso),
       hasDiary: diaryDates.has(iso)
     };
@@ -77,12 +103,14 @@ export function getAgendaViewData(database, monthDate, selectedDate, today = new
       year: 'numeric'
     }),
     days,
-    reminders: agenda
-      .map((record, index) => ({ record, index }))
+    reminders: occurrences
       .filter(({ record }) => record.fecha === selectedISO),
-    completedReminders: agenda
-      .map((record, index) => ({ record, index }))
+    completedReminders: occurrences
       .filter(({ record }) => record.fecha === selectedISO && record.hecho),
+    annualAppointments: occurrences
+      .filter(({ record }) => record.tipo === 'cita')
+      .sort((a, b) => a.record.fecha.localeCompare(b.record.fecha) || (a.record.hora || '').localeCompare(b.record.hora || '')),
+    notes: notes.map((record, index) => ({ record, index })).filter(({ record }) => record.fecha === selectedISO),
     sessions: sessions.filter((session) => session.fecha === selectedISO),
     diaryEntries: diary.filter((entry) => entry.fecha === selectedISO)
   };

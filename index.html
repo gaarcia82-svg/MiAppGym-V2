@@ -188,20 +188,78 @@
       </dialog>
     </section>
       <dialog id="pill-dialog" class="editor-dialog" aria-labelledby="pill-title">
-        <form id="pill-form">
-          <div class="flex-between"><h2 id="pill-title">⚡ Píldora en descanso</h2><button class="btn-ghost-sm" type="button" data-action="close-pill">Cerrar ✕</button></div>
-          <p class="muted">Registra un ejercicio breve durante un descanso, por ejemplo 20 sentadillas.</p>
-          <label for="pill-name">Ejercicio</label><input id="pill-name" value="Sentadillas" maxlength="120" required>
-          <label for="pill-mode">Modalidad: <strong id="pill-mode-label">Repeticiones</strong></label>
-          <input id="pill-mode" type="range" min="0" max="1" step="1" value="0" aria-label="Modalidad: 0 repeticiones, 1 tiempo">
-          <div id="pill-reps-fields" class="form-grid"><label for="pill-reps">Repeticiones<input id="pill-reps" type="number" min="1" max="9999" value="20" required></label><label for="pill-minutes">Minutos aproximados<input id="pill-minutes" type="number" min="1" max="180" value="2" required></label></div>
-          <div id="pill-timer-fields" hidden>
-            <label for="pill-seconds">Duración (segundos)<input id="pill-seconds" type="number" min="1" max="10800" value="60" required disabled></label>
-            <div class="interval-display"><span id="pill-timer-status" aria-live="polite">Listo</span><strong id="pill-clock">01:00</strong></div>
-            <div class="btn-row-2"><button type="button" class="btn-outline-full" data-action="toggle-pill-timer">▶ Iniciar</button><button type="button" class="btn-ghost-sm" data-action="reset-pill-timer">↺ Reiniciar</button></div>
-            <div class="btn-row-2 mt-1"><button type="button" class="btn-ghost-sm" data-action="toggle-pill-voice" aria-pressed="true">🔊 Voz activada</button><button type="button" class="btn-ghost-sm" data-action="test-pill-voice">🔔 Probar sonido</button></div>
+        <form id="pill-form" class="pill-form">
+          <div class="flex-between">
+            <h2 id="pill-title">⚡ Píldora en descanso</h2>
+            <button class="btn-ghost-sm" type="button" data-action="close-pill">Cerrar ✕</button>
           </div>
-          <button class="btn-primary-full mt-1" type="submit">Registrar píldora</button>
+          <p class="muted">Elige un ejercicio de tu catálogo o escríbelo manualmente para registrarlo en segundos.</p>
+
+          <div class="pill-exercise-picker">
+            <label for="pill-exercise-search">Buscar en el catálogo
+              <input id="pill-exercise-search" type="search" placeholder="Filtrar ejercicios (ej. plancha, sentadilla...)" maxlength="80" autocomplete="off">
+            </label>
+            <label for="pill-exercise-select">Seleccionar del catálogo (opcional)
+              <select id="pill-exercise-select">
+                <option value="">— Escribir manualmente —</option>
+              </select>
+            </label>
+            <label for="pill-name">Ejercicio
+              <input id="pill-name" value="Sentadillas" placeholder="Nombre del ejercicio" maxlength="120" required>
+            </label>
+          </div>
+
+          <div class="pill-mode-group">
+            <span class="pill-section-label">Modalidad</span>
+            <div class="segmented-control dark-seg pill-mode-segmented" role="tablist" aria-label="Modalidad de la píldora">
+              <button type="button" class="seg-btn active" role="tab" aria-selected="true" data-action="set-pill-mode" data-mode="reps">🔁 Repeticiones</button>
+              <button type="button" class="seg-btn" role="tab" aria-selected="false" data-action="set-pill-mode" data-mode="timed">⏱️ Por tiempo</button>
+            </div>
+          </div>
+
+          <div id="pill-reps-fields" class="pill-reps-panel">
+            <div class="form-grid">
+              <label for="pill-reps">Repeticiones
+                <input id="pill-reps" type="number" inputmode="numeric" min="1" max="9999" value="20" required>
+              </label>
+              <label for="pill-minutes">Minutos (opcional)
+                <input id="pill-minutes" type="number" inputmode="numeric" min="1" max="180" value="" placeholder="Opcional">
+              </label>
+            </div>
+            <label class="pill-bilateral-option" for="pill-bilateral">
+              <input id="pill-bilateral" type="checkbox">
+              <span>Ejercicio bilateral (izquierda y derecha)</span>
+            </label>
+          </div>
+
+          <div id="pill-timer-fields" class="pill-timer-panel" hidden>
+            <div class="pill-duration-picker">
+              <label for="pill-seconds">Duración objetivo (segundos)
+                <input id="pill-seconds" type="number" inputmode="numeric" min="1" max="10800" value="60" required disabled>
+              </label>
+              <div class="pill-duration-buttons" role="group" aria-label="Ajustar duración">
+                <button type="button" class="btn-ghost-sm" data-action="adjust-pill-seconds" data-delta="-60">−1 min</button>
+                <button type="button" class="btn-ghost-sm" data-action="adjust-pill-seconds" data-delta="-10">−10 s</button>
+                <button type="button" class="btn-ghost-sm" data-action="adjust-pill-seconds" data-delta="10">+10 s</button>
+                <button type="button" class="btn-ghost-sm" data-action="adjust-pill-seconds" data-delta="60">+1 min</button>
+              </div>
+            </div>
+            <div class="interval-display pill-timer-display">
+              <span id="pill-timer-status" aria-live="polite">Listo</span>
+              <strong id="pill-clock" class="pill-timer-clock">01:00</strong>
+              <progress id="pill-progress" max="100" value="0" aria-label="Progreso del temporizador"></progress>
+            </div>
+            <div class="btn-row-2">
+              <button type="button" class="btn-primary-full" data-action="toggle-pill-timer">▶ Iniciar</button>
+              <button type="button" class="btn-outline-full" data-action="reset-pill-timer">↺ Reiniciar</button>
+            </div>
+            <div class="btn-row-2">
+              <button type="button" class="btn-ghost-sm" data-action="toggle-pill-voice" aria-pressed="true">🔊 Voz activada</button>
+              <button type="button" class="btn-ghost-sm" data-action="test-pill-voice">🔔 Probar sonido</button>
+            </div>
+          </div>
+
+          <button id="pill-submit" class="btn-primary-full mt-1" type="submit">Registrar píldora</button>
         </form>
       </dialog>
 
@@ -1355,9 +1413,9 @@
       <div class="routine-blue-header"><h2 id="agenda-title">Agenda 📅</h2></div>
       <div class="segmented-control dark-seg mb-1" aria-label="Vistas de agenda">
         <button class="seg-btn active" type="button" data-agenda-action="select-tab" data-tab="agenda" data-agenda-tab="agenda" aria-pressed="true">📅 Agenda</button>
+        <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="turnos" data-agenda-tab="turnos" aria-pressed="false">🔄 Turnos</button>
         <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="done" data-agenda-tab="done" aria-pressed="false">✅ Hecho del día</button>
         <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="diary" data-agenda-tab="diary" aria-pressed="false">🌙 Diario</button>
-        <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="turnos" data-agenda-tab="turnos" aria-pressed="false">🔄 Turnos</button>
         <button class="seg-btn" type="button" data-agenda-action="select-tab" data-tab="intimo" data-agenda-tab="intimo" aria-pressed="false">💜 Íntimo</button>
       </div>
 
@@ -1376,18 +1434,29 @@
             <span><i class="cal-dot agenda-dot" aria-hidden="true"></i> Citas</span>
             <span><i class="cal-dot session-dot" aria-hidden="true"></i> Sesiones</span>
             <span><i class="cal-dot diary-dot" aria-hidden="true"></i> Diario</span>
+            <span><i class="cal-dot agenda-note-dot" aria-hidden="true"></i> Notas</span>
             <button class="btn-ghost-sm" type="button" data-agenda-action="today">Ir a hoy</button>
           </div>
         </div>
 
         <div class="card">
+          <div class="quick-strip mb-1" aria-label="Secciones de la agenda">
+            <button type="button" class="quick-chip active" data-agenda-action="select-section" data-section="tareas" aria-pressed="true">✅ Pendientes</button>
+            <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="citas" aria-pressed="false">📌 Citas</button>
+            <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="notas" aria-pressed="false">📝 Notas</button>
+            <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="anteriores" aria-pressed="false">📂 Sin clasificar</button>
+          </div>
           <div class="flex-between mb-1">
-            <h3>Eventos y tareas</h3>
+            <h3 id="agenda-section-title">Pendientes del día</h3>
             <strong id="agenda-selected-date" class="agenda-selected-date"></strong>
           </div>
-          <details><summary>＋ Añadir cita o tarea</summary>
+          <p id="agenda-section-help" class="muted"></p>
+          <label id="agenda-year-control" for="agenda-year" hidden>Año de las citas
+            <input id="agenda-year" type="number" min="1900" max="9999" step="1">
+          </label>
+          <details id="agenda-reminder-details"><summary id="agenda-reminder-summary">＋ Añadir pendiente</summary>
           <form id="agenda-reminder-form">
-            <label for="agenda-reminder-text">Cita o tarea</label>
+            <label for="agenda-reminder-text">Título</label>
             <input id="agenda-reminder-text" type="text" maxlength="160" placeholder="Añadir cita, tarea o entreno planificado..." required>
             <div class="form-grid mt-1">
               <div>
@@ -1406,9 +1475,17 @@
             </div>
             <label for="agenda-reminder-note" class="mt-1">Detalle adicional (opcional)</label>
             <input id="agenda-reminder-note" type="text" maxlength="500" placeholder="Añade una nota...">
+            <label id="agenda-repeat-label" class="inline-check mt-1" hidden>
+              <input id="agenda-reminder-repeat" type="checkbox"> Repetir cada año
+            </label>
             <button class="btn-primary-full mt-1" type="submit">＋ Guardar en agenda</button>
           </form>
           </details>
+          <form id="agenda-note-form" hidden>
+            <label for="agenda-note-text">Nota personal para el día seleccionado</label>
+            <textarea id="agenda-note-text" rows="3" maxlength="2000" required></textarea>
+            <button class="btn-primary-full mt-1" type="submit">＋ Guardar nota</button>
+          </form>
           <div id="agenda-reminder-list" class="list-stack mt-2"></div>
         </div>
       </div>
