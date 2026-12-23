@@ -3,6 +3,7 @@ import test from 'node:test';
 import { createApneaSession, createApneaTable } from '../src/domain/apnea.js';
 import { saveApneaPersonalBest } from '../src/services/apneaRepository.js';
 import { breathingGuideProgress } from '../src/ui/breathingGuide.js';
+import { createApneaFeature } from '../src/features/apneaFeature.js';
 
 test('crea tablas CO2 con descansos decrecientes y apneas basadas en PB', () => {
   const table = createApneaTable({ type: 'CO2', personalBestSeconds: 100, intensity: 50, preparation: '4-8' });
@@ -69,4 +70,74 @@ test('la guía sitúa cada fase en su segmento y limita el avance', () => {
   assert.equal(breathingGuideProgress('exhale', 0.5), 0.625);
   assert.equal(breathingGuideProgress('holdOut', 2), 1);
   assert.throws(() => breathingGuideProgress('desconocida', 0), /Fase/);
+});
+
+test('detiene el reloj y cancela la voz propia al pausar o salir', () => {
+  const saved = new Map(['window', 'document', 'Element', 'HTMLButtonElement', 'MutationObserver', 'SpeechSynthesisUtterance']
+    .map((key) => [key, globalThis[key]]));
+  const rootEvents = {};
+  const documentEvents = {};
+  const resume = { hidden: true };
+  class Element {}
+  class Button extends Element {
+    constructor(action) { super(); this.dataset = { apneaAction: action }; }
+    closest() { return this; }
+    setAttribute() {}
+  }
+  const root = {
+    hidden: false,
+    querySelector: () => resume,
+    addEventListener(type, handler) { rootEvents[type] = handler; }
+  };
+  const input = (value) => ({ value, checkValidity: () => true, addEventListener() {} });
+  const elements = {
+    'mente-apnea-panel': root, 'view-mente': { classList: { contains: () => true } },
+    'apnea-pb': input('90'), 'apnea-intensity': input('50'),
+    'apnea-intensity-value': {}, 'apnea-preparation': input('4-6'),
+    'apnea-preparation-seconds': input('120'), 'apnea-inhale': input('4'),
+    'apnea-exhale': input('6'), 'apnea-canvas': { getContext: () => null },
+    'apnea-phase': {}, 'apnea-clock': {}, 'apnea-next': {},
+    'apnea-runner': {}, 'apnea-marks': {}
+  };
+  const spoken = [];
+  let cancellations = 0;
+  let intervals = 0;
+  globalThis.Element = Element;
+  globalThis.HTMLButtonElement = Button;
+  globalThis.MutationObserver = class { observe() {} };
+  globalThis.SpeechSynthesisUtterance = class { constructor(text) { this.text = text; } };
+  globalThis.document = {
+    hidden: false,
+    getElementById: (id) => elements[id],
+    addEventListener(type, handler) { documentEvents[type] = handler; }
+  };
+  globalThis.window = {
+    speechSynthesis: { speak: (utterance) => spoken.push(utterance.text), cancel: () => { cancellations += 1; } },
+    setInterval() { intervals += 1; return 1; },
+    clearInterval() { intervals -= 1; }
+  };
+  try {
+    createApneaFeature({ getDatabase: () => ({}), savePersonalBest() {}, saveSession() {}, runAction: (action) => action() });
+    const click = (action) => rootEvents.click({ target: new Button(action) });
+    click('start-co2');
+    assert.deepEqual(spoken, ['Inhala']);
+    assert.equal(intervals, 1);
+    const beforePause = cancellations;
+    click('stop');
+    assert.equal(intervals, 0);
+    assert.equal(cancellations, beforePause + 1);
+    click('resume');
+    const beforeExit = cancellations;
+    globalThis.document.hidden = true;
+    documentEvents.visibilitychange();
+    assert.equal(intervals, 0);
+    assert.equal(cancellations, beforeExit + 1);
+    documentEvents.visibilitychange();
+    assert.equal(cancellations, beforeExit + 1);
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete globalThis[key];
+      else globalThis[key] = value;
+    }
+  }
 });

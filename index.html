@@ -1004,6 +1004,7 @@
         </div>
       </section>
       <section id="mente-apnea-panel" data-mente-panel="apnea" hidden>
+        <button class="btn-ghost-sm apnea-back" type="button" data-navigate="inicio">← Volver a Inicio</button>
         <div class="card apnea-card">
           <div class="flex-between">
             <div>
@@ -1039,9 +1040,11 @@
             </label>
             <label for="apnea-pb">Marca máxima PB (segundos)
               <input id="apnea-pb" type="number" min="15" max="600" value="90">
+              <small>PB significa marca personal: es una referencia introducida por ti, no un tiempo seguro ni una medida del oxígeno.</small>
             </label>
             <label for="apnea-intensity">Intensidad: <strong id="apnea-intensity-value">50%</strong>
               <input id="apnea-intensity" type="range" min="30" max="80" value="50">
+              <small>Este porcentaje influye en el cálculo de la tabla CO₂; la tabla O₂ sigue otra progresión. Ningún ajuste garantiza seguridad.</small>
             </label>
           </div>
           <p class="migration-note">Practica sentado o tumbado en seco, con supervisión. Nunca en el agua, conduciendo ni en lugares donde una pérdida de conocimiento pueda causar una lesión. La guía se pausa al cambiar de pestaña.</p>

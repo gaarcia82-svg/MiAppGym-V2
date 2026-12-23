@@ -37,8 +37,22 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   let completedRounds = 0;
   let breathMarks = [];
   let running = false;
+  let voiceInUse = false;
 
   const ticker = createIntervalTicker(tick, 250);
+
+  function speak(text) {
+    if (!speech.enabled) return;
+    speech.speak(text);
+    voiceInUse = true;
+  }
+
+  function stopVoice() {
+    if (!voiceInUse) return;
+    speech.setEnabled(false);
+    speech.setEnabled(true);
+    voiceInUse = false;
+  }
 
   function renderGuidedBreath(position, rhythm) {
     const [inhale, exhale] = rhythm.split('-').map(Number);
@@ -48,7 +62,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     const fraction = inhalePhase ? cyclePosition / inhale : (cyclePosition - inhale) / exhale;
     drawBreathingGuide(canvas, breathingGuideProgress(guidePhase, fraction));
     if (running && guidePhase !== lastSpokenPhase) {
-      speech.speak(inhalePhase ? 'Inhala' : 'Exhala');
+      speak(inhalePhase ? 'Inhala' : 'Exhala');
       lastSpokenPhase = guidePhase;
     }
     return inhalePhase ? 'INHALA' : 'EXHALA';
@@ -99,14 +113,14 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     if (rest) {
       rest = false;
       remaining = table.rounds[step - 1].holdSeconds;
-      speech.speak('Retén el aire');
+      speak('Retén el aire');
     } else {
       completedRounds += 1;
       if (step >= table.rounds.length) {
         pause();
         resumeButton.hidden = true;
         phase.textContent = 'Tabla completada · respira con normalidad';
-        speech.speak('Tabla completada. Respira con normalidad');
+        speak('Tabla completada. Respira con normalidad');
         return;
       }
       step += 1;
@@ -157,6 +171,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   }
 
   function pause() {
+    stopVoice();
     if (!running) return;
     remaining = Math.max(0, (deadline - Date.now()) / 1000);
     elapsed += Math.max(0, (Date.now() - startedAt) / 1000);
@@ -198,6 +213,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
       if (button.dataset.apneaAction === 'resume') resume();
       if (button.dataset.apneaAction === 'toggle-voice') {
         speech.setEnabled(!speech.enabled);
+        if (!speech.enabled) voiceInUse = false;
         button.textContent = speech.enabled ? '🔊 Voz activada' : '🔇 Voz desactivada';
         button.setAttribute('aria-pressed', String(speech.enabled));
       }
@@ -223,15 +239,17 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   });
 
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden && running) {
+    if (document.hidden) {
+      const wasRunning = running;
       pause();
-      next.textContent = 'Pausada al salir de la aplicación. Respira con normalidad.';
+      if (wasRunning) next.textContent = 'Pausada al salir de la aplicación. Respira con normalidad.';
     }
   });
   const visibilityObserver = new MutationObserver(() => {
-    if (running && (root.hidden || !document.getElementById('view-mente').classList.contains('active'))) {
+    if (root.hidden || !document.getElementById('view-mente').classList.contains('active')) {
+      const wasRunning = running;
       pause();
-      next.textContent = 'Pausada al salir de la sección. Respira con normalidad.';
+      if (wasRunning) next.textContent = 'Pausada al salir de la sección. Respira con normalidad.';
     }
   });
   visibilityObserver.observe(root, { attributes: true, attributeFilter: ['hidden'] });
