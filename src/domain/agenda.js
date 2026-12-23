@@ -4,6 +4,13 @@
 import { toLocalISODate } from './date.js';
 import { readDiaryEntries } from './diary.js';
 
+export function agendaRecordSnapshot(record) {
+  return JSON.stringify(record, (_key, value) => {
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
+    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));
+  });
+}
+
 /** Valida y obtiene una lista de registros locales sin modificarla. */
 function readList(database, property) {
   const records = database?.[property];

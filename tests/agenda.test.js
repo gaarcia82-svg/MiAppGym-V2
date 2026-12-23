@@ -3,8 +3,8 @@
  */
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { getAgendaViewData } from '../src/domain/agenda.js';
-import { addAgendaNote, addAgendaReminder, deleteAgendaNote, toggleAgendaReminder } from '../src/services/agendaRepository.js';
+import { agendaRecordSnapshot, getAgendaViewData } from '../src/domain/agenda.js';
+import { addAgendaNote, addAgendaReminder, copyAgendaTaskToPage, deleteAgendaNote, deleteAgendaPage, moveAgendaTask, saveAgendaPage, toggleAgendaReminder } from '../src/services/agendaRepository.js';
 
 test('builds a Monday-first calendar and marks dates with tasks, sessions or diary entries', () => {
   const view = getAgendaViewData({
@@ -87,6 +87,44 @@ test('guarda tareas, citas recurrentes y notas sin alterar los registros anterio
     data = JSON.parse(serialized);
     assert.deepEqual(data.agendaNotas, []);
     assert.deepEqual(data.agenda[2], legacy);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+    if (originalCustomEvent === undefined) delete globalThis.CustomEvent;
+    else globalThis.CustomEvent = originalCustomEvent;
+  }
+});
+
+test('mueve tareas y copia a hojas sin perder el original ni sobrescribir cambios', () => {
+  const originalWindow = globalThis.window;
+  const originalCustomEvent = globalThis.CustomEvent;
+  const task = { id: 1, fecha: '2026-03-10', texto: 'Estudiar', tipo: 'tarea', hecho: true };
+  let serialized = JSON.stringify({ agenda: [task], agendaNotas: [{ fecha: '2026-03-10', texto: 'Anterior' }], otro: 'conservar' });
+  globalThis.window = {
+    localStorage: { getItem: () => serialized, setItem: (_key, value) => { serialized = value; } },
+    dispatchEvent() {}
+  };
+  globalThis.CustomEvent = class CustomEvent {};
+  try {
+    const page = saveAgendaPage({ title: 'Ideas', text: 'Primera línea' });
+    const taskSnapshot = agendaRecordSnapshot(task);
+    copyAgendaTaskToPage(0, page.id, taskSnapshot);
+    let data = JSON.parse(serialized);
+    assert.deepEqual(data.agenda[0], task);
+    assert.equal(data.agendaCuaderno[0].texto, 'Primera línea\n- 2026-03-10: Estudiar');
+    assert.throws(() => saveAgendaPage({ id: page.id, title: 'Ideas', text: 'Borrador', snapshot: agendaRecordSnapshot(page) }), /cambió/);
+    assert.throws(() => moveAgendaTask(0, '2026-02-30', taskSnapshot), /fecha/);
+    moveAgendaTask(0, '2026-03-11', taskSnapshot);
+    data = JSON.parse(serialized);
+    assert.deepEqual(data.agenda[0], { ...task, fecha: '2026-03-11' });
+    assert.throws(() => moveAgendaTask(0, '2026-03-12', taskSnapshot), /cambió/);
+    const currentPage = data.agendaCuaderno[0];
+    const updated = saveAgendaPage({ id: page.id, title: 'Ideas editadas', text: currentPage.texto, snapshot: agendaRecordSnapshot(currentPage) });
+    deleteAgendaPage(updated.id, agendaRecordSnapshot(updated));
+    data = JSON.parse(serialized);
+    assert.deepEqual(data.agendaCuaderno, []);
+    assert.equal(data.agendaNotas[0].texto, 'Anterior');
+    assert.equal(data.otro, 'conservar');
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;

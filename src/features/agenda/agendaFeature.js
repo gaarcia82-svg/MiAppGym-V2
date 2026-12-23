@@ -1,7 +1,7 @@
 /**
  * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra agenda, segun el nombre del modulo.
  */
-import { getAgendaViewData } from '../../domain/agenda.js';
+import { agendaRecordSnapshot, getAgendaViewData } from '../../domain/agenda.js';
 import { toLocalISODate } from '../../domain/date.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
@@ -14,18 +14,17 @@ function createActionButton(label, action, className, attributes = {}) {
   });
 }
 
-function recordSnapshot(record) {
-  return JSON.stringify(record, (_key, value) => {
-    if (!value || typeof value !== 'object' || Array.isArray(value)) return value;
-    return Object.fromEntries(Object.keys(value).sort().map((key) => [key, value[key]]));
-  });
-}
-
 /** Inicializa el calendario y encapsula las interacciones de Agenda y Diario. */
 export function createAgendaFeature({
   addNote,
   addReminder,
+  copyTaskToPage,
+  deletePage,
   deleteNote,
+  dictate,
+  moveTask,
+  notify,
+  savePage,
   toggleReminder,
   deleteReminder,
   showScreen,
@@ -41,6 +40,11 @@ export function createAgendaFeature({
   const reminderForm = document.getElementById('agenda-reminder-form');
   const reminderDetails = document.getElementById('agenda-reminder-details');
   const noteForm = document.getElementById('agenda-note-form');
+  const notebook = document.getElementById('agenda-notebook');
+  const pageForm = document.getElementById('agenda-page-form');
+  const pageSelect = document.getElementById('agenda-page-select');
+  const pageTitle = document.getElementById('agenda-page-title');
+  const pageText = document.getElementById('agenda-page-text');
   const yearControl = document.getElementById('agenda-year-control');
   const yearInput = document.getElementById('agenda-year');
   const repeatInput = document.getElementById('agenda-reminder-repeat');
@@ -59,6 +63,52 @@ export function createAgendaFeature({
   let activeSection = 'tareas';
   let calendarSwipe = null;
   let suppressCalendarClick = false;
+  let pageId = '';
+  let pageSnapshot = null;
+  let pageSaved = { title: '', text: '' };
+
+  function getPages() {
+    const pages = currentDatabase?.agendaCuaderno ?? [];
+    if (!Array.isArray(pages) || pages.some((page) => !page || typeof page.id !== 'string'
+      || typeof page.titulo !== 'string' || typeof page.texto !== 'string')) {
+      throw new Error('Las hojas del cuaderno no contienen una lista válida.');
+    }
+    return pages;
+  }
+
+  function pageIsDirty() {
+    return pageTitle.value !== pageSaved.title || pageText.value !== pageSaved.text;
+  }
+
+  function openPage(id) {
+    const page = id ? getPages().find((item) => item.id === id) : null;
+    if (id && !page) throw new Error('La hoja ya no está disponible.');
+    pageId = id;
+    pageSnapshot = page ? agendaRecordSnapshot(page) : null;
+    pageSaved = { title: page?.titulo ?? '', text: page?.texto ?? '' };
+    pageTitle.value = pageSaved.title;
+    pageText.value = pageSaved.text;
+    pageSelect.value = pageId;
+    document.getElementById('agenda-page-delete').hidden = !pageId;
+  }
+
+  function renderNotebook() {
+    const options = [createElement('option', '', '＋ Nueva hoja')];
+    options[0].value = '';
+    getPages().forEach((page) => {
+      const option = createElement('option', '', page.titulo);
+      option.value = page.id;
+      options.push(option);
+    });
+    if (pageId && !getPages().some((page) => page.id === pageId)) {
+      const missing = createElement('option', '', 'Hoja no disponible');
+      missing.value = pageId;
+      options.push(missing);
+    }
+    pageSelect.replaceChildren(...options);
+    pageSelect.value = pageId;
+    document.getElementById('agenda-page-delete').hidden = !pageId;
+  }
 
   /** Renderiza la cuadrícula y marca días con citas, sesiones o entradas del diario. */
   function renderCalendar(view) {
@@ -93,8 +143,10 @@ export function createAgendaFeature({
     const records = activeSection === 'citas' ? view.annualAppointments
       : activeSection === 'notas' ? view.notes
         : view.reminders.filter(({ record }) => activeSection === 'tareas'
-          ? record.tipo === 'tarea' && !record.hecho
+          ? record.tipo === 'tarea'
           : record.tipo !== 'tarea' && record.tipo !== 'cita');
+    reminderList.hidden = activeSection === 'cuaderno';
+    if (activeSection === 'cuaderno') return;
     if (!records.length) {
       const empty = {
         tareas: 'No hay tareas pendientes para este día.',
@@ -106,8 +158,10 @@ export function createAgendaFeature({
       return;
     }
 
-    records.forEach(({ record, index }) => {
-      const row = createElement('article', `item-row agenda-reminder-row${record.hecho ? ' agenda-reminder-done' : ''}`);
+    records.forEach(({ record, index }, position) => {
+      const isTask = activeSection === 'tareas';
+      const row = createElement('article', `item-row agenda-reminder-row${isTask ? ' agenda-task-row' : ''}${record.hecho ? ' agenda-reminder-done' : ''}`);
+      if (isTask) row.append(createElement('span', 'agenda-task-number', `${position + 1}.`));
       const details = createElement('div', 'agenda-reminder-details');
       const metadata = createElement('div', 'agenda-reminder-meta');
       metadata.append(
@@ -137,6 +191,38 @@ export function createAgendaFeature({
         })
       );
       row.append(details, actions);
+      if (isTask) {
+        const options = createElement('details', 'agenda-task-options');
+        options.append(createElement('summary', '', 'Mover o copiar'));
+        const dateLabel = createElement('label', '', 'Pasar a otro día');
+        const dateInput = createElement('input');
+        dateInput.type = 'date';
+        dateInput.value = selectedDate;
+        dateInput.setAttribute('data-agenda-move-date', '');
+        dateLabel.append(dateInput);
+        const snapshot = agendaRecordSnapshot(record);
+        options.append(dateLabel, createActionButton('Mover tarea', 'move-task', 'btn-ghost-sm', {
+          'data-index': String(index), 'data-snapshot': snapshot
+        }));
+        const pages = getPages();
+        if (pages.length) {
+          const label = createElement('label', '', 'Copiar a una hoja');
+          const select = createElement('select');
+          select.setAttribute('data-agenda-copy-page', '');
+          pages.forEach((page) => {
+            const option = createElement('option', '', page.titulo);
+            option.value = page.id;
+            select.append(option);
+          });
+          label.append(select);
+          options.append(label, createActionButton('Copiar al cuaderno', 'copy-task', 'btn-ghost-sm', {
+            'data-index': String(index), 'data-snapshot': snapshot
+          }));
+        } else {
+          options.append(createElement('small', 'muted', 'Crea primero una hoja en Cuaderno.'));
+        }
+        row.append(options);
+      }
       reminderList.append(row);
     });
   }
@@ -234,6 +320,7 @@ export function createAgendaFeature({
     renderCalendar(view);
     renderReminders(view);
     renderDaySummary(view);
+    renderNotebook();
     renderSection();
     renderTab();
   }
@@ -243,7 +330,8 @@ export function createAgendaFeature({
       tareas: ['Pendientes del día', 'Selecciona un día para consultar o añadir tareas.'],
       citas: ['Citas del año', 'Selecciona en el calendario el día de una nueva cita. Las citas anuales se repiten desde ese año.'],
       notas: ['Notas personales', 'Escribe notas libres para el día seleccionado.'],
-      anteriores: ['Sin clasificar', 'Citas y tareas anteriores, conservadas sin modificar.']
+      anteriores: ['Sin clasificar', 'Citas y tareas anteriores, conservadas sin modificar.'],
+      cuaderno: ['Cuaderno', 'Crea hojas con título y texto libre. Guarda los cambios antes de cambiar de hoja.']
     };
     document.getElementById('agenda-section-title').textContent = sections[activeSection][0];
     document.getElementById('agenda-section-help').textContent = sections[activeSection][1];
@@ -251,6 +339,7 @@ export function createAgendaFeature({
     document.getElementById('agenda-repeat-label').hidden = activeSection !== 'citas';
     reminderDetails.hidden = !['tareas', 'citas'].includes(activeSection);
     noteForm.hidden = activeSection !== 'notas';
+    notebook.hidden = activeSection !== 'cuaderno';
     yearControl.hidden = activeSection !== 'citas';
     root.querySelectorAll('[data-agenda-action="select-section"]').forEach((button) => {
       const selected = button.dataset.section === activeSection;
@@ -297,7 +386,7 @@ export function createAgendaFeature({
         selectTab(button.dataset.tab);
       }
       if (action === 'select-section') {
-        if (!['tareas', 'citas', 'notas', 'anteriores'].includes(button.dataset.section)) throw new Error('La sección de agenda no es válida.');
+        if (!['tareas', 'citas', 'notas', 'cuaderno', 'anteriores'].includes(button.dataset.section)) throw new Error('La sección de agenda no es válida.');
         activeSection = button.dataset.section;
         render();
       }
@@ -306,10 +395,10 @@ export function createAgendaFeature({
         const index = Number(button.dataset.index);
         const reminder = currentDatabase?.agenda?.[index];
         if (!reminder) return;
-        const snapshot = recordSnapshot(reminder);
+        const snapshot = agendaRecordSnapshot(reminder);
         const recurrence = reminder.recurrencia === 'anual' ? ' Se eliminarán todas sus repeticiones anuales.' : '';
         confirmAction(`¿Eliminar "${reminder.texto || 'esta entrada'}" de la agenda?${recurrence}`, () => {
-          if (recordSnapshot(currentDatabase?.agenda?.[index]) !== snapshot) throw new Error('La tarea cambió. Vuelve a seleccionarla antes de eliminarla.');
+          if (agendaRecordSnapshot(currentDatabase?.agenda?.[index]) !== snapshot) throw new Error('La tarea cambió. Vuelve a seleccionarla antes de eliminarla.');
           deleteReminder(index);
         }, runAction);
       }
@@ -317,10 +406,45 @@ export function createAgendaFeature({
         const index = Number(button.dataset.index);
         const note = currentDatabase?.agendaNotas?.[index];
         if (!note) throw new Error('La nota ya no está disponible.');
-        const snapshot = recordSnapshot(note);
+        const snapshot = agendaRecordSnapshot(note);
         confirmAction('¿Eliminar esta nota personal?', () => {
-          if (recordSnapshot(currentDatabase?.agendaNotas?.[index]) !== snapshot) throw new Error('La nota cambió. Vuelve a seleccionarla antes de eliminarla.');
+          if (agendaRecordSnapshot(currentDatabase?.agendaNotas?.[index]) !== snapshot) throw new Error('La nota cambió. Vuelve a seleccionarla antes de eliminarla.');
           deleteNote(index);
+        }, runAction);
+      }
+      if (action === 'dictate') {
+        if (!['agenda-reminder-text', 'agenda-page-text'].includes(button.dataset.target)) throw new Error('El campo de dictado no es válido.');
+        dictate(document.getElementById(button.dataset.target));
+      }
+      if (action === 'move-task') {
+        const input = button.closest('.agenda-task-options')?.querySelector('[data-agenda-move-date]');
+        if (!input) throw new Error('No se encontró la fecha de destino.');
+        moveTask(Number(button.dataset.index), input.value, button.dataset.snapshot);
+        notify('Tarea movida al día seleccionado.');
+      }
+      if (action === 'copy-task') {
+        const select = button.closest('.agenda-task-options')?.querySelector('[data-agenda-copy-page]');
+        if (!select) throw new Error('No se encontró la hoja de destino.');
+        const targetId = select.value;
+        if (pageId === targetId && pageIsDirty()) throw new Error('Guarda los cambios de esa hoja antes de copiar la tarea.');
+        const reloadPage = pageId === targetId;
+        copyTaskToPage(Number(button.dataset.index), targetId, button.dataset.snapshot);
+        if (reloadPage) openPage(targetId);
+        notify('Tarea copiada al cuaderno.');
+      }
+      if (action === 'new-page') {
+        if (pageIsDirty()) throw new Error('Guarda los cambios de la hoja antes de crear otra.');
+        openPage('');
+      }
+      if (action === 'delete-page') {
+        if (!pageId) throw new Error('Selecciona una hoja.');
+        if (pageIsDirty()) throw new Error('Guarda los cambios de la hoja antes de eliminarla.');
+        const id = pageId;
+        const snapshot = pageSnapshot;
+        confirmAction('¿Eliminar esta hoja del cuaderno?', () => {
+          deletePage(id, snapshot);
+          openPage('');
+          notify('Hoja eliminada.');
         }, runAction);
       }
       if (action === 'open-report') showScreen('informe');
@@ -337,6 +461,12 @@ export function createAgendaFeature({
         throw new Error('El año debe estar entre 1900 y 9999.');
       }
       moveMonth((year - monthDate.getFullYear()) * 12);
+    });
+    if (event.target === pageSelect) runAction(() => {
+      const next = pageSelect.value;
+      pageSelect.value = pageId;
+      if (pageIsDirty()) throw new Error('Guarda los cambios de la hoja antes de cambiar.');
+      openPage(next);
     });
   }
 
@@ -368,6 +498,19 @@ export function createAgendaFeature({
       const input = document.getElementById('agenda-note-text');
       addNote(selectedDate, input.value);
       input.value = '';
+    });
+  });
+  pageForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    runAction(() => {
+      const saved = savePage({ id: pageId, title: pageTitle.value, text: pageText.value, snapshot: pageSnapshot });
+      pageId = saved.id;
+      pageSnapshot = agendaRecordSnapshot(saved);
+      pageSaved = { title: saved.titulo, text: saved.texto };
+      pageTitle.value = saved.titulo;
+      pageText.value = saved.texto;
+      render();
+      notify('Hoja guardada.');
     });
   });
 

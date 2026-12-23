@@ -27,7 +27,7 @@ import { createStudyFeature } from './study/studyFeature.js';
 import { createWorkoutFeature } from './workout/workoutFeature.js';
 import { createPillsFeature } from './pillsFeature.js';
 import { createWodsFeature } from './wodsFeature.js';
-import { addAgendaNote, addAgendaReminder, deleteAgendaNote, deleteAgendaReminder, toggleAgendaReminder } from '../services/agendaRepository.js';
+import { addAgendaNote, addAgendaReminder, copyAgendaTaskToPage, deleteAgendaNote, deleteAgendaPage, deleteAgendaReminder, moveAgendaTask, saveAgendaPage, toggleAgendaReminder } from '../services/agendaRepository.js';
 import { addWeightRecord } from '../services/reportRepository.js';
 import { addDiaryEntry } from '../services/diaryRepository.js';
 import {
@@ -190,10 +190,17 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     startWorkout: workoutFeature.start,
     runAction
   });
+  const dictation = createDictationService({ reportError });
   const agendaFeature = createAgendaFeature({
     addNote: addAgendaNote,
     addReminder: addAgendaReminder,
+    copyTaskToPage: copyAgendaTaskToPage,
+    deletePage: deleteAgendaPage,
     deleteNote: deleteAgendaNote,
+    dictate: dictation.start,
+    moveTask: moveAgendaTask,
+    savePage: saveAgendaPage,
+    notify: showToast,
     toggleReminder: toggleAgendaReminder,
     deleteReminder: deleteAgendaReminder,
     showScreen,
@@ -207,7 +214,6 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     },
     runAction
   });
-  const dictation = createDictationService({ reportError });
   const diaryFeature = createDiaryFeature({
     saveEntry(input) {
       const result = addDiaryEntry(input);

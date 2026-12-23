@@ -1444,6 +1444,7 @@
             <button type="button" class="quick-chip active" data-agenda-action="select-section" data-section="tareas" aria-pressed="true">✅ Pendientes</button>
             <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="citas" aria-pressed="false">📌 Citas</button>
             <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="notas" aria-pressed="false">📝 Notas</button>
+            <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="cuaderno" aria-pressed="false">📒 Cuaderno</button>
             <button type="button" class="quick-chip" data-agenda-action="select-section" data-section="anteriores" aria-pressed="false">📂 Sin clasificar</button>
           </div>
           <div class="flex-between mb-1">
@@ -1457,7 +1458,10 @@
           <details id="agenda-reminder-details"><summary id="agenda-reminder-summary">＋ Añadir pendiente</summary>
           <form id="agenda-reminder-form">
             <label for="agenda-reminder-text">Título</label>
-            <input id="agenda-reminder-text" type="text" maxlength="160" placeholder="Añadir cita, tarea o entreno planificado..." required>
+            <div class="voice-row">
+              <input id="agenda-reminder-text" type="text" maxlength="160" placeholder="Añadir cita, tarea o entreno planificado..." required>
+              <button class="btn-mic" type="button" data-agenda-action="dictate" data-target="agenda-reminder-text" aria-label="Dictar tarea o cita">🎤</button>
+            </div>
             <div class="form-grid mt-1">
               <div>
                 <label for="agenda-reminder-time">Hora (opcional)</label>
@@ -1486,6 +1490,24 @@
             <textarea id="agenda-note-text" rows="3" maxlength="2000" required></textarea>
             <button class="btn-primary-full mt-1" type="submit">＋ Guardar nota</button>
           </form>
+          <div id="agenda-notebook" hidden>
+            <label for="agenda-page-select">Hoja del cuaderno</label>
+            <select id="agenda-page-select"><option value="">＋ Nueva hoja</option></select>
+            <form id="agenda-page-form">
+              <label for="agenda-page-title">Título de la hoja</label>
+              <input id="agenda-page-title" type="text" maxlength="120" required>
+              <label for="agenda-page-text">Contenido</label>
+              <div class="voice-row">
+                <textarea id="agenda-page-text" rows="10" maxlength="20000"></textarea>
+                <button class="btn-mic" type="button" data-agenda-action="dictate" data-target="agenda-page-text" aria-label="Dictar en la hoja">🎤</button>
+              </div>
+              <div class="agenda-page-actions mt-1">
+                <button class="btn-primary-full" type="submit">Guardar hoja</button>
+                <button class="btn-outline-full" type="button" data-agenda-action="new-page">Nueva hoja</button>
+                <button class="btn-outline-full" type="button" data-agenda-action="delete-page" id="agenda-page-delete" hidden>Eliminar hoja</button>
+              </div>
+            </form>
+          </div>
           <div id="agenda-reminder-list" class="list-stack mt-2"></div>
         </div>
       </div>

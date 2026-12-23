@@ -6,6 +6,8 @@ class ElementStub {
   constructor() {
     this.listeners = {};
     this.dataset = {};
+    this.value = '';
+    this.children = [];
     this.classList = { toggle() {} };
   }
   addEventListener(type, listener) { (this.listeners[type] ??= []).push(listener); }
@@ -16,8 +18,8 @@ class ElementStub {
       this.dataset[key] = value;
     }
   }
-  append() {}
-  replaceChildren() {}
+  append(...children) { this.children.push(...children); }
+  replaceChildren(...children) { this.children = children; }
   querySelectorAll() { return []; }
   closest() { return this; }
 }
@@ -38,13 +40,17 @@ function setup() {
   globalThis.Element = ElementStub;
   globalThis.HTMLButtonElement = ElementStub;
   const deleted = [];
+  const savedPages = [];
   const feature = createAgendaFeature({
     addNote() {}, addReminder() {}, deleteNote: (index) => deleted.push(['note', index]),
+    copyTaskToPage() {}, deletePage() {}, dictate() {}, moveTask() {}, notify() {},
+    savePage(input) { savedPages.push(input); return { id: 'page-1', titulo: input.title, texto: input.text }; },
     deleteReminder: (index) => deleted.push(['reminder', index]), toggleReminder() {}, showScreen() {},
     runAction: (action) => action()
   });
+
   return {
-    get, dialog, feature, deleted,
+    get, dialog, feature, deleted, savedPages,
     restore() {
       for (const [key, value] of Object.entries(originals)) {
         if (value === undefined) delete globalThis[key];
@@ -53,6 +59,42 @@ function setup() {
     }
   };
 }
+
+test('guarda hojas sin depender de haber creado notas y sin duplicar guardados', () => {
+  const { get, feature, savedPages, restore } = setup();
+  try {
+    feature.render({});
+    get('agenda-page-title').value = 'Ideas';
+    get('agenda-page-text').value = 'Contenido';
+    get('agenda-page-form').dispatch('submit', { preventDefault() {} });
+    assert.equal(savedPages.length, 1);
+    get('agenda-note-form').dispatch('submit', { preventDefault() {} });
+    get('agenda-note-form').dispatch('submit', { preventDefault() {} });
+    get('agenda-page-form').dispatch('submit', { preventDefault() {} });
+    assert.equal(savedPages.length, 2);
+  } finally {
+    restore();
+  }
+});
+
+test('muestra numeradas y tachadas las tareas completadas del día', () => {
+  const { get, feature, restore } = setup();
+  try {
+    const date = new Date();
+    const iso = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+    feature.render({ agenda: [
+      { fecha: iso, texto: 'Completada', tipo: 'tarea', hecho: true },
+      { fecha: iso, texto: 'Pendiente', tipo: 'tarea', hecho: false }
+    ] });
+    const rows = get('agenda-reminder-list').children;
+    assert.equal(rows.length, 2);
+    assert.match(rows[0].className, /agenda-reminder-done/);
+    assert.equal(rows[0].children[0].textContent, '1.');
+    assert.equal(rows[1].children[0].textContent, '2.');
+  } finally {
+    restore();
+  }
+});
 
 test('desliza el calendario antes y después de guardar notas sin duplicar gestos', () => {
   const { get, feature, restore } = setup();

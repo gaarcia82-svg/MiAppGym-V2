@@ -3,7 +3,7 @@
  */
 import { loadDatabase, saveDatabase } from './localDatabase.js';
 import { toLocalISODate } from '../domain/date.js';
-import { agendaOccurrenceDate } from '../domain/agenda.js';
+import { agendaOccurrenceDate, agendaRecordSnapshot } from '../domain/agenda.js';
 
 const categories = new Set(['Entreno', 'Estudio', 'Familia', 'Salud']);
 
@@ -19,6 +19,83 @@ function readAgenda(database) {
     }
   });
   return agenda;
+}
+
+function validateDate(date) {
+  const [year, month, day] = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date)
+    ? date.split('-').map(Number) : [];
+  if (!year || toLocalISODate(new Date(year, month - 1, day)) !== date) {
+    throw new Error('Selecciona una fecha válida.');
+  }
+}
+
+function readPages(database) {
+  const pages = database.agendaCuaderno ?? [];
+  if (!Array.isArray(pages) || pages.some((page) => !page || typeof page !== 'object' || Array.isArray(page)
+    || typeof page.id !== 'string' || typeof page.titulo !== 'string' || typeof page.texto !== 'string')) {
+    throw new Error('Las hojas del cuaderno no contienen una lista válida.');
+  }
+  return pages;
+}
+
+function getTask(database, index, snapshot) {
+  const task = readAgenda(database)[index];
+  if (!Number.isInteger(index) || index < 0 || !task || task.tipo !== 'tarea'
+    || agendaRecordSnapshot(task) !== snapshot) {
+    throw new Error('La tarea cambió. Vuelve a seleccionarla.');
+  }
+  return task;
+}
+
+function getPage(pages, id) {
+  const index = pages.findIndex((page) => page.id === id);
+  if (index < 0) throw new Error('La hoja ya no está disponible.');
+  return index;
+}
+
+export function moveAgendaTask(index, date, snapshot) {
+  validateDate(date);
+  const database = loadDatabase() ?? {};
+  const task = getTask(database, index, snapshot);
+  if (task.fecha === date) throw new Error('Elige un día diferente para mover la tarea.');
+  const agenda = readAgenda(database).map((record, currentIndex) => currentIndex === index ? { ...task, fecha: date } : record);
+  saveDatabase({ ...database, agenda });
+}
+
+export function saveAgendaPage({ id, title, text, snapshot }) {
+  if (typeof title !== 'string' || !title.trim() || title.trim().length > 120) throw new Error('Escribe un título de hasta 120 caracteres.');
+  if (typeof text !== 'string' || text.length > 20000) throw new Error('La hoja no puede superar los 20000 caracteres.');
+  const database = loadDatabase() ?? {};
+  const pages = readPages(database);
+  if (id) {
+    const index = getPage(pages, id);
+    if (agendaRecordSnapshot(pages[index]) !== snapshot) throw new Error('La hoja cambió. Copia tu texto antes de volver a abrirla.');
+    const updated = { ...pages[index], titulo: title.trim(), texto: text };
+    saveDatabase({ ...database, agendaCuaderno: pages.map((page, i) => i === index ? updated : page) });
+    return updated;
+  }
+  const page = { id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`, titulo: title.trim(), texto: text };
+  saveDatabase({ ...database, agendaCuaderno: [...pages, page] });
+  return page;
+}
+
+export function deleteAgendaPage(id, snapshot) {
+  const database = loadDatabase() ?? {};
+  const pages = readPages(database);
+  const index = getPage(pages, id);
+  if (agendaRecordSnapshot(pages[index]) !== snapshot) throw new Error('La hoja cambió. Vuelve a seleccionarla.');
+  saveDatabase({ ...database, agendaCuaderno: pages.filter((_, i) => i !== index) });
+}
+
+export function copyAgendaTaskToPage(index, pageId, snapshot) {
+  const database = loadDatabase() ?? {};
+  const task = getTask(database, index, snapshot);
+  const pages = readPages(database);
+  const pageIndex = getPage(pages, pageId);
+  const page = pages[pageIndex];
+  const text = [page.texto, `- ${task.fecha}: ${task.texto}`].filter(Boolean).join('\n');
+  if (text.length > 20000) throw new Error('La tarea no cabe en esta hoja. Crea otra hoja o acorta su texto.');
+  saveDatabase({ ...database, agendaCuaderno: pages.map((item, i) => i === pageIndex ? { ...item, texto: text } : item) });
 }
 
 /** Añade una cita o tarea al principio de la agenda para el día elegido. */

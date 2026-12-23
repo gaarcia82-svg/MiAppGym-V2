@@ -1160,8 +1160,61 @@
 }
 
 #agenda-repeat-label[hidden],
-#agenda-year-control[hidden] {
+#agenda-year-control[hidden],
+#agenda-page-delete[hidden],
+#agenda-reminder-list[hidden] {
   display: none;
+}
+
+#view-diario .agenda-task-row {
+  display: flex;
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  border: 0;
+  border-bottom: 1px solid #cbd5e1;
+  border-radius: 0;
+  background: transparent;
+  padding: 0.75rem 0.25rem;
+}
+
+#view-diario .agenda-task-row .agenda-reminder-actions {
+  width: auto;
+}
+
+#view-diario .agenda-task-number {
+  align-self: flex-start;
+  color: var(--primary);
+  font-weight: 700;
+}
+
+#view-diario .agenda-task-options {
+  flex-basis: 100%;
+  margin-left: 1.5rem;
+}
+
+#view-diario .agenda-task-options summary {
+  cursor: pointer;
+  color: var(--primary);
+}
+
+#view-diario .agenda-task-options label {
+  margin-top: 0.5rem;
+}
+
+#view-diario .agenda-task-options small {
+  display: block;
+  margin-top: 0.5rem;
+}
+
+#view-diario .agenda-page-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+#view-diario .agenda-page-actions button {
+  flex: 1 1 10rem;
 }
 
 #view-diario .agenda-note-dot {
