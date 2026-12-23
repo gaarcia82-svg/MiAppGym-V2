@@ -63,7 +63,8 @@ El código de acceso está en la ruta de la petición y no constituye una contra
 | [`src/features/calistenia/calisteniaData.js`](../../src/features/calistenia/calisteniaData.js) | Datos de rutinas y progresiones de calistenia. |
 | [`src/features/core/coreFeature.js`](../../src/features/core/coreFeature.js) | Interfaz y eventos del modulo coreFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
 | [`src/features/core/coreTrainingFeature.js`](../../src/features/core/coreTrainingFeature.js) | Interfaz y eventos del modulo coreTrainingFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |
-| [`src/features/dashboard/homeNavigationFeature.js`](../../src/features/dashboard/homeNavigationFeature.js) | Crea las categorias de portada y sus tarjetas; usa navegacion y seleccion de panel de Mente recibidas del registro. |
+| [`src/features/dashboard/homeNavigationFeature.js`](../../src/features/dashboard/homeNavigationFeature.js) | Crea el directorio completo de módulos de Inicio, presentado de forma plegable; usa navegación y selección de paneles inyectadas. |
+| [`src/features/dashboard/taskNavigationFeature.js`](../../src/features/dashboard/taskNavigationFeature.js) | Preselecciona paneles internos de Mente y Agenda desde los hubs de tareas; el shell conserva la responsabilidad de cambiar de pantalla. |
 | [`src/features/dashboard/renderDashboard.js`](../../src/features/dashboard/renderDashboard.js) | Renderiza las estadísticas que calcula domain/dashboard.js. |
 | [`src/features/dashboard/renderHomeDay.js`](../../src/features/dashboard/renderHomeDay.js) | Presenta el resumen diario en la portada. |
 | [`src/features/diary/diaryFeature.js`](../../src/features/diary/diaryFeature.js) | Interfaz y eventos del modulo diaryFeature; se conecta con reglas de domain/ y persistencia de services/ mediante featureRegistry.js. |

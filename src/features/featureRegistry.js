@@ -15,6 +15,7 @@ import { createCoreTrainingFeature } from './core/coreTrainingFeature.js';
 import { renderDashboard } from './dashboard/renderDashboard.js';
 import { renderHomeDay } from './dashboard/renderHomeDay.js';
 import { createHomeNavigationFeature } from './dashboard/homeNavigationFeature.js';
+import { createTaskNavigationFeature } from './dashboard/taskNavigationFeature.js';
 import { createDiaryFeature } from './diary/diaryFeature.js';
 import { createIntimateFeature } from './intimate/intimateFeature.js';
 import { createHypopressiveFeature } from './hypopressiveFeature.js';
@@ -205,6 +206,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     deleteReminder: deleteAgendaReminder,
     showScreen,
     runAction
+  });
+  createTaskNavigationFeature({
+    root: document.getElementById('app-container'),
+    selectMentePanel: mindNavigationFeature.select,
+    selectAgendaPanel: agendaFeature.select
   });
   const reportFeature = createReportFeature({
     saveWeight(input) {

@@ -31,7 +31,7 @@
 }
 
 * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; -webkit-tap-highlight-color: transparent; }
-body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 5.8rem; transition: background 0.2s, color 0.2s; }
+body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: calc(5.8rem + env(safe-area-inset-bottom)); transition: background 0.2s, color 0.2s; }
 
 /* --- 2. CABECERA SUPERIOR Y SINCRONIZACIÓN --- */
 .topbar {
@@ -341,12 +341,15 @@ label { display: block; font-size: 0.8rem; font-weight: 700; color: var(--muted)
 .bottom-nav {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 40;
   background: var(--surface); border-top: 1px solid var(--border);
-  display: flex; justify-content: space-around; padding: 0.45rem 0;
+  display: flex; justify-content: space-around; gap: 0.15rem;
+  padding: 0.35rem 0.35rem calc(0.35rem + env(safe-area-inset-bottom));
 }
-.nav-item { background: none; border: none; display: flex; flex-direction: column; align-items: center; gap: 0.12rem; color: var(--muted); cursor: pointer; font-weight: 600; }
-.nav-item span { font-size: 1.2rem; }
-.nav-item small { font-size: 0.7rem; }
+.nav-item { position: relative; flex: 1; min-width: 0; min-height: 3rem; padding: 0.25rem 0.1rem; background: none; border: none; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 0.12rem; color: var(--muted); cursor: pointer; font-weight: 600; border-radius: 0.75rem; }
+.nav-item span { font-size: 1.2rem; line-height: 1.1; }
+.nav-item small { font-size: clamp(0.58rem, 2.5vw, 0.7rem); white-space: nowrap; }
 .nav-item.active { color: var(--primary); }
+.nav-item.active::before { content: ""; position: absolute; top: 0; left: 28%; right: 28%; height: 3px; border-radius: 0 0 4px 4px; background: var(--primary); }
+.nav-item:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
 
 /* MODALES */
 .modal { position: fixed; inset: 0; background: rgba(15, 23, 42, 0.6); display: flex; align-items: center; justify-content: center; z-index: 50; padding: 1rem; }

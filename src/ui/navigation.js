@@ -24,8 +24,11 @@ export function showScreen(destination) {
     screen.setAttribute('aria-hidden', String(!isActive));
   });
 
+  const activeGroup = target.dataset.navGroup || destination;
   document.querySelectorAll('[data-navigate]').forEach((control) => {
-    const isActive = control.dataset.navigate === destination;
+    const isActive = control.dataset.navGroup
+      ? control.dataset.navGroup === activeGroup
+      : control.dataset.navigate === destination;
     control.classList.toggle('active', isActive);
     if (isActive) {
       control.setAttribute('aria-current', 'page');

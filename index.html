@@ -66,33 +66,76 @@
   <p id="app-toast" class="app-toast" role="status" aria-live="polite" hidden></p>
 
   <main id="app-container">
-    <section class="view active" id="view-inicio" data-screen="inicio" aria-labelledby="inicio-title">
+    <section class="view active" id="view-inicio" data-screen="inicio" data-nav-group="hoy" aria-labelledby="inicio-title">
       <div class="hero-banner">
         <div class="hero-top">
           <div>
             <span class="hero-tag" id="home-greeting">HOY</span>
-            <h2 id="inicio-title">Tu Centro Personal</h2>
+            <h2 id="inicio-title">Hoy</h2>
           </div>
         </div>
         <div class="hero-stats" id="dashboard-stats" aria-live="polite"></div>
         <div id="home-day-summary" class="home-day-summary"></div>
       </div>
-      <div class="quick-strip">
-        <button class="quick-chip" type="button" data-navigate="rutinas">🏋️ Rutinas</button>
-        <button class="quick-chip" type="button" data-navigate="ejercicios">📋 Ejercicios</button>
-        <button class="quick-chip" type="button" data-navigate="core">💪 Core</button>
-        <button class="quick-chip" type="button" data-navigate="bjj">🥋 BJJ</button>
-        <button class="quick-chip" type="button" data-navigate="wods">🔥 WODs</button>
-        <button class="quick-chip" type="button" data-navigate="calistenia">🧗 Calistenia</button>
-      </div>
-      <div id="home-navigation" aria-label="Explorar módulos"></div>
+      <details class="home-module-index">
+        <summary>Explorar todos los módulos</summary>
+        <p class="muted">Accesos completos, agrupados por tema.</p>
+        <div id="home-navigation" aria-label="Todos los módulos"></div>
+      </details>
       <p class="migration-note" hidden>
         Nueva versión en construcción. Tus datos se leen desde el almacenamiento local existente;
         Los datos se guardan localmente y se sincronizan con Firebase al conectar el código compartido.
       </p>
     </section>
 
-    <section class="view" id="view-catalogo-ejercicios" data-screen="ejercicios" aria-labelledby="ejercicios-title">
+    <section class="view task-hub" data-screen="entrenar" data-nav-group="entrenar" aria-labelledby="training-hub-title">
+      <div class="routine-blue-header">
+        <span class="hero-tag">TU ESPACIO DE MOVIMIENTO</span>
+        <h2 id="training-hub-title">Entrenar</h2>
+        <p>Elige cómo quieres entrenar hoy.</p>
+      </div>
+      <div class="task-hub-grid">
+        <button class="task-hub-card" type="button" data-navigate="rutinas"><span aria-hidden="true">🏋️</span><strong>Rutinas</strong><small>Fuerza, series y seguimiento</small></button>
+        <button class="task-hub-card" type="button" data-navigate="wods"><span aria-hidden="true">🔥</span><strong>WODs</strong><small>Entrenamiento funcional y retos</small></button>
+        <button class="task-hub-card" type="button" data-navigate="calistenia"><span aria-hidden="true">🧗</span><strong>Calistenia</strong><small>Progresiones y material de parque</small></button>
+        <button class="task-hub-card" type="button" data-navigate="ejercicios"><span aria-hidden="true">📋</span><strong>Ejercicios</strong><small>Catálogo y biblioteca visual</small></button>
+      </div>
+    </section>
+
+    <section class="view task-hub" data-screen="aprender" data-nav-group="aprender" aria-labelledby="learning-hub-title">
+      <div class="routine-blue-header">
+        <span class="hero-tag">CONOCE Y PRACTICA</span>
+        <h2 id="learning-hub-title">Aprender</h2>
+        <p>Formación, cuerpo y prácticas guiadas.</p>
+      </div>
+      <div class="task-hub-grid">
+        <button class="task-hub-card" type="button" data-navigate="bjj"><span aria-hidden="true">🥋</span><strong>BJJ</strong><small>Cursos, técnicas y diario</small></button>
+        <button class="task-hub-card" type="button" data-navigate="core"><span aria-hidden="true">💪</span><strong>Core</strong><small>Anatomía y entrenamiento</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:breathing"><span aria-hidden="true">🌬️</span><strong>Respiración</strong><small>Prácticas guiadas</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:study"><span aria-hidden="true">📚</span><strong>Estudio</strong><small>Sesiones y Active Recall</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:anatomy"><span aria-hidden="true">🦴</span><strong>Anatomía</strong><small>Explora músculos y movimiento</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:hypopressive"><span aria-hidden="true">🌿</span><strong>Hipopresivos</strong><small>Aprendizaje y práctica</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:fascia"><span aria-hidden="true">🌀</span><strong>Fascia</strong><small>Movilidad y seguimiento</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:yoga"><span aria-hidden="true">🧘</span><strong>Yoga</strong><small>Posturas y práctica</small></button>
+        <button class="task-hub-card" type="button" data-navigate="mente" data-task-panel="mente:apnea"><span aria-hidden="true">🌊</span><strong>Apnea</strong><small>Tablas y explicación educativa</small></button>
+      </div>
+    </section>
+
+    <section class="view task-hub" data-screen="mas" data-nav-group="mas" aria-labelledby="more-hub-title">
+      <div class="routine-blue-header">
+        <span class="hero-tag">ORGANIZA Y REGISTRA</span>
+        <h2 id="more-hub-title">Más</h2>
+        <p>Agenda, turnos y espacios personales.</p>
+      </div>
+      <div class="task-hub-grid">
+        <button class="task-hub-card" type="button" data-navigate="agenda" data-task-panel="agenda:agenda"><span aria-hidden="true">📅</span><strong>Agenda</strong><small>Citas, tareas y calendario</small></button>
+        <button class="task-hub-card" type="button" data-navigate="agenda" data-task-panel="agenda:turnos"><span aria-hidden="true">🔄</span><strong>Turnos</strong><small>Ciclos y anotaciones</small></button>
+        <button class="task-hub-card" type="button" data-navigate="agenda" data-task-panel="agenda:diary"><span aria-hidden="true">🌙</span><strong>Diario</strong><small>Registro personal</small></button>
+        <button class="task-hub-card" type="button" data-navigate="agenda" data-task-panel="agenda:intimo"><span aria-hidden="true">💜</span><strong>Íntimo</strong><small>Calendario y notas privadas</small></button>
+      </div>
+    </section>
+
+    <section class="view" id="view-catalogo-ejercicios" data-screen="ejercicios" data-nav-group="entrenar" aria-labelledby="ejercicios-title">
       <div class="routine-blue-header">
         <div class="flex-between">
           <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
@@ -270,7 +313,7 @@
         </form>
       </dialog>
 
-    <section class="view" id="view-rutinas" data-screen="rutinas" aria-labelledby="rutinas-title">
+    <section class="view" id="view-rutinas" data-screen="rutinas" data-nav-group="entrenar" aria-labelledby="rutinas-title">
       <div class="routine-blue-header">
         <div class="flex-between">
           <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
@@ -319,7 +362,7 @@
       </p>
     </section>
 
-    <section class="view" id="view-bjj" data-screen="bjj" aria-labelledby="bjj-title">
+    <section class="view" id="view-bjj" data-screen="bjj" data-nav-group="aprender" aria-labelledby="bjj-title">
       <div class="routine-blue-header">
         <button class="btn-back-white" type="button" data-bjj-action="go-home">← Inicio</button>
         <h2 id="bjj-title">🥋 BJJ · Formación y Tatami</h2>
@@ -468,7 +511,7 @@
       </dialog>
     </section>
 
-    <section class="view" id="view-wods" data-screen="wods" aria-labelledby="wods-title">
+    <section class="view" id="view-wods" data-screen="wods" data-nav-group="entrenar" aria-labelledby="wods-title">
       <div class="routine-blue-header">
         <div class="flex-between">
           <button class="btn-back-white" type="button" data-wods-action="go-home">← Inicio</button>
@@ -563,7 +606,7 @@
       </dialog>
     </section>
 
-    <section class="view" id="view-calistenia" data-screen="calistenia" aria-labelledby="calistenia-title">
+    <section class="view" id="view-calistenia" data-screen="calistenia" data-nav-group="entrenar" aria-labelledby="calistenia-title">
       <div class="routine-blue-header">
         <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
         <h2 id="calistenia-title">🧗 Calistenia de Parque</h2>
@@ -645,7 +688,7 @@
         </div>
       </section>
     </section>
-    <section class="view" id="view-core" data-screen="core" aria-labelledby="core-title">
+    <section class="view" id="view-core" data-screen="core" data-nav-group="aprender" aria-labelledby="core-title">
       <div class="routine-blue-header">
         <button class="btn-back-white" type="button" data-navigate="inicio">← Inicio</button>
         <h2 id="core-title">💪 Core</h2>
@@ -952,7 +995,7 @@
       <p class="migration-note">Las fotos, rutinas, videoteca y sesiones de Core se guardan localmente y se sincronizan al conectar la nube.</p>
     </section>
 
-    <section class="view live-workout-view" id="view-entreno-vivo" data-screen="entreno-vivo" aria-labelledby="live-routine-name" aria-hidden="true">
+    <section class="view live-workout-view" id="view-entreno-vivo" data-screen="entreno-vivo" data-nav-group="entrenar" aria-labelledby="live-routine-name" aria-hidden="true">
       <div class="live-topbar">
         <button class="btn-ghost-sm" type="button" data-live-action="cancel" aria-label="Cancelar entrenamiento">← Salir</button>
         <div class="live-routine-heading">
@@ -1011,7 +1054,7 @@
       </dialog>
     </section>
 
-    <section class="view" id="view-mente" data-screen="mente" aria-labelledby="mente-title">
+    <section class="view" id="view-mente" data-screen="mente" data-nav-group="aprender" aria-labelledby="mente-title">
       <div class="routine-blue-header"><h2 id="mente-title">Mente y estudio</h2></div>
       <div class="segmented-control dark-seg mb-1" aria-label="Módulos de Mente">
         <button class="seg-btn active" type="button" data-mente-tab="breathing" aria-pressed="true">🌬️ Respiración</button>
@@ -1416,7 +1459,7 @@
       </dialog>
     </section>
 
-    <section class="view" id="view-diario" data-screen="agenda" aria-labelledby="agenda-title">
+    <section class="view" id="view-diario" data-screen="agenda" data-nav-group="mas" aria-labelledby="agenda-title">
       <div class="routine-blue-header"><h2 id="agenda-title">Agenda 📅</h2></div>
       <div class="segmented-control dark-seg mb-1" aria-label="Vistas de agenda">
         <button class="seg-btn active" type="button" data-agenda-action="select-tab" data-tab="agenda" data-agenda-tab="agenda" aria-pressed="true">📅 Agenda</button>
@@ -1752,7 +1795,7 @@
       <p class="migration-note">Íntimo integra en una sola vista el calendario del ciclo, las notas y el historial de actividad.</p>
     </section>
 
-    <section class="view" id="view-informe" data-screen="informe" aria-labelledby="informe-title">
+    <section class="view" id="view-informe" data-screen="informe" data-nav-group="progreso" aria-labelledby="informe-title">
       <div class="routine-blue-header"><h2 id="informe-title">Informe global 📊</h2></div>
       <div class="card">
         <div id="report-kpis" class="kpi-row" aria-live="polite"></div>
@@ -1826,20 +1869,20 @@
   </main>
 
   <nav class="bottom-nav" aria-label="Navegación principal">
-    <button class="nav-item active" type="button" data-navigate="inicio" aria-current="page">
-      <span aria-hidden="true">🏠</span><small>Inicio</small>
+    <button class="nav-item active" type="button" data-navigate="inicio" data-nav-group="hoy" aria-current="page">
+      <span aria-hidden="true">🏠</span><small>Hoy</small>
     </button>
-    <button class="nav-item" type="button" data-navigate="ejercicios">
-      <span aria-hidden="true">📋</span><small>Ejercicios</small>
+    <button class="nav-item" type="button" data-navigate="entrenar" data-nav-group="entrenar">
+      <span aria-hidden="true">🏋️</span><small>Entrenar</small>
     </button>
-    <button class="nav-item" type="button" data-navigate="mente">
-      <span aria-hidden="true">🫁</span><small>Mente</small>
+    <button class="nav-item" type="button" data-navigate="aprender" data-nav-group="aprender">
+      <span aria-hidden="true">📚</span><small>Aprender</small>
     </button>
-    <button class="nav-item" type="button" data-navigate="agenda">
-      <span aria-hidden="true">📅</span><small>Agenda</small>
+    <button class="nav-item" type="button" data-navigate="informe" data-nav-group="progreso">
+      <span aria-hidden="true">📈</span><small>Progreso</small>
     </button>
-    <button class="nav-item" type="button" data-navigate="informe">
-      <span aria-hidden="true">📊</span><small>Informe</small>
+    <button class="nav-item" type="button" data-navigate="mas" data-nav-group="mas">
+      <span aria-hidden="true">☰</span><small>Más</small>
     </button>
   </nav>
 </body>
