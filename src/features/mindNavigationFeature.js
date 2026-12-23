@@ -17,6 +17,7 @@ export function createMindNavigationFeature() {
     root.classList.toggle('hypopressive-open', activePanel === 'hypopressive');
     root.classList.toggle('apnea-open', activePanel === 'apnea');
     root.classList.toggle('anatomy-open', activePanel === 'anatomy');
+    root.classList.toggle('yoga-open', activePanel === 'yoga');
     panels.forEach((panel) => { panel.hidden = panel.dataset.mentePanel !== activePanel; });
     tabs.forEach((tab) => {
       const selected = tab.dataset.menteTab === activePanel;

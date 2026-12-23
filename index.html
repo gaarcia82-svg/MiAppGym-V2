@@ -952,6 +952,7 @@
         <button class="seg-btn" type="button" data-mente-tab="anatomy" aria-pressed="false">🦴 Anatomía</button>
         <button class="seg-btn" type="button" data-mente-tab="hypopressive" aria-pressed="false">🌿 Hipopresivos</button>
         <button class="seg-btn" type="button" data-mente-tab="fascia" aria-pressed="false">🧘 Fascia</button>
+        <button class="seg-btn" type="button" data-mente-tab="yoga" aria-pressed="false">🪷 Yoga</button>
         <button class="seg-btn" type="button" data-mente-tab="apnea" aria-pressed="false">🌊 Apnea</button>
       </div>
       <section id="mente-breathing-panel" data-mente-panel="breathing">
@@ -1242,6 +1243,24 @@
         </div>
         <section id="study-history" class="list-stack" aria-label="Historial de estudio"></section>
         <p class="migration-note">El historial de estudio también aparece en Agenda e Informe.</p>
+      </section>
+      <section id="mente-yoga-panel" data-mente-panel="yoga" hidden>
+        <div class="card yoga-toolbar-card">
+          <div class="yoga-toolbar">
+            <h3>🪷 Yoga</h3>
+            <button id="yoga-back-home" class="btn-ghost-sm" type="button">← Inicio</button>
+          </div>
+          <div class="flex-between">
+            <span class="muted">Catálogo de 40 posturas</span>
+            <span id="yoga-count" class="badge-blue">40 posturas</span>
+          </div>
+          <div id="yoga-categories" class="quick-strip mt-1" aria-label="Filtrar posturas por categoría"></div>
+          <label for="yoga-search">Buscar por nombre
+            <input id="yoga-search" type="search" maxlength="120" placeholder="Nombre en español o sánscrito">
+          </label>
+        </div>
+        <div id="yoga-posture-grid" class="yoga-posture-grid"></div>
+        <div id="yoga-posture-detail" class="yoga-posture-detail"></div>
       </section>
       <section id="mente-anatomy-panel" data-mente-panel="anatomy" hidden>
         <div class="card">

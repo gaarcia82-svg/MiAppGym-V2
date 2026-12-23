@@ -4,6 +4,7 @@
 import { getDashboardStats } from '../domain/dashboard.js';
 import { createAgendaFeature } from './agenda/agendaFeature.js';
 import { createAnatomyFeature } from './anatomy/anatomyFeature.js';
+import { createYogaFeature } from './yoga/yogaFeature.js';
 import { createBreathingFeature } from './breathing/breathingFeature.js';
 import { createApneaFeature } from './apneaFeature.js';
 import { createCalisteniaFeature } from './calisteniaFeature.js';
@@ -123,6 +124,10 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     runAction
   });
   const mindNavigationFeature = createMindNavigationFeature();
+  const yogaFeature = createYogaFeature({
+    showScreen,
+    selectMentePanel: mindNavigationFeature.select
+  });
   const homeNavigationFeature = createHomeNavigationFeature({
     root: document.getElementById('home-navigation'),
     showScreen,
@@ -404,6 +409,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     anatomyFeature.render(database);
   }
 
+  /** Renderiza el catálogo visual y temporizador propio de Yoga. */
+  function renderYogaFeature() {
+    yogaFeature.render();
+  }
+
   /** Mantiene sincronizado el estado de las pestañas internas de Mente. */
   function renderMindNavigationFeature() {
     mindNavigationFeature.render();
@@ -432,6 +442,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     renderCoreFeature,
     renderWodsFeature,
     renderAnatomyFeature,
+    renderYogaFeature,
     renderStudyFeature,
     renderReportFeature
   ];
