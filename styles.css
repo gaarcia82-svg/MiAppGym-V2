@@ -1586,6 +1586,11 @@
   }
 }
 /* Estilos encapsulados del panel restaurado de Hipopresivos. */
+#view-mente.hypopressive-open > .routine-blue-header,
+#view-mente.hypopressive-open > .segmented-control { display: none; }
+#mente-hypopressive-panel .hypopressive-back { margin-bottom: .5rem; }
+#mente-hypopressive-panel .hypopressive-total { display: grid; gap: .3rem; margin: .75rem 0; }
+#mente-hypopressive-panel .hypopressive-total progress { width: 100%; }
 .hypopressive-tabs {
   display: flex;
   flex-wrap: wrap;
@@ -1683,7 +1688,8 @@
 .hypopressive-practice .hipo-orb { display: grid; width: 132px; height: 132px; place-items: center; border-radius: 50%; background: #dbeafe; color: #1d4ed8; font-size: 1.4rem; font-weight: 800; transition: transform .5s ease, background .5s ease; }
 .hypopressive-practice .hipo-orb.phase-inhale { transform: scale(1.12); background: #bfdbfe; }
 .hypopressive-practice .hipo-orb.phase-exhale { transform: scale(.88); background: #c7d2fe; }
-.hypopressive-practice .hipo-orb.phase-pause { transform: scale(.96); background: #ddd6fe; }
+.hypopressive-practice .hipo-orb.phase-vacuum { transform: scale(.96); background: #ddd6fe; }
+.hypopressive-practice .hipo-orb.phase-recovery { background: #d1fae5; }
 .hypo-yt-frame { width: 100%; aspect-ratio: 16 / 9; margin-top: .65rem; }
 .hypo-yt-frame iframe { width: 100%; height: 100%; border: 0; border-radius: 12px; }
 .hypopressive-link-card > p { overflow-wrap: anywhere; }

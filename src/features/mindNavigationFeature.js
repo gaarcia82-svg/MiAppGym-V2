@@ -14,6 +14,7 @@ export function createMindNavigationFeature() {
       throw new Error('La pestaña de Mente seleccionada no existe.');
     }
     activePanel = panelId;
+    root.classList.toggle('hypopressive-open', activePanel === 'hypopressive');
     panels.forEach((panel) => { panel.hidden = panel.dataset.mentePanel !== activePanel; });
     tabs.forEach((tab) => {
       const selected = tab.dataset.menteTab === activePanel;
