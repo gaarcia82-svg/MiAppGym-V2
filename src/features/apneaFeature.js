@@ -1,7 +1,7 @@
 import { createApneaTable } from '../domain/apnea.js';
 import { createEditableIntervalConfig, mountIntervalSequenceWidget } from '../services/intervalSequenceEngine.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
-import { createSpeechService } from '../services/speech.js';
+import { createVoiceCoach, syncVoiceToggleButton } from '../services/voiceCoach.js';
 import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
 
 function format(seconds) {
@@ -27,7 +27,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   const runner = document.getElementById('apnea-runner');
   const marks = document.getElementById('apnea-marks');
   const intervalContainer = document.getElementById('apnea-interval-engine');
-  const speech = createSpeechService();
+  const voiceCoach = createVoiceCoach();
   let intervalWidget = null;
   let table = null;
   let step = 0;
@@ -45,15 +45,14 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   const ticker = createIntervalTicker(tick, 250);
 
   function speak(text) {
-    if (!speech.enabled) return;
-    speech.speak(text);
+    if (!voiceCoach.enabled) return;
+    voiceCoach.announcePhase(text);
     voiceInUse = true;
   }
 
   function stopVoice() {
     if (!voiceInUse) return;
-    speech.setEnabled(false);
-    speech.setEnabled(true);
+    voiceCoach.stop();
     voiceInUse = false;
   }
 
@@ -123,7 +122,8 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
         pause();
         resumeButton.hidden = true;
         phase.textContent = 'Tabla completada · respira con normalidad';
-        speak('Tabla completada. Respira con normalidad');
+        voiceCoach.announceFinish('Tabla completada. Respira con normalidad');
+        voiceInUse = true;
         return;
       }
       step += 1;
@@ -139,8 +139,23 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     if (!running) return;
     const now = Date.now();
     remaining = Math.max(0, (deadline - now) / 1000);
-    if (remaining <= 0) advance();
-    else render();
+    if (remaining <= 0) {
+      advance();
+      return;
+    }
+    if (step > 0 && !rest) {
+      const holdSeconds = table.rounds[step - 1]?.holdSeconds ?? 0;
+      const cue = voiceCoach.onTimerTick({
+        durationSeconds: holdSeconds,
+        remainingSeconds: remaining,
+        enableMotivation: false,
+        countdownFrom: 10,
+        minCountdownDuration: 10,
+        excludeInitialSecond: true
+      });
+      if (cue.type) voiceInUse = true;
+    }
+    render();
   }
 
   function pauseIntervalWidget() {
@@ -176,6 +191,8 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     marks.textContent = '';
     running = true;
     runner.hidden = false;
+    voiceCoach.unlockVoice({ silentSpeech: false });
+    voiceCoach.resetTimerCues();
     ticker.start();
     render();
   }
@@ -201,6 +218,8 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     deadline = startedAt + remaining * 1000;
     lastSpokenPhase = '';
     running = true;
+    voiceCoach.unlockVoice({ silentSpeech: false });
+    voiceCoach.resetTimerCues();
     ticker.start();
     render();
   }
@@ -223,10 +242,13 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
       }
       if (button.dataset.apneaAction === 'resume') resume();
       if (button.dataset.apneaAction === 'toggle-voice') {
-        speech.setEnabled(!speech.enabled);
-        if (!speech.enabled) voiceInUse = false;
-        button.textContent = speech.enabled ? '🔊 Voz activada' : '🔇 Voz desactivada';
-        button.setAttribute('aria-pressed', String(speech.enabled));
+        voiceCoach.toggleEnabled();
+        if (!voiceCoach.enabled) voiceInUse = false;
+        syncVoiceToggleButton(button, voiceCoach.enabled);
+      }
+      if (button.dataset.apneaAction === 'test-voice') {
+        voiceCoach.testSound();
+        voiceInUse = true;
       }
       if (button.dataset.apneaAction === 'save') {
         pause();

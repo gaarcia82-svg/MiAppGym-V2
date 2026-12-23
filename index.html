@@ -199,6 +199,7 @@
             <label for="pill-seconds">Duración (segundos)<input id="pill-seconds" type="number" min="1" max="10800" value="60" required disabled></label>
             <div class="interval-display"><span id="pill-timer-status" aria-live="polite">Listo</span><strong id="pill-clock">01:00</strong></div>
             <div class="btn-row-2"><button type="button" class="btn-outline-full" data-action="toggle-pill-timer">▶ Iniciar</button><button type="button" class="btn-ghost-sm" data-action="reset-pill-timer">↺ Reiniciar</button></div>
+            <div class="btn-row-2 mt-1"><button type="button" class="btn-ghost-sm" data-action="toggle-pill-voice" aria-pressed="true">🔊 Voz activada</button><button type="button" class="btn-ghost-sm" data-action="test-pill-voice">🔔 Probar sonido</button></div>
           </div>
           <button class="btn-primary-full mt-1" type="submit">Registrar píldora</button>
         </form>
@@ -903,6 +904,7 @@
         <button class="btn-timer-pill" type="button" data-live-action="start-rest" data-seconds="60">60 s</button>
         <button class="btn-timer-pill" type="button" data-live-action="start-rest" data-seconds="90">90 s</button>
         <button class="btn-timer-pill" type="button" data-live-action="toggle-voice" aria-pressed="true">🔊 Voz activada</button>
+        <button class="btn-timer-pill" type="button" data-live-action="test-voice">🔔 Probar sonido</button>
       </div>
       <div id="live-rest-bar" class="rest-bar" hidden>
         <div>
@@ -1053,12 +1055,15 @@
             <button class="btn-primary-full" type="button" data-apnea-action="start-co2">🌊 Iniciar Tabla CO₂</button>
             <button class="btn-outline-full" type="button" data-apnea-action="start-o2">🫁 Iniciar Tabla O₂</button>
           </div>
+          <div class="btn-row-2 mt-1">
+            <button class="btn-ghost-sm" type="button" data-apnea-action="toggle-voice" aria-pressed="true">🔊 Voz activada</button>
+            <button class="btn-ghost-sm" type="button" data-apnea-action="test-voice">🔔 Probar sonido</button>
+          </div>
           <div id="apnea-runner" class="breathing-visual mt-1" hidden>
             <div id="apnea-phase" class="phase-badge" aria-live="polite">Preparación</div>
             <canvas id="apnea-canvas" width="600" height="180" aria-label="Guía visual de la preparación, el descanso y la fase de apnea"></canvas>
             <div id="apnea-clock" class="timer-big" aria-live="off">02:00</div>
             <div id="apnea-next" class="muted"></div>
-            <button class="btn-ghost-sm" type="button" data-apnea-action="toggle-voice" aria-pressed="true">🔊 Voz activada</button>
             <button class="btn-ghost-sm" type="button" data-apnea-action="resume" hidden>▶ Reanudar</button>
             <p id="apnea-marks" class="muted mt-1"></p>
             <div class="btn-row-2 mt-1">

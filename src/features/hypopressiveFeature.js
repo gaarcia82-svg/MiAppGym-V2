@@ -18,7 +18,7 @@ import {
 } from '../domain/hypopressive.js';
 import { createHypopressiveTimeline, hypopressiveRemainingMs } from '../domain/hypopressivePractice.js';
 import { createEditableIntervalConfig, mountIntervalSequenceWidget } from '../services/intervalSequenceEngine.js';
-import { createSpeechService } from '../services/speech.js';
+import { createVoiceCoach, syncVoiceToggleButton } from '../services/voiceCoach.js';
 import { createElement } from '../ui/dom.js';
 import { confirmAction } from '../ui/confirmAction.js';
 import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
@@ -68,10 +68,9 @@ export function createHypopressiveFeature({
     'practice-cycles': 3,
     'practice-reps': 3
   };
-  let voiceEnabled = false;
+  let voiceEnabled = true;
   let voiceInUse = false;
-  const speech = createSpeechService();
-  speech.setEnabled(false);
+  const voiceCoach = createVoiceCoach({ enabled: voiceEnabled });
   let intervalSlot = null;
   let intervalWidget = null;
 
@@ -375,7 +374,10 @@ export function createHypopressiveFeature({
     if (currentStep()?.phase === 'vacuum') controls.append(actionButton('Soltar y recuperar ahora', 'release-vacuum', {}, 'btn-outline-full'));
     controls.append(actionButton('Siguiente postura', 'next-exercise', {}, 'btn-outline-full'));
     controls.append(actionButton('Reiniciar', 'reset-practice', {}, 'btn-ghost-sm'));
-    controls.append(actionButton(voiceEnabled ? '🔊 Voz activada' : '🔇 Voz desactivada', 'toggle-voice', {}, 'btn-ghost-sm'));
+    const voiceBtn = actionButton('', 'toggle-voice', {}, 'btn-ghost-sm');
+    syncVoiceToggleButton(voiceBtn, voiceEnabled);
+    controls.append(voiceBtn);
+    controls.append(actionButton('🔔 Probar sonido', 'test-voice', {}, 'btn-ghost-sm'));
     const saveButton = actionButton('Guardar práctica', 'save-session', {}, 'btn-primary-full');
     saveButton.disabled = elapsedPracticeMs < 1000;
     controls.append(saveButton);
@@ -493,14 +495,14 @@ export function createHypopressiveFeature({
 
   function stopPracticeVoice() {
     if (!voiceInUse) return;
-    speech.setEnabled(false);
-    speech.setEnabled(voiceEnabled);
+    voiceCoach.stop();
     voiceInUse = false;
   }
 
-  function speakPractice(text) {
+  function speakPractice(text, { finish = false } = {}) {
     if (!voiceEnabled) return;
-    speech.speak(text);
+    if (finish) voiceCoach.announceFinish(text);
+    else voiceCoach.announcePhase(text);
     voiceInUse = true;
   }
 
@@ -515,7 +517,7 @@ export function createHypopressiveFeature({
       const step = currentStep();
       if (!step) {
         clearInterval(timer); timer = null;
-        speakPractice('Práctica terminada');
+        speakPractice('Tiempo terminado', { finish: true });
       } else {
         exerciseIndex = step.exerciseIndex;
         remainingMs = step.duration * 1000;
@@ -523,7 +525,21 @@ export function createHypopressiveFeature({
         speakPractice(phaseVoices[step.phase]);
       }
       renderPractice();
-    } else updatePracticeDisplay();
+    } else {
+      const step = currentStep();
+      if (step && voiceEnabled) {
+        const cue = voiceCoach.onTimerTick({
+          durationSeconds: step.duration,
+          remainingSeconds: remainingMs / 1000,
+          enableMotivation: false,
+          countdownFrom: 10,
+          minCountdownDuration: 10,
+          excludeInitialSecond: true
+        });
+        if (cue.type) voiceInUse = true;
+      }
+      updatePracticeDisplay();
+    }
   }
 
   function pausePractice(notice = '') {
@@ -557,6 +573,8 @@ export function createHypopressiveFeature({
     practiceNotice = '';
     lastTick = performance.now();
     phaseDeadline = lastTick + remainingMs;
+    voiceCoach.unlockVoice({ silentSpeech: false });
+    voiceCoach.resetTimerCues();
     timer = setInterval(tickPractice, 250);
     speakPractice(phaseVoices[currentStep().phase]);
     renderPractice();
@@ -624,7 +642,8 @@ export function createHypopressiveFeature({
     else if (action === 'release-vacuum') releaseVacuum();
     else if (action === 'reset-practice') { resetPracticeState(); renderPractice(); }
     else if (action === 'next-exercise') { resetPracticeState(false); exerciseIndex = (exerciseIndex + 1) % sequence.length; renderPractice(); }
-    else if (action === 'toggle-voice') { voiceEnabled = !voiceEnabled; speech.setEnabled(voiceEnabled); if (!voiceEnabled) voiceInUse = false; renderPractice(); }
+    else if (action === 'toggle-voice') { voiceEnabled = !voiceEnabled; voiceCoach.setEnabled(voiceEnabled); if (!voiceEnabled) voiceInUse = false; renderPractice(); }
+    else if (action === 'test-voice') { voiceCoach.testSound(); voiceInUse = true; }
     else if (action === 'save-session') runAction(() => { saveSession({ seconds: Math.floor(elapsedPracticeMs / 1000), exercises: sequence.map((id) => getExercises().find((item) => item.id === id)?.nombre).filter(Boolean) }); elapsedPracticeMs = 0; if (typeof window.renderCurrentData === 'function') window.renderCurrentData(); renderPractice(); });
     else if (action === 'load-week') {
       const week = HIPO_PLAN_8_SEMANAS.find((item) => item.sem === Number(button.dataset.week));

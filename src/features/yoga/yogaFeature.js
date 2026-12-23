@@ -1,5 +1,5 @@
 import { YOGA_CATEGORIES, YOGA_POSTURES, normalizeYogaPostures } from '../../domain/yoga.js';
-import { createSpeechService } from '../../services/speech.js';
+import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoach.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { createButton, createElement } from '../../ui/dom.js';
 
@@ -13,14 +13,14 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
   const searchInput = document.getElementById('yoga-search');
   const grid = document.getElementById('yoga-posture-grid');
   const detail = document.getElementById('yoga-posture-detail');
-  const speech = createSpeechService();
-  speech.setEnabled(true);
+  const voiceCoach = createVoiceCoach();
 
   let postures = normalizeYogaPostures();
   let category = 'Todas';
   let selectedId = postures[0].id;
   let duration = 60;
   let remaining = duration;
+  let deadline = 0;
   let running = false;
   let bilateral = false;
   let side = 'Derecha';
@@ -32,26 +32,29 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
     return `${String(Math.floor(value / 60)).padStart(2, '0')}:${String(value % 60).padStart(2, '0')}`;
   }
 
-  function announce(text) {
-    speech.speak(text);
-  }
-
   function tick() {
     if (!running) return;
-    remaining = Math.max(0, remaining - 0.25);
-    const whole = Math.ceil(remaining);
+    remaining = Math.max(0, (deadline - Date.now()) / 1000);
     const clock = document.getElementById('yoga-timer-clock');
     if (clock) clock.textContent = formatClock(remaining);
-    if (whole <= 10 && whole > 0 && clock?.dataset.lastSecond !== String(whole)) {
-      clock.dataset.lastSecond = String(whole);
-      announce(String(whole));
+    if (remaining <= 0) {
+      finishTimer();
+      return;
     }
-    if (remaining <= 0) finishTimer();
+    voiceCoach.onTimerTick({
+      durationSeconds: duration,
+      remainingSeconds: remaining,
+      excludeInitialSecond: true
+    });
   }
 
   function stopTimer() {
+    if (running) {
+      remaining = Math.max(0, (deadline - Date.now()) / 1000);
+    }
     ticker.stop();
     running = false;
+    voiceCoach.stop();
   }
 
   function resetTimer() {
@@ -68,24 +71,30 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
       return;
     }
     const posture = postures.find((item) => item.id === selectedId);
+    const startingFresh = remaining <= 0 || remaining >= duration;
     if (remaining <= 0) remaining = duration;
     running = true;
+    deadline = Date.now() + remaining * 1000;
+    voiceCoach.unlockVoice({ silentSpeech: !startingFresh });
+    if (startingFresh) {
+      voiceCoach.announcePhase(`${posture.nombre}. Mantén la postura${bilateral ? ` por el lado ${side.toLowerCase()}` : ''}.`);
+    }
     ticker.start();
-    announce(`${posture.nombre}. Mantén la postura${bilateral ? ` por el lado ${side.toLowerCase()}` : ''}.`);
     renderDetail();
   }
 
   function finishTimer() {
-    stopTimer();
+    ticker.stop();
+    running = false;
     if (bilateral && side === 'Derecha') {
       side = 'Izquierda';
       remaining = duration;
-      announce('Tiempo completado. Cambia al lado izquierdo.');
+      voiceCoach.announcePhase('Tiempo terminado. Cambia al lado izquierdo.');
       renderDetail();
       return;
     }
     remaining = 0;
-    announce('Tiempo completado.');
+    voiceCoach.announceFinish('Tiempo terminado');
     renderDetail();
   }
 
@@ -169,10 +178,17 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
 
     const controls = createElement('div', 'btn-row-2 mt-1');
     controls.append(
-      createYogaButton(running ? 'Pausar' : 'Comenzar', 'toggle-timer', 'btn-primary-full'),
+      createYogaButton(running ? 'Pausar' : 'Iniciar', 'toggle-timer', 'btn-primary-full'),
       createYogaButton('Reiniciar', 'reset-timer', 'btn-outline-full')
     );
-    timer.append(controls);
+    const voiceControls = createElement('div', 'btn-row-2 mt-1');
+    const voiceToggle = createYogaButton('', 'toggle-voice', 'btn-ghost-sm');
+    syncVoiceToggleButton(voiceToggle, voiceCoach.enabled);
+    voiceControls.append(
+      voiceToggle,
+      createYogaButton('🔔 Probar sonido', 'test-voice', 'btn-ghost-sm')
+    );
+    timer.append(controls, voiceControls);
     article.append(timer);
     detail.append(article);
   }
@@ -207,6 +223,11 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
     }
     if (action === 'toggle-timer') startTimer();
     if (action === 'reset-timer') resetTimer();
+    if (action === 'toggle-voice') {
+      voiceCoach.toggleEnabled();
+      syncVoiceToggleButton(button, voiceCoach.enabled);
+    }
+    if (action === 'test-voice') voiceCoach.testSound();
   }
 
   function handleChange(event) {
@@ -220,7 +241,28 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
   root.addEventListener('change', handleChange);
   searchInput.addEventListener('input', () => { renderGrid(); });
 
-  document.getElementById('yoga-back-home')?.addEventListener('click', () => showScreen('inicio'));
+  document.getElementById('yoga-back-home')?.addEventListener('click', () => {
+    stopTimer();
+    showScreen('inicio');
+  });
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && running) {
+      stopTimer();
+      renderDetail();
+    }
+  });
+  const menteView = document.getElementById('view-mente');
+  if (typeof MutationObserver === 'function' && menteView) {
+    const observer = new MutationObserver(() => {
+      if ((root.hidden || !menteView.classList.contains('active')) && running) {
+        stopTimer();
+        renderDetail();
+      }
+    });
+    observer.observe(root, { attributes: true, attributeFilter: ['hidden'] });
+    observer.observe(menteView, { attributes: true, attributeFilter: ['class'] });
+  }
 
   return {
     render,

@@ -99,3 +99,18 @@ test('mantiene el arrastre con ratón sin convertirlo en clic y limpia una cance
     else globalThis.Element = previousElement;
   }
 });
+
+test('ofrece acceso a Yoga desde la portada y abre su panel', () => {
+  const { root, card, navigation, dispatch, Card } = setup();
+  assert.match(root.innerHTML, /data-home-destination="mente" data-home-panel="yoga"/);
+  card.dataset.homePanel = 'yoga';
+  const previousElement = globalThis.Element;
+  globalThis.Element = Card;
+  try {
+    dispatch('click');
+    assert.deepEqual(navigation, ['yoga', 'mente']);
+  } finally {
+    if (previousElement === undefined) delete globalThis.Element;
+    else globalThis.Element = previousElement;
+  }
+});

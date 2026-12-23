@@ -33,3 +33,22 @@ export function setRoutineEntriesMode(entries, timed) {
     });
   });
 }
+
+/** Reordena una tarjeta completa, incluidos ambos lados, sin copiar sus series. */
+export function moveRoutineGroup(exercises, group, targetGroup, placement = 'before') {
+  if (!group || !targetGroup || !['before', 'after'].includes(placement)) {
+    throw new Error('No se pudo determinar la posición del ejercicio.');
+  }
+  if (group === targetGroup) return exercises;
+  const moving = exercises.filter((entry) => entry.routineGroup === group);
+  const remaining = exercises.filter((entry) => entry.routineGroup !== group);
+  const targetIndex = remaining.findIndex((entry) => entry.routineGroup === targetGroup);
+  if (!moving.length || targetIndex < 0) throw new Error('No se encontró el ejercicio que quieres mover.');
+  let insertionIndex = targetIndex;
+  if (placement === 'after') {
+    while (insertionIndex < remaining.length && remaining[insertionIndex].routineGroup === targetGroup) {
+      insertionIndex += 1;
+    }
+  }
+  return [...remaining.slice(0, insertionIndex), ...moving, ...remaining.slice(insertionIndex)];
+}

@@ -535,8 +535,39 @@
 
 .live-exercise-actions {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   flex-shrink: 0;
   gap: 0.2rem;
+}
+
+#view-entreno-vivo .live-drag-handle {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0.25rem;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--surface-soft);
+  color: var(--text);
+  font-size: 1.4rem;
+  cursor: grab;
+  touch-action: none;
+}
+
+#view-entreno-vivo .live-dragging {
+  opacity: 0.55;
+}
+
+#view-entreno-vivo .live-drop-before {
+  box-shadow: 0 -4px 0 var(--primary);
+}
+
+#view-entreno-vivo .live-drop-after {
+  box-shadow: 0 4px 0 var(--primary);
+}
+
+#view-entreno-vivo .live-move-controls {
+  display: flex;
 }
 
 .live-exercise-actions .btn-ghost-sm {

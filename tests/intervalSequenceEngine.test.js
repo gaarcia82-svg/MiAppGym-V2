@@ -355,11 +355,11 @@ test('reproduce avisoVoz en español al cambiar de fase y cuenta los últimos se
   assert.equal(engine.getState().segundosRestantes, 10);
   assert.deepEqual(env.spoken[1], { text: 'Empieza larga', lang: 'es-ES' });
 
-  // Avanza hasta el final de la fase larga: debe contar 5, 4, 3, 2, 1 una sola vez y finalizar.
+  // Avanza hasta el final de la fase larga: debe contar 9..1 (10 s con aviso inicial) una sola vez y finalizar.
   env.advanceBy(10000);
   assert.deepEqual(
     env.spoken.map((entry) => entry.text),
-    ['Empieza corta', 'Empieza larga', 'Cinco', 'Cuatro', 'Tres', 'Dos', 'Uno', 'Secuencia completada']
+    ['Empieza corta', 'Empieza larga', '9', '8', '7', '6', '5', '4', '3', '2', '1', 'Tiempo terminado']
   );
   assert.ok(env.spoken.every((entry) => entry.lang === 'es-ES'));
   assert.equal(env.activeIntervalCount, 0);

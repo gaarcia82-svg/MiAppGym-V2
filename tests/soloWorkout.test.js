@@ -38,5 +38,6 @@ test('anuncia cada 30 segundos y muestra los últimos diez sin repetir avisos', 
   }
   assert.deepEqual(soloTimerCues(100, 1, 0), { motivation: null, countdown: null });
   assert.deepEqual(soloTimerCues(100, 70, 70), { motivation: null, countdown: null });
+  assert.deepEqual(soloTimerCues(90, 59, 58), { motivation: null, countdown: null });
   assert.deepEqual(soloTimerCues(100, 80, 38), { motivation: 38, countdown: null });
 });

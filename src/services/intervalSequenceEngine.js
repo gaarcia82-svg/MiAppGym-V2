@@ -5,23 +5,12 @@
  * secuencia de fases definida por el usuario con { etiqueta, duracionSegundos, color, avisoVoz }.
  */
 
+import { createVoiceCoach } from './voiceCoach.js';
+
 const DEFAULT_PHASE_COLOR = '#2563eb';
 const DEFAULT_TICK_MS = 250;
 const DEFAULT_COUNTDOWN_THRESHOLD_SECONDS = 10;
-const DEFAULT_COUNTDOWN_LAST_SECONDS = 5;
-
-const SPANISH_COUNTDOWN_WORDS = {
-  1: 'Uno',
-  2: 'Dos',
-  3: 'Tres',
-  4: 'Cuatro',
-  5: 'Cinco',
-  6: 'Seis',
-  7: 'Siete',
-  8: 'Ocho',
-  9: 'Nueve',
-  10: 'Diez'
-};
+const DEFAULT_COUNTDOWN_LAST_SECONDS = 10;
 
 function getHostWindow(customHost) {
   if (customHost) return customHost;
@@ -233,7 +222,14 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
   const ultimosSegundosCuentaAtras = Number.isInteger(options.ultimosSegundosCuentaAtras) && options.ultimosSegundosCuentaAtras >= 0
     ? options.ultimosSegundosCuentaAtras
     : DEFAULT_COUNTDOWN_LAST_SECONDS;
-  const avisoFin = options.avisoFin === undefined ? 'Secuencia completada' : String(options.avisoFin ?? '').trim();
+  const avisoFin = options.avisoFin === undefined ? 'Tiempo terminado' : String(options.avisoFin ?? '').trim();
+
+  const voiceCoach = createVoiceCoach({
+    host,
+    enabled: options.vozActiva !== false,
+    Utterance: options.Utterance,
+    AudioContext: options.AudioContext
+  });
 
   let queue = buildIntervalQueue(initialConfig);
   let estado = 'idle'; // 'idle' | 'running' | 'paused' | 'completed'
@@ -241,44 +237,10 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
   let remainingPhaseMs = queue.pasos[0].duracionMs;
   let phaseDeadline = 0;
   let intervalId = null;
-  let vozActiva = options.vozActiva !== false;
-  let ultimoSegundoAnunciado = null;
   let destroyed = false;
 
   const listeners = new Set();
   if (typeof options.onUpdate === 'function') listeners.add(options.onUpdate);
-
-  function getSpeechSynthesis() {
-    return host?.speechSynthesis ?? null;
-  }
-
-  function getUtteranceConstructor() {
-    if (typeof options.Utterance === 'function') return options.Utterance;
-    if (typeof host?.SpeechSynthesisUtterance === 'function') return host.SpeechSynthesisUtterance;
-    if (typeof globalThis.SpeechSynthesisUtterance === 'function') return globalThis.SpeechSynthesisUtterance;
-    return null;
-  }
-
-  function cancelarVoz() {
-    const synth = getSpeechSynthesis();
-    if (synth && typeof synth.cancel === 'function') {
-      synth.cancel();
-    }
-  }
-
-  function hablar(texto, { interrumpir = true } = {}) {
-    if (!vozActiva || !texto) return;
-    const synth = getSpeechSynthesis();
-    const UtteranceClass = getUtteranceConstructor();
-    if (!synth || typeof synth.speak !== 'function' || !UtteranceClass) return;
-
-    if (interrumpir) cancelarVoz();
-    const utterance = new UtteranceClass(String(texto));
-    utterance.lang = 'es-ES';
-    utterance.rate = 1.05;
-    utterance.pitch = 1;
-    synth.speak(utterance);
-  }
 
   function detenerIntervalo() {
     if (intervalId !== null) {
@@ -332,7 +294,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
       tiempoTotalRestanteSegundos,
       textoTiempoTotal: formatIntervalTime(queue.duracionTotalSegundos),
       textoTiempoTotalRestante: formatIntervalTime(tiempoTotalRestanteSegundos),
-      vozActiva,
+      vozActiva: voiceCoach.enabled,
       pasos: queue.pasos
     };
   }
@@ -344,9 +306,9 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
   }
 
   function anunciarEntradaPaso(paso) {
-    ultimoSegundoAnunciado = null;
+    voiceCoach.resetTimerCues();
     if (paso.avisoVoz) {
-      hablar(paso.avisoVoz, { interrumpir: true });
+      voiceCoach.announcePhase(paso.avisoVoz);
     }
     if (typeof options.onPhaseChange === 'function') {
       options.onPhaseChange(paso, getState());
@@ -354,25 +316,23 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
   }
 
   function comprobarCuentaAtrasFinal(paso, segundosRestantes) {
-    if (paso.duracionSegundos < umbralCuentaAtrasSegundos) return;
-    if (ultimosSegundosCuentaAtras <= 0) return;
-    if (segundosRestantes < 1 || segundosRestantes > ultimosSegundosCuentaAtras) return;
-    if (segundosRestantes >= paso.duracionSegundos) return;
-    if (segundosRestantes === ultimoSegundoAnunciado) return;
-
-    ultimoSegundoAnunciado = segundosRestantes;
-    const palabra = SPANISH_COUNTDOWN_WORDS[segundosRestantes] ?? String(segundosRestantes);
-    hablar(palabra, { interrumpir: false });
+    voiceCoach.onTimerTick({
+      durationSeconds: paso.duracionSegundos,
+      remainingSeconds: segundosRestantes,
+      enableMotivation: true,
+      countdownFrom: ultimosSegundosCuentaAtras,
+      minCountdownDuration: umbralCuentaAtrasSegundos,
+      excludeInitialSecond: true
+    });
   }
 
   function completarSecuencia() {
     detenerIntervalo();
     estado = 'completed';
     remainingPhaseMs = 0;
-    ultimoSegundoAnunciado = null;
     const snapshot = emitUpdate();
     if (avisoFin) {
-      hablar(avisoFin, { interrumpir: true });
+      voiceCoach.announceFinish(avisoFin);
     }
     if (typeof options.onComplete === 'function') {
       options.onComplete(snapshot);
@@ -413,7 +373,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
   function iniciar() {
     if (destroyed) throw new Error('No se puede iniciar un motor destruido.');
     detenerIntervalo();
-    cancelarVoz();
+    voiceCoach.stop();
 
     indicePaso = 0;
     const primerPaso = queue.pasos[0];
@@ -421,6 +381,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
     phaseDeadline = now() + remainingPhaseMs;
     estado = 'running';
 
+    voiceCoach.unlockVoice({ silentSpeech: !primerPaso.avisoVoz });
     anunciarEntradaPaso(primerPaso);
     iniciarIntervalo();
     return emitUpdate();
@@ -428,7 +389,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
 
   function pausar() {
     detenerIntervalo();
-    cancelarVoz();
+    voiceCoach.stop();
     if (estado !== 'running') return getState();
 
     remainingPhaseMs = Math.max(0, phaseDeadline - now());
@@ -440,6 +401,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
     if (destroyed) throw new Error('No se puede reanudar un motor destruido.');
     if (estado !== 'paused') return getState();
 
+    voiceCoach.unlockVoice({ silentSpeech: true });
     phaseDeadline = now() + remainingPhaseMs;
     estado = 'running';
     iniciarIntervalo();
@@ -454,32 +416,33 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
 
   function detener() {
     detenerIntervalo();
-    cancelarVoz();
+    voiceCoach.stop();
     estado = 'idle';
     indicePaso = 0;
     remainingPhaseMs = queue.pasos[0].duracionMs;
     phaseDeadline = 0;
-    ultimoSegundoAnunciado = null;
     return emitUpdate();
   }
 
   function actualizarConfiguracion(nuevaConfig) {
     const nuevaCola = buildIntervalQueue(nuevaConfig);
     detenerIntervalo();
-    cancelarVoz();
+    voiceCoach.stop();
     queue = nuevaCola;
     estado = 'idle';
     indicePaso = 0;
     remainingPhaseMs = queue.pasos[0].duracionMs;
     phaseDeadline = 0;
-    ultimoSegundoAnunciado = null;
     return emitUpdate();
   }
 
   function setVozActiva(activa) {
-    vozActiva = Boolean(activa);
-    if (!vozActiva) cancelarVoz();
+    voiceCoach.setEnabled(activa);
     return emitUpdate();
+  }
+
+  function probarSonido() {
+    return voiceCoach.testSound();
   }
 
   function suscribir(listener) {
@@ -500,7 +463,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
 
   function onPageExit() {
     detenerIntervalo();
-    cancelarVoz();
+    voiceCoach.stop();
     if (estado === 'running') {
       remainingPhaseMs = Math.max(0, phaseDeadline - now());
       estado = 'paused';
@@ -520,7 +483,7 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
     if (destroyed) return;
     destroyed = true;
     detenerIntervalo();
-    cancelarVoz();
+    voiceCoach.destroy();
     if (doc && typeof doc.removeEventListener === 'function') {
       doc.removeEventListener('visibilitychange', onVisibilityChange);
     }
@@ -547,6 +510,8 @@ export function createIntervalSequenceEngine(initialConfig, options = {}) {
     updateConfig: actualizarConfiguracion,
     setVozActiva,
     setVoiceEnabled: setVozActiva,
+    probarSonido,
+    testSound: probarSonido,
     suscribir,
     subscribe: suscribir,
     destruir,
@@ -749,7 +714,9 @@ export function mountIntervalSequenceWidget(container, options = {}) {
   voiceCheckbox.style.margin = '0';
   voiceToggleLabel.append(voiceCheckbox, createDomElement(doc, 'span', '', 'Voz'));
 
-  controls.append(startButton, pauseButton, stopButton, voiceToggleLabel);
+  const testSoundButton = createDomButton(doc, '🔔 Probar sonido', 'test-voice', 'btn-ghost-sm');
+
+  controls.append(startButton, pauseButton, stopButton, voiceToggleLabel, testSoundButton);
 
   const errorBanner = createDomElement(doc, 'p', 'interval-sequence-error');
   errorBanner.setAttribute('role', 'alert');
@@ -899,6 +866,8 @@ export function mountIntervalSequenceWidget(container, options = {}) {
       engine.alternarPausa();
     } else if (action === 'stop') {
       engine.detener();
+    } else if (action === 'test-voice') {
+      engine.probarSonido();
     }
   }
 
