@@ -26,13 +26,14 @@ export function readHypopressiveData(database = {}) {
     }
     return value;
   };
+  const weeks = source.semanasHechas;
   return {
     ...source,
     evaluaciones: list('evaluaciones'),
     enlaces: list('enlaces'),
     fotos: object('fotos'),
     customEjercicios: list('customEjercicios'),
-    semanasHechas: object('semanasHechas'),
+    semanasHechas: Array.isArray(weeks) ? { ...weeks } : object('semanasHechas'),
     quizScore: source.quizScore ?? null
   };
 }
@@ -98,11 +99,14 @@ export function extractHypopressiveYoutubeId(value) {
 
 /** Puntúa las respuestas del test y devuelve el resultado para guardar y explicar. */
 export function gradeHypopressiveQuiz(answers, questions) {
-  if (!Array.isArray(answers) || answers.length !== questions.length) {
+  if (!Array.isArray(answers) || answers.length !== questions.length
+      || answers.some((answer, index) => answer == null || answer === ''
+        || !Number.isInteger(Number(answer)) || Number(answer) < 0
+        || Number(answer) >= questions[index].opciones.length)) {
     throw new Error('Contesta todas las preguntas antes de corregir el test.');
   }
   const results = questions.map((question, index) => ({
-    correct: Number(answers[index]) === question.correct,
+    correct: Number(answers[index]) === question.correcta,
     explanation: question.explicacion
   }));
   return { score: results.filter((item) => item.correct).length, results };

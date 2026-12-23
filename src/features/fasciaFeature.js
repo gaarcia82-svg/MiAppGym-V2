@@ -56,6 +56,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
   let activeTab = 'practicas';
   let activePractice = null;
   let recommendedSequence = [];
+  let recommendationSequences = [];
   let sequenceIndex = -1;
   let timer = null;
   let timerInterval = null;
@@ -194,6 +195,7 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
     });
     recommendation.replaceChildren();
     recommendedSequence = [];
+    recommendationSequences = [];
     sequenceIndex = -1;
     if (result.requiereValoracion) {
       const warning = createElement('article', 'card fascia-safety-warning');
@@ -205,47 +207,55 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
       return;
     }
 
-    const card = createElement('article', 'card fascia-recommendation-card');
-    card.append(
-      createElement('h3', '', result.sesion.titulo),
-      createElement('p', 'muted', `${result.sesion.categoria} · ${result.sesion.duracionMin} min orientativos`),
-      createElement('p', '', result.sesion.desc),
-      createElement('p', 'migration-note', result.opcion.grupo === 'momento' && result.senales.length
-        ? 'Ajusta el calentamiento a lo que toleres y detente si aparece dolor.'
-        : result.opcion.consejo)
-    );
+    const recommendations = [{ opcion: result.opcion, sesion: result.sesion }, ...result.alternativas];
     if (result.senales.length) {
-      card.append(createElement('p', 'muted', `Sensaciones seleccionadas: ${result.senales.map((item) => item.etiqueta).join(' · ')}`));
-      if (result.opcion.grupo === 'senal') {
-        card.append(createElement('p', 'muted', 'Se prioriza la primera zona seleccionada de la lista; los demás consejos aparecen debajo.'));
-        result.senales.slice(1).forEach((item) => card.append(createElement('p', 'migration-note', item.consejo)));
-      }
+      recommendation.append(createElement('p', 'muted', `Sensaciones seleccionadas: ${result.senales.map((item) => item.etiqueta).join(' · ')}`));
     }
-    recommendedSequence = result.sesion.pasos.map((practiceId) => {
-      const practice = FASCIA_PRACTICAS.find((item) => item.id === practiceId);
-      if (!practice) throw new Error(`La sesión "${result.sesion.id}" referencia una práctica inexistente: ${practiceId}.`);
-      return practice;
-    });
-    const totalSeconds = recommendedSequence.reduce((total, practice) => total + practice.duracionSeg * (practice.unilateral ? 2 : 1), 0);
-    card.querySelector('p').textContent = `${result.sesion.categoria} · ${Math.ceil(totalSeconds / 60)} min estimados`;
-    card.append(createButton('▶ Empezar rutina', 'btn-primary-full mt-1', {
-      'data-fascia-action': 'start-recommended'
-    }));
-    const steps = createElement('ol', 'fascia-recommended-steps');
-    recommendedSequence.forEach((practice, index) => {
-      const item = createElement('li', 'fascia-recommended-step');
-      item.append(
-        createElement('span', '', `${practice.nombre} · ${practice.duracionSeg} s${practice.unilateral ? ' por lado' : ''}`),
-        createButton('Practicar', 'btn-ghost-sm', {
-          'data-fascia-action': 'start-practice',
-          'data-practice-id': practice.id,
-          'data-sequence-index': String(index)
-        })
+    if (recommendations.length > 1) {
+      recommendation.append(createElement('p', 'migration-note', 'Elige una de estas rutinas para la zona que quieras atender; no es necesario hacerlas todas.'));
+    }
+    recommendations.forEach(({ opcion, sesion }, recommendationIndex) => {
+      const card = createElement('article', 'card fascia-recommendation-card');
+      card.append(
+        createElement('h3', '', sesion.titulo),
+        createElement('p', 'muted', `${sesion.categoria} · ${sesion.duracionMin} min orientativos`),
+        createElement('p', '', sesion.desc),
+        createElement('p', 'migration-note', opcion.grupo === 'momento' && result.senales.length
+          ? 'Ajusta el calentamiento a lo que toleres y detente si aparece dolor.'
+          : opcion.consejo)
       );
-      steps.append(item);
+      if (opcion.grupo === 'senal') {
+        card.append(createElement('p', 'muted', `Para: ${opcion.etiqueta}`));
+      }
+      const sequence = sesion.pasos.map((practiceId) => {
+        const practice = FASCIA_PRACTICAS.find((item) => item.id === practiceId);
+        if (!practice) throw new Error(`La sesión "${sesion.id}" referencia una práctica inexistente: ${practiceId}.`);
+        return practice;
+      });
+      recommendationSequences.push(sequence);
+      const totalSeconds = sequence.reduce((total, practice) => total + practice.duracionSeg * (practice.unilateral ? 2 : 1), 0);
+      card.querySelector('p').textContent = `${sesion.categoria} · ${Math.ceil(totalSeconds / 60)} min estimados`;
+      card.append(createButton('▶ Empezar rutina', 'btn-primary-full mt-1', {
+        'data-fascia-action': 'start-recommended',
+        'data-recommendation-index': String(recommendationIndex)
+      }));
+      const steps = createElement('ol', 'fascia-recommended-steps');
+      sequence.forEach((practice, index) => {
+        const item = createElement('li', 'fascia-recommended-step');
+        item.append(
+          createElement('span', '', `${practice.nombre} · ${practice.duracionSeg} s${practice.unilateral ? ' por lado' : ''}`),
+          createButton('Practicar', 'btn-ghost-sm', {
+            'data-fascia-action': 'start-practice',
+            'data-practice-id': practice.id,
+            'data-recommendation-index': String(recommendationIndex),
+            'data-sequence-index': String(index)
+          })
+        );
+        steps.append(item);
+      });
+      card.append(steps);
+      recommendation.append(card);
     });
-    card.append(steps);
-    recommendation.append(card);
   }
 
   function getCurrentSideLabel() {
@@ -444,11 +454,15 @@ export function createFasciaFeature({ toggleFavorite, saveEntry, deleteEntry, ru
         runAction(() => { throw new Error('La práctica seleccionada ya no está disponible.'); });
         return;
       }
+      if (button.dataset.recommendationIndex !== undefined) {
+        recommendedSequence = recommendationSequences[Number(button.dataset.recommendationIndex)];
+      }
       sequenceIndex = button.dataset.sequenceIndex === undefined ? -1 : Number(button.dataset.sequenceIndex);
       startPractice(practice);
       return;
     }
     if (button.dataset.fasciaAction === 'start-recommended') {
+      recommendedSequence = recommendationSequences[Number(button.dataset.recommendationIndex)];
       if (!recommendedSequence.length) return;
       sequenceIndex = 0;
       startPractice(recommendedSequence[sequenceIndex]);

@@ -47,6 +47,19 @@ test('adapts a pre-training session to all selected areas', () => {
   });
   assert.deepEqual(result.sesion.pasos.slice(0, 2), ['pre-hombros', 'pre-pies']);
   assert.ok(!result.sesion.pasos.includes('ext-02'));
+  assert.deepEqual(result.alternativas, []);
+});
+
+test('offers a separate protocol for each selected post-training sensation', () => {
+  const result = recommendFasciaSession({
+    momentoId: 'obj-post',
+    senalesIds: ['sig-lumbar', 'sig-cuello', 'sig-pies']
+  });
+  assert.equal(result.sesion.id, 'ses-gom-6');
+  assert.deepEqual(result.alternativas.map(({ opcion, sesion }) => [opcion.id, sesion.id]), [
+    ['sig-cuello', 'proto-cuello-atm'],
+    ['sig-pies', 'proto-pies']
+  ]);
 });
 
 test('uses the selected tension protocol after training', () => {

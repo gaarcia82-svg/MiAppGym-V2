@@ -587,7 +587,7 @@ export function createHypopressiveFeature({
     if (clearElapsed) elapsedPracticeSeconds = 0;
   }
 
-  root.addEventListener('click', handleClick);
+  root.addEventListener('click', (event) => runAction(() => handleClick(event)));
   root.addEventListener('submit', handleSubmit);
   root.addEventListener('change', handleChange);
   root.addEventListener('input', handleInput);

@@ -54,11 +54,18 @@ export function recommendFasciaSession({ momentoId, senalId = '', senalesIds, se
     };
   }
 
+  const alternativas = momentOption.id === 'obj-pre' ? [] : signalOptions.slice(1).map((signal) => {
+    const alternative = FASCIA_SESIONES.find((item) => item.id === signal.protocoloId);
+    if (!alternative) throw new Error(`No se encontró la sesión recomendada "${signal.protocoloId}".`);
+    return { opcion: signal, sesion: alternative };
+  });
+
   return {
     requiereValoracion: false,
     opcion: option,
     senal: signalOption,
     senales: signalOptions,
-    sesion: session
+    sesion: session,
+    alternativas
   };
 }
