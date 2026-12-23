@@ -2,7 +2,7 @@
  * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra anatomy, segun el nombre del modulo.
  */
 import { matchesSearch } from '../../domain/text.js';
-import { readAnatomyData } from '../../domain/anatomy.js';
+import { ANATOMY_GROUPS, readAnatomyData } from '../../domain/anatomy.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 
@@ -23,6 +23,7 @@ export function createAnatomyFeature({
   saveCard,
   deleteCard,
   savePhoto,
+  setStudyStatus,
   selectMentePanel,
   showScreen,
   showExercisesByMuscle,
@@ -30,6 +31,7 @@ export function createAnatomyFeature({
 }) {
   const root = document.getElementById('view-mente');
   const regionList = document.getElementById('anatomy-regions');
+  const statusList = document.getElementById('anatomy-status-filter');
   const searchInput = document.getElementById('anatomy-search');
   const relatedFilter = document.getElementById('anatomy-related-filter');
   const counter = document.getElementById('anatomy-count');
@@ -53,7 +55,9 @@ export function createAnatomyFeature({
   let database = null;
   let cards = [];
   let photos = {};
+  let progress = {};
   let selectedRegion = 'Todas';
+  let selectedStatus = 'Todos';
   let relatedGroup = '';
   let currentId = '';
   let flipped = false;
@@ -65,8 +69,13 @@ export function createAnatomyFeature({
     return cards.filter((card) => (
       (selectedRegion === 'Todas' || card.region === selectedRegion)
       && (!relatedGroup || card.grupoApp === relatedGroup)
+      && (
+        selectedStatus === 'Todos'
+        || (selectedStatus === 'Por repasar' && progress[card.id] !== 'dominado')
+        || (selectedStatus === 'Dominados' && progress[card.id] === 'dominado')
+      )
       && matchesSearch(
-        `${card.nombre} ${card.nombreEn} ${card.region} ${card.grupoApp} ${card.origen} ${card.insercion} ${card.funcion}`,
+        `${card.nombre} ${card.nombreEn}`,
         query
       )
     ));
@@ -76,7 +85,8 @@ export function createAnatomyFeature({
   function renderRegions() {
     regionList.replaceChildren();
     regionList.append(createAnatomyButton('＋ Nueva tarjeta', 'new-card', 'quick-chip'));
-    const regions = ['Todas', ...new Set(cards.map((card) => card.region))];
+    const regions = ['Todas', ...ANATOMY_GROUPS];
+    regions.push(...new Set(cards.map((card) => card.region).filter((region) => region && !ANATOMY_GROUPS.includes(region))));
     regions.forEach((region) => {
       const button = createAnatomyButton(region, 'select-region', 'quick-chip', {
         'data-anatomy-region': region,
@@ -84,6 +94,19 @@ export function createAnatomyFeature({
       });
       button.classList.toggle('active', region === selectedRegion);
       regionList.append(button);
+    });
+  }
+
+  /** Renderiza el filtro de progreso sin alterar las fichas almacenadas. */
+  function renderStatusFilter() {
+    statusList.replaceChildren();
+    ['Todos', 'Por repasar', 'Dominados'].forEach((status) => {
+      const button = createAnatomyButton(status, 'select-status', 'quick-chip', {
+        'data-anatomy-status': status,
+        'aria-pressed': String(status === selectedStatus)
+      });
+      button.classList.toggle('active', status === selectedStatus);
+      statusList.append(button);
     });
   }
 
@@ -153,6 +176,23 @@ export function createAnatomyFeature({
     }
 
     article.append(face);
+    const studyActions = createElement('div', 'anatomy-study-actions');
+    const currentStatus = progress[card.id];
+    studyActions.append(
+      createAnatomyButton(
+        currentStatus === 'dominado' ? '✓ Dominado' : 'Dominado',
+        'mark-dominated',
+        currentStatus === 'dominado' ? 'btn-primary-full' : 'btn-outline-full',
+        { 'data-card-id': card.id }
+      ),
+      createAnatomyButton(
+        currentStatus === 'repasar' ? '↻ Por repasar' : 'Por repasar',
+        'mark-review',
+        currentStatus === 'repasar' ? 'btn-primary-full' : 'btn-outline-full',
+        { 'data-card-id': card.id }
+      )
+    );
+    article.append(studyActions);
     if (flipped) {
       const actions = createElement('div', 'anatomy-card-actions');
       if (card.grupoApp && !returnToWorkout) {
@@ -190,10 +230,12 @@ export function createAnatomyFeature({
     const data = readAnatomyData(database);
     cards = data.cards;
     photos = data.photos;
+    progress = data.progress;
     if (selectedRegion !== 'Todas' && !cards.some((card) => card.region === selectedRegion)) {
       selectedRegion = 'Todas';
     }
     renderRegions();
+    renderStatusFilter();
     renderRelatedFilter();
     const visibleCards = getVisibleCards();
     if (!visibleCards.length) {
@@ -286,6 +328,14 @@ export function createAnatomyFeature({
     render();
   }
 
+  /** Cambia el filtro de progreso y reinicia la ficha mostrada. */
+  function selectStatus(status) {
+    selectedStatus = status;
+    currentId = '';
+    flipped = false;
+    render();
+  }
+
   /** Mueve la selección al siguiente o al anterior resultado filtrado. */
   function moveCard(delta) {
     const visibleCards = getVisibleCards();
@@ -321,6 +371,17 @@ export function createAnatomyFeature({
       const action = button.dataset.anatomyAction;
       if (action === 'new-card') openEditor();
       if (action === 'select-region') selectRegion(button.dataset.anatomyRegion);
+      if (action === 'select-status') selectStatus(button.dataset.anatomyStatus);
+      if (action === 'mark-dominated') {
+        setStudyStatus(button.dataset.cardId, 'dominado');
+        database = getDatabase();
+        render();
+      }
+      if (action === 'mark-review') {
+        setStudyStatus(button.dataset.cardId, 'repasar');
+        database = getDatabase();
+        render();
+      }
       if (action === 'flip-card') {
         flipped = !flipped;
         render();

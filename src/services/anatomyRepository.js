@@ -86,3 +86,22 @@ export function saveAnatomyPhoto(id, dataUrl) {
     anatomiaFotos: { ...(database.anatomiaFotos ?? {}), [id]: dataUrl }
   });
 }
+
+/** Cambia el estado de repaso de una ficha anatómica en la base local. */
+export function setAnatomyStudyStatus(id, status) {
+  if (typeof id !== 'string' || !id.trim()) {
+    throw new Error('El identificador de la ficha anatómica no es válido.');
+  }
+  if (status !== 'dominado' && status !== 'repasar') {
+    throw new Error('El estado de estudio anatómico no es válido.');
+  }
+  const database = loadDatabase() ?? {};
+  const { cards } = readAnatomyData(database);
+  if (!cards.some((card) => card.id === id)) {
+    throw new Error('No se encontró la ficha anatómica cuyo progreso quieres cambiar.');
+  }
+  saveDatabase({
+    ...database,
+    anatomiaProgreso: { ...(database.anatomiaProgreso ?? {}), [id]: status }
+  });
+}

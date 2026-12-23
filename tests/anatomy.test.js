@@ -12,7 +12,8 @@ import {
 import {
   deleteAnatomyCard,
   saveAnatomyCard,
-  saveAnatomyPhoto
+  saveAnatomyPhoto,
+  setAnatomyStudyStatus
 } from '../src/services/anatomyRepository.js';
 
 /** Ejecuta una operación del repositorio con almacenamiento aislado y lo restaura al terminar. */
@@ -48,8 +49,8 @@ test('reads base cards and applies legacy edits, hidden cards, and custom entrie
     anatomiaFotos: { 'anat_gluteo_menor': 'data:image/png;base64,AA==' }
   });
 
-  assert.equal(ANATOMY_CARDS.length, 26);
-  assert.equal(data.cards.length, 26);
+  assert.equal(ANATOMY_CARDS.length, 93);
+  assert.equal(data.cards.length, 93);
   assert.equal(data.cards[0].id, 'custom-1');
   assert.equal(data.cards.some((card) => card.id === 'anat_piriforme'), false);
   assert.equal(data.cards.find((card) => card.id === 'anat_gluteo_menor').nombre, 'Glúteo menor editado');
@@ -87,5 +88,16 @@ test('stores only supported local image data within the size limit', () => {
     assert.throws(() => saveAnatomyPhoto('anat_piriforme', 'data:image/svg+xml;base64,AA=='), /PNG, JPEG, WebP o GIF/);
     assert.throws(() => saveAnatomyPhoto('anat_piriforme', `data:image/png;base64,${'A'.repeat(2800000)}`), /2 MB/);
     assert.equal(readDatabase().datoAjeno, 'conservar');
+  });
+});
+
+test('stores anatomy study progress without touching unrelated database data', () => {
+  withMockStorage({ datoAjeno: 'conservar' }, (readDatabase) => {
+    setAnatomyStudyStatus('anat_piriforme', 'dominado');
+    setAnatomyStudyStatus('anat_gluteo_medio', 'repasar');
+    const saved = readDatabase();
+    assert.equal(saved.anatomiaProgreso.anat_piriforme, 'dominado');
+    assert.equal(saved.anatomiaProgreso.anat_gluteo_medio, 'repasar');
+    assert.equal(saved.datoAjeno, 'conservar');
   });
 });

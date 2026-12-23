@@ -95,7 +95,7 @@ import {
   saveCoreWorkoutSession,
   saveCoreQuizScore
 } from '../services/coreRepository.js';
-import { deleteAnatomyCard, saveAnatomyCard, saveAnatomyPhoto } from '../services/anatomyRepository.js';
+import { deleteAnatomyCard, saveAnatomyCard, saveAnatomyPhoto, setAnatomyStudyStatus } from '../services/anatomyRepository.js';
 import { loadDatabase } from '../services/localDatabase.js';
 import {
   downloadOpenExerciseImage,
@@ -134,6 +134,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     saveCard: saveAnatomyCard,
     deleteCard: deleteAnatomyCard,
     savePhoto: saveAnatomyPhoto,
+    setStudyStatus: setAnatomyStudyStatus,
     selectMentePanel: mindNavigationFeature.select,
     showScreen,
     showExercisesByMuscle(muscle) {

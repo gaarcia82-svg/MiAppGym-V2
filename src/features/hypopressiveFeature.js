@@ -17,6 +17,7 @@ import {
   readHypopressiveData
 } from '../domain/hypopressive.js';
 import { createHypopressiveTimeline, hypopressiveRemainingMs } from '../domain/hypopressivePractice.js';
+import { createEditableIntervalConfig, mountIntervalSequenceWidget } from '../services/intervalSequenceEngine.js';
 import { createSpeechService } from '../services/speech.js';
 import { createElement } from '../ui/dom.js';
 import { confirmAction } from '../ui/confirmAction.js';
@@ -71,6 +72,40 @@ export function createHypopressiveFeature({
   let voiceInUse = false;
   const speech = createSpeechService();
   speech.setEnabled(false);
+  let intervalSlot = null;
+  let intervalWidget = null;
+
+  function pauseIntervalWidget() {
+    if (intervalWidget?.engine.getState().estado === 'running') {
+      intervalWidget.engine.pausar();
+    }
+  }
+
+  function ensureIntervalWidget() {
+    if (intervalSlot) return intervalSlot;
+    intervalSlot = el('div', 'mt-1');
+    intervalSlot.id = 'hypopressive-interval-engine';
+    intervalWidget = mountIntervalSequenceWidget(intervalSlot, {
+      titulo: '⏱️ Temporizador de intervalos por fases',
+      descripcion: 'Configura libremente repeticiones de preparación, fases A–D y rondas con guía por voz.',
+      config: createEditableIntervalConfig({
+        repeticionesPreparacion: 4,
+        rondas: 3,
+        fasesPreparacion: [
+          { etiqueta: 'Inhala', duracionSegundos: 2, color: '#0ea5e9', avisoVoz: 'Inhala' },
+          { etiqueta: 'Exhala', duracionSegundos: 4, color: '#6366f1', avisoVoz: 'Exhala' }
+        ],
+        fases: [
+          { etiqueta: 'Mantén / Pausa', duracionSegundos: 10, color: '#f59e0b', avisoVoz: 'Mantén' },
+          { etiqueta: 'Recupera', duracionSegundos: 10, color: '#10b981', avisoVoz: 'Recupera' }
+        ]
+      }),
+      onStart: () => {
+        if (timer) pausePractice('Pausado al iniciar el temporizador de intervalos.');
+      }
+    });
+    return intervalSlot;
+  }
 
   const getExercises = () => getHypopressiveExercises(database);
   const activeExercise = () => getExercises().find((exercise) => exercise.id === sequence[exerciseIndex]) ?? HIPO_EJERCICIOS[0];
@@ -344,7 +379,10 @@ export function createHypopressiveFeature({
     const saveButton = actionButton('Guardar práctica', 'save-session', {}, 'btn-primary-full');
     saveButton.disabled = elapsedPracticeMs < 1000;
     controls.append(saveButton);
-    panel.append(controls); content.replaceChildren(panel);
+    panel.append(controls);
+    const practiceLayout = el('div', 'hypopressive-layout');
+    practiceLayout.append(panel, ensureIntervalWidget());
+    content.replaceChildren(practiceLayout);
     updatePracticeDisplay();
   }
 
@@ -505,6 +543,7 @@ export function createHypopressiveFeature({
 
   function togglePractice() {
     if (timer) { pausePractice(); return; }
+    pauseIntervalWidget();
     if (!currentStep()) {
       if (timeline.length) exerciseIndex = timeline[0].exerciseIndex;
       content.querySelectorAll('[data-practice-setting]').forEach((input) => {
@@ -562,7 +601,10 @@ export function createHypopressiveFeature({
   function handleClick(event) {
     const tab = event.target.closest('[data-hypopressive-tab]');
     if (tab) {
-      if (tab.dataset.hypopressiveTab !== 'practica') pausePractice('Pausado al salir de la práctica.');
+      if (tab.dataset.hypopressiveTab !== 'practica') {
+        pausePractice('Pausado al salir de la práctica.');
+        pauseIntervalWidget();
+      }
       activeTab = tab.dataset.hypopressiveTab;
       renderActiveTab();
       return;
@@ -674,6 +716,7 @@ export function createHypopressiveFeature({
   function pauseWhenHidden() {
     if (timer) pausePractice('Pausado al salir; reanuda cuando estés preparado.');
     else stopPracticeVoice();
+    pauseIntervalWidget();
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') pauseWhenHidden();

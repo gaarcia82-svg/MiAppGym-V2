@@ -1,4 +1,5 @@
 import { createApneaTable } from '../domain/apnea.js';
+import { createEditableIntervalConfig, mountIntervalSequenceWidget } from '../services/intervalSequenceEngine.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
 import { createSpeechService } from '../services/speech.js';
 import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
@@ -25,7 +26,9 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   const next = document.getElementById('apnea-next');
   const runner = document.getElementById('apnea-runner');
   const marks = document.getElementById('apnea-marks');
+  const intervalContainer = document.getElementById('apnea-interval-engine');
   const speech = createSpeechService();
+  let intervalWidget = null;
   let table = null;
   let step = 0;
   let rest = false;
@@ -140,7 +143,14 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     else render();
   }
 
+  function pauseIntervalWidget() {
+    if (intervalWidget?.engine.getState().estado === 'running') {
+      intervalWidget.engine.pausar();
+    }
+  }
+
   function start(type) {
+    pauseIntervalWidget();
     const preparation = preparationInput.value === 'custom'
       ? `${inhaleInput.value}-${exhaleInput.value}`
       : preparationInput.value;
@@ -186,6 +196,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
 
   function resume() {
     if (!table || running || completedRounds >= table.rounds.length) return;
+    pauseIntervalWidget();
     startedAt = Date.now();
     deadline = startedAt + remaining * 1000;
     lastSpokenPhase = '';
@@ -238,10 +249,33 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     });
   });
 
+  if (intervalContainer) {
+    intervalWidget = mountIntervalSequenceWidget(intervalContainer, {
+      titulo: '⏱️ Temporizador de intervalos por fases',
+      descripcion: 'Configura libremente repeticiones de preparación, fases A–D y rondas con guía por voz.',
+      config: createEditableIntervalConfig({
+        repeticionesPreparacion: 4,
+        rondas: 4,
+        fasesPreparacion: [
+          { etiqueta: 'Inhala', duracionSegundos: 4, color: '#0ea5e9', avisoVoz: 'Inhala' },
+          { etiqueta: 'Exhala', duracionSegundos: 6, color: '#6366f1', avisoVoz: 'Exhala' }
+        ],
+        fases: [
+          { etiqueta: 'Mantén / Pausa', duracionSegundos: 30, color: '#f59e0b', avisoVoz: 'Mantén' },
+          { etiqueta: 'Recupera', duracionSegundos: 30, color: '#10b981', avisoVoz: 'Recupera' }
+        ]
+      }),
+      onStart: () => {
+        if (running) pause();
+      }
+    });
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       const wasRunning = running;
       pause();
+      pauseIntervalWidget();
       if (wasRunning) next.textContent = 'Pausada al salir de la aplicación. Respira con normalidad.';
     }
   });
@@ -249,6 +283,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     if (root.hidden || !document.getElementById('view-mente').classList.contains('active')) {
       const wasRunning = running;
       pause();
+      pauseIntervalWidget();
       if (wasRunning) next.textContent = 'Pausada al salir de la sección. Respira con normalidad.';
     }
   });

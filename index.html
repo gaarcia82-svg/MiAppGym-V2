@@ -1067,6 +1067,7 @@
             <button class="btn-primary-full mt-1" type="button" data-apnea-action="save">💾 Guardar sesión</button>
           </div>
         </div>
+        <div id="apnea-interval-engine" class="mt-1"></div>
       </section>
       <section id="mente-hypopressive-panel" data-mente-panel="hypopressive" hidden>
         <div class="card">
@@ -1244,11 +1245,16 @@
       </section>
       <section id="mente-anatomy-panel" data-mente-panel="anatomy" hidden>
         <div class="card">
-          <div class="flex-between anatomy-heading">
+          <div class="anatomy-toolbar">
             <h3>🦴 Atlas muscular</h3>
-            <span class="badge-blue" id="anatomy-count">1 / 26</span>
+            <button class="btn-ghost-sm" type="button" data-navigate="inicio">← Inicio</button>
+          </div>
+          <div class="flex-between anatomy-heading">
+            <span class="muted">Catálogo completo en castellano</span>
+            <span class="badge-blue" id="anatomy-count">1 / 93</span>
           </div>
           <div id="anatomy-regions" class="quick-strip mb-1" aria-label="Filtrar tarjetas por región"></div>
+          <div id="anatomy-status-filter" class="quick-strip mb-1" aria-label="Filtrar tarjetas por progreso"></div>
           <div id="anatomy-related-filter" class="anatomy-related-filter"></div>
           <label for="anatomy-search">Buscar en el atlas
             <input id="anatomy-search" type="search" maxlength="120" placeholder="Nombre, región, origen, inserción o función">
