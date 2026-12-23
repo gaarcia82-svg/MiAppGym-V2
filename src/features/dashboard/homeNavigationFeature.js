@@ -56,7 +56,7 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
       #home-navigation .home-category{margin-top:1.15rem}
       #home-navigation .home-category .section-header{margin-top:0;align-items:end}
       #home-navigation .home-kicker{display:block;margin-bottom:.15rem;color:var(--primary);font-size:.64rem;font-weight:800;letter-spacing:.12em}
-      #home-navigation .home-carousel{padding:.15rem .1rem .75rem;cursor:grab;touch-action:pan-x}
+      #home-navigation .home-carousel{padding:.15rem .1rem .75rem;cursor:grab;touch-action:pan-x pan-y}
       #home-navigation .home-carousel.is-dragging{cursor:grabbing;scroll-snap-type:none}
       #home-navigation .home-carousel .visual-card{appearance:none;border:0;text-align:left;font:inherit;height:190px}
       #home-navigation .home-carousel .visual-card:focus-visible{outline:3px solid var(--primary);outline-offset:3px}
@@ -107,20 +107,20 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
     event.target.closest('.home-carousel').scrollBy({ left: event.key === 'ArrowRight' ? 230 : -230, behavior: 'smooth' });
   });
 
-  // Estado temporal del gesto de arrastre. «dragged» permite distinguirlo de un clic.
+  // El navegador gestiona los gestos táctiles; este arrastre es solo para ratón.
   let drag = null;
   let dragged = false;
-  // Guarda la posición inicial al pulsar y captura el puntero para seguir el gesto.
   root.addEventListener('pointerdown', (event) => {
     const row = event.target.closest?.('.home-carousel');
-    if (!row || (event.pointerType === 'mouse' && event.button !== 0)) return;
-    drag = { row, x: event.clientX, scrollLeft: row.scrollLeft, captured: false };
+    if (!row) return;
     dragged = false;
+    if (event.pointerType !== 'mouse' || event.button !== 0) return;
+    drag = { row, pointerId: event.pointerId, x: event.clientX, scrollLeft: row.scrollLeft, captured: false };
     row.classList.add('is-dragging');
   });
   // Mueve el contenido en sentido opuesto al puntero para simular arrastre natural.
   root.addEventListener('pointermove', (event) => {
-    if (!drag) return;
+    if (!drag || event.pointerId !== drag.pointerId) return;
     if (Math.abs(event.clientX - drag.x) > 7) {
       dragged = true;
       // Capturar solo tras iniciar un arrastre. Capturar al hacer pointerdown
@@ -133,13 +133,16 @@ export function createHomeNavigationFeature({ root, showScreen, selectMentePanel
     drag.row.scrollLeft = drag.scrollLeft - (event.clientX - drag.x);
   });
   // Tanto al soltar como al cancelarse el gesto, se limpia el estado visual y lógico.
-  root.addEventListener('pointerup', () => {
-    drag?.row.classList.remove('is-dragging');
+  root.addEventListener('pointerup', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.row.classList.remove('is-dragging');
     drag = null;
   });
-  root.addEventListener('pointercancel', () => {
-    drag?.row.classList.remove('is-dragging');
+  root.addEventListener('pointercancel', (event) => {
+    if (!drag || event.pointerId !== drag.pointerId) return;
+    drag.row.classList.remove('is-dragging');
     drag = null;
+    dragged = false;
   });
   // Un arrastre termina sobre una tarjeta: se cancela ese clic para no navegar
   // accidentalmente. La fase de captura permite frenarlo antes del manejador normal.
