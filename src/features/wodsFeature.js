@@ -504,19 +504,22 @@ export function createWodsFeature({
         voiceCoach.onTimerTick({ durationSeconds: config.descansoSeg || restSeconds, remainingSeconds: restSeconds, enableMotivation: false, countdownFrom: 10, minCountdownDuration: 10, excludeInitialSecond: true });
       }
     } else if (/AMRAP|EMOM/i.test(config.formato)) {
-      const previousSeconds = timerSeconds;
+      const totalDuration = workDurationSeconds || config.minutos * 60;
       timerSeconds = Math.max(0, Math.ceil((phaseDeadline - now) / 1000));
-      if (/EMOM/i.test(config.formato) && timerSeconds > 0 && timerSeconds !== previousSeconds && timerSeconds % 60 === 0) {
-        emomMinute += 1;
-        rounds += 1;
-        voiceCoach.announcePhase(`Minuto ${emomMinute}`);
+      if (/EMOM/i.test(config.formato) && timerSeconds > 0) {
+        const currentMinute = Math.min(config.minutos, Math.floor((totalDuration - timerSeconds) / 60) + 1);
+        if (currentMinute > emomMinute) {
+          rounds += currentMinute - emomMinute;
+          emomMinute = currentMinute;
+          voiceCoach.announcePhase(`Minuto ${emomMinute}`);
+        }
       }
       if (timerSeconds === 0) {
         clearTimer(true);
         timerFinished = true;
         voiceCoach.announceFinish('Tiempo terminado');
       } else {
-        voiceCoach.onTimerTick({ durationSeconds: workDurationSeconds || config.minutos * 60, remainingSeconds: timerSeconds, excludeInitialSecond: true });
+        voiceCoach.onTimerTick({ durationSeconds: totalDuration, remainingSeconds: timerSeconds, excludeInitialSecond: true });
       }
     } else {
       timerSeconds = Math.floor((workElapsedMs + Math.max(0, now - workStartedAt)) / 1000);

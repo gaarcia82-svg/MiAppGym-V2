@@ -126,7 +126,10 @@ export function createBreathingFeature({ saveSession, runAction }) {
       phaseLabel.textContent = PHASE_LABELS[phase.id];
       if (phase.id !== lastSpokenPhase) {
         lastSpokenPhase = phase.id;
-        voiceCoach.announcePhase(PHASE_VOICE[phase.id]);
+        voiceCoach.announcePhase(PHASE_VOICE[phase.id], { resetCues: false });
+      }
+      if (targetSeconds > 0) {
+        voiceCoach.onTimerTick({ durationSeconds: targetSeconds, remainingSeconds: targetSeconds - exactSeconds, countdownFrom: 10, excludeInitialSecond: true });
       }
     } else {
       phaseLabel.textContent = notice;
@@ -168,6 +171,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
 
   /** Inicia el ritmo desde el tiempo acumulado y solicita el siguiente fotograma. */
   function startTimer() {
+    if (elapsedMilliseconds === 0) voiceCoach.resetTimerCues();
     startedAt = Date.now();
     running = true;
     lastSpokenPhase = '';

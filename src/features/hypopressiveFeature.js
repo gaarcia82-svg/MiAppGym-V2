@@ -502,7 +502,7 @@ export function createHypopressiveFeature({
   function speakPractice(text, { finish = false } = {}) {
     if (!voiceEnabled) return;
     if (finish) voiceCoach.announceFinish(text);
-    else voiceCoach.announcePhase(text);
+    else voiceCoach.announcePhase(text, { resetCues: false });
     voiceInUse = true;
   }
 
@@ -528,12 +528,14 @@ export function createHypopressiveFeature({
     } else {
       const step = currentStep();
       if (step && voiceEnabled) {
+        const totalMs = timeline.reduce((sum, item) => sum + item.duration * 1000, 0);
+        const futureMs = timeline.slice(stepIndex + 1).reduce((sum, item) => sum + item.duration * 1000, 0);
+        const overallRemainingMs = remainingMs + futureMs;
         const cue = voiceCoach.onTimerTick({
-          durationSeconds: step.duration,
-          remainingSeconds: remainingMs / 1000,
-          enableMotivation: false,
+          durationSeconds: totalMs / 1000,
+          remainingSeconds: overallRemainingMs / 1000,
+          enableMotivation: true,
           countdownFrom: 10,
-          minCountdownDuration: 10,
           excludeInitialSecond: true
         });
         if (cue.type) voiceInUse = true;

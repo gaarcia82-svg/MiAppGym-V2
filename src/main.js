@@ -35,6 +35,7 @@ import { showToast } from './ui/toast.js';
 const dashboardContainer = document.getElementById('dashboard-stats');
 const feedback = document.getElementById('app-feedback');
 const statusLabel = document.querySelector('.local-only-status');
+const sharedSyncStatusLabel = document.getElementById('shared-sync-status');
 const syncButton = document.querySelector('[data-shared-sync-action]');
 
 const SHARED_SYNC_INITIALIZED_KEY = 'miappgym-v2:shared-sync-initialized';
@@ -50,8 +51,9 @@ let lastRemoteEtag = null;
 let lastSyncedLocalContent = null;
 let writeQueue = Promise.resolve();
 
-/** Actualiza la etiqueta de estado en la cabecera. */
+/** Actualiza la etiqueta de estado en la cabecera y dentro de Ajustes. */
 function setSyncStatus(text) {
+  if (sharedSyncStatusLabel) sharedSyncStatusLabel.textContent = text;
   if (!statusLabel) return;
   statusLabel.textContent = text;
   statusLabel.classList.remove('sync-ok', 'sync-saving', 'sync-err');
@@ -194,8 +196,9 @@ async function connectSharedSync(accessCode) {
       const choice = await promptSyncConflict(local, remote);
       if (generation !== connectionGeneration) return;
       if (choice === 'upload-local') {
+        const latestLocal = loadDatabase() ?? local;
         saveAutoRollbackSnapshot();
-        needsFlush = !(await uploadInitialDatabase(local, generation, { force: true }));
+        needsFlush = !(await uploadInitialDatabase(latestLocal, generation, { force: true }));
         setSyncStatus(needsFlush ? '⏳ Guardando los últimos cambios...' : '☁️ Copia local subida a la nube');
       } else if (choice === 'use-remote') {
         saveAutoRollbackSnapshot();

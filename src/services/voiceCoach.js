@@ -363,8 +363,8 @@ export function createVoiceCoach(options = {}) {
     return cue;
   }
 
-  function announcePhase(label) {
-    resetTimerCues();
+  function announcePhase(label, { resetCues = true } = {}) {
+    if (resetCues) resetTimerCues();
     if (!label) return false;
     return speak(label, { interrupt: true, fallbackBeep: 'transition' });
   }

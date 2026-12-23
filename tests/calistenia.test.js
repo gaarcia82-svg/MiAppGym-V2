@@ -3,7 +3,7 @@ import test from 'node:test';
 import { EXERCISE_BLOCKS, PEDREGUER_PARK, PRESET_ROUTINES, PRESET_WORKOUTS, SAFETY_PROTOCOLS, exerciseFitsEquipment } from '../src/features/calistenia/calisteniaData.js';
 import {
   readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaPark,
-  saveCalisteniaSession, setCalisteniaAdaptation
+  saveCalisteniaPhoto, saveCalisteniaSession, setCalisteniaAdaptation
 } from '../src/services/calisteniaRepository.js';
 
 function withMockStorage(initial, callback) {
@@ -98,5 +98,15 @@ test('guarda series de Calistenia sin modificar rutinas generales y rechaza sesi
     input.ejercicios[0].series.forEach((set) => { set.completada = false; });
     assert.throws(() => saveCalisteniaSession(input), /al menos una serie/);
     assert.equal(read().calisteniaData.sesiones.length, 1);
+  });
+});
+
+test('guarda una foto de referencia por ejercicio sin alterar el resto de datos', () => {
+  withMockStorage({ sesiones: [{ id: 'anterior' }] }, (read) => {
+    saveCalisteniaPhoto('flex-inclinada', 'data:image/jpeg;base64,ZmFrZQ==');
+    assert.equal(read().calisteniaData.fotos['flex-inclinada'], 'data:image/jpeg;base64,ZmFrZQ==');
+    assert.deepEqual(read().sesiones, [{ id: 'anterior' }]);
+    assert.throws(() => saveCalisteniaPhoto('desconocido', 'data:image/jpeg;base64,ZmFrZQ=='), /foto/);
+    assert.throws(() => saveCalisteniaPhoto('flex-inclinada', 'https://example.com/foto.jpg'), /foto/);
   });
 });

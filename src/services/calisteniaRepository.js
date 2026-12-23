@@ -1,18 +1,20 @@
 import { loadDatabase, saveDatabase } from './localDatabase.js';
-import { PARK_EQUIPMENT, PEDREGUER_PARK, SAFETY_PROTOCOLS } from '../features/calistenia/calisteniaData.js';
+import { EXERCISE_BLOCKS, PARK_EQUIPMENT, PEDREGUER_PARK, SAFETY_PROTOCOLS } from '../features/calistenia/calisteniaData.js';
 
 const DEFAULT = {
   parques: [],
   parqueActivo: PEDREGUER_PARK.id,
   challenge: { semana: 1, completados: [] },
   adaptations: {},
-  sesiones: []
+  sesiones: [],
+  fotos: {}
 };
 
 export function readCalisteniaData(database = loadDatabase()) {
   const source = database?.calisteniaData;
   if (source !== undefined && source !== null && (typeof source !== 'object' || Array.isArray(source))) throw new Error('Los datos locales de Calistenia no son válidos.');
   const data = source ?? {};
+  if (data.fotos != null && (typeof data.fotos !== 'object' || Array.isArray(data.fotos))) throw new Error('Las fotos de Calistenia no tienen un formato válido.');
   if (data.parques != null && !Array.isArray(data.parques)) throw new Error('Los parques de Calistenia no contienen una lista válida.');
   if (data.sesiones != null && !Array.isArray(data.sesiones)) throw new Error('Las sesiones de Calistenia no contienen una lista válida.');
   const parks = [...(data.parques ?? [])];
@@ -26,7 +28,8 @@ export function readCalisteniaData(database = loadDatabase()) {
     parques: parks,
     challenge: data.challenge && typeof data.challenge === 'object' ? { ...DEFAULT.challenge, ...data.challenge } : { ...DEFAULT.challenge, completados: [] },
     adaptations: data.adaptations && typeof data.adaptations === 'object' && !Array.isArray(data.adaptations) ? data.adaptations : {},
-    sesiones: data.sesiones ?? []
+    sesiones: data.sesiones ?? [],
+    fotos: data.fotos ?? {}
   };
 }
 
@@ -43,6 +46,16 @@ export function saveCalisteniaPark({ id, name, equipment }) {
   const parks = id ? state.parques.map((item) => item.id === id ? { ...item, ...parque } : item) : [parque, ...state.parques];
   saveDatabase({ ...database, calisteniaData: { ...state, parques: parks, parqueActivo: parque.id } });
   return parque;
+}
+
+export function saveCalisteniaPhoto(exerciseId, dataUrl) {
+  const validIds = new Set(EXERCISE_BLOCKS.flatMap((block) => block.ejercicios.map((exercise) => exercise.id)));
+  if (!validIds.has(exerciseId) || typeof dataUrl !== 'string' || !/^data:image\/(?:jpeg|png|webp);base64,/.test(dataUrl) || dataUrl.length > 1_500_000) {
+    throw new Error('La foto del ejercicio no es válida o es demasiado grande.');
+  }
+  const database = loadDatabase() ?? {};
+  const state = readCalisteniaData(database);
+  saveDatabase({ ...database, calisteniaData: { ...state, fotos: { ...state.fotos, [exerciseId]: dataUrl } } });
 }
 
 export function selectCalisteniaPark(id) {

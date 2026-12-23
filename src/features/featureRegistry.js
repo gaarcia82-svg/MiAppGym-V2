@@ -18,6 +18,7 @@ import { createHomeNavigationFeature } from './dashboard/homeNavigationFeature.j
 import { createTaskNavigationFeature } from './dashboard/taskNavigationFeature.js';
 import { createDiaryFeature } from './diary/diaryFeature.js';
 import { createIntimateFeature } from './intimate/intimateFeature.js';
+import { createIntimateEducationFeature } from './intimate/intimateEducationFeature.js';
 import { createHypopressiveFeature } from './hypopressiveFeature.js';
 import { createFasciaFeature } from './fasciaFeature.js';
 import { createMindNavigationFeature } from './mindNavigationFeature.js';
@@ -46,6 +47,7 @@ import {
 } from '../services/shiftRepository.js';
 import { loadTrainingData, saveTrainingData } from '../services/trainingRepository.js';
 import { saveCompletedWorkout } from '../services/workoutRepository.js';
+import { createPillSession } from '../domain/pillSession.js';
 import { saveStudyBlock } from '../services/studyRepository.js';
 import { saveBreathingSession } from '../services/breathingRepository.js';
 import { saveApneaPersonalBest, saveApneaSession } from '../services/apneaRepository.js';
@@ -164,27 +166,10 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   createPillsFeature({
     runAction,
     savePill({ name, repetitions, minutes, seconds }) {
-      const now = new Date();
-      const date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
       saveCompletedWorkout({
         routineId: null,
-        session: {
-          id: globalThis.crypto?.randomUUID?.() || `pill-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-          fecha: date,
-          hora: `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
-          disciplina: 'Píldora Rápida',
-          subtipo: 'Descanso activo',
-          nombre: seconds ? `${name} · ${seconds} s` : `${repetitions} ${name}`,
-          minutos,
-          segundos: seconds || minutes * 60,
-          volumen: 0,
-          musculos: {},
-          valoracion: '',
-          notas: seconds ? `${seconds} segundos durante un descanso activo.` : `${repetitions} repeticiones durante un descanso activo.`
-        }
+        session: createPillSession({ name, repetitions, minutes, seconds })
       });
-      const database = loadDatabase();
-      renderDashboardFeature({ database, trainingData: loadTrainingData(database) });
       showToast('✓ Píldora registrada');
     }
   });
@@ -248,6 +233,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     dictate: dictation.start,
     runAction
   });
+  const intimateEducationFeature = createIntimateEducationFeature(document.getElementById('intimate-education'));
   const studyFeature = createStudyFeature({
     saveBlock: saveStudyBlock,
     runAction
@@ -375,6 +361,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   /** Renderiza el ciclo y los registros privados dentro de una única pestaña Íntimo. */
   function renderIntimateFeature({ database }) {
     intimateFeature.render(database);
+    intimateEducationFeature.render();
   }
 
   /** Renderiza el historial de estudio dentro de Mente con la base local actual. */
