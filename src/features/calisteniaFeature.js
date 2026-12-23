@@ -2,14 +2,21 @@ import {
   EXERCISE_BLOCKS,
   PARK_EQUIPMENT,
   PRESET_ROUTINES,
+  PRESET_WORKOUTS,
   SAFETY_PROTOCOLS,
   SCAPULA_GUIDE,
-  WARMUP_PROTOCOL
+  WARMUP_PROTOCOL,
+  exerciseFitsEquipment
 } from './calistenia/calisteniaData.js';
+import { createCalisteniaTrainer } from './calistenia/calisteniaTrainer.js';
 import { createElement } from '../ui/dom.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
+import { readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaSession } from '../services/calisteniaRepository.js';
 
-export function createCalisteniaFeature({ getDatabase, savePark, selectPark, toggleChallengeDay, setAdaptation, runAction }) {
+export function createCalisteniaFeature({
+  getDatabase, savePark, selectPark, toggleChallengeDay, setAdaptation, runAction,
+  saveAdaptationDay = saveCalisteniaAdaptationDay, saveSession = saveCalisteniaSession
+}) {
   const root = document.getElementById('view-calistenia');
   const equipment = document.getElementById('calistenia-equipment');
   const parkName = document.getElementById('calistenia-park-name');
@@ -21,8 +28,27 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
   const scapula = document.getElementById('calistenia-scapula');
   const timerLabel = document.getElementById('calistenia-timer-label');
   const timerClock = document.getElementById('calistenia-timer-clock');
+  const history = createElement('div', 'card mt-1 calistenia-history');
+  root.querySelector('[data-calistenia-panel="routines"]').append(history);
+  const dayDialog = document.createElement('dialog');
+  dayDialog.className = 'editor-dialog calistenia-day-dialog';
+  dayDialog.setAttribute('aria-labelledby', 'calistenia-day-title');
+  dayDialog.innerHTML = `
+    <form>
+      <h3 id="calistenia-day-title"></h3>
+      <label>Fecha<input type="date" name="fecha" required></label>
+      <label>Ejercicio o rutina<input type="text" name="actividad" maxlength="200" required></label>
+      <label>Nota opcional<textarea name="nota" maxlength="1000" rows="3"></textarea></label>
+      <div class="calistenia-day-actions">
+        <button class="btn-primary-full" type="submit">Guardar día</button>
+        <button class="btn-outline-full" type="button" data-calistenia-action="remove-day">Desmarcar</button>
+        <button class="btn-ghost-sm" type="button" data-calistenia-action="close-day">Cancelar</button>
+      </div>
+    </form>`;
+  root.append(dayDialog);
   let database = getDatabase?.() ?? {};
   let activeTab = 'park';
+  let selectedDay = null;
   let timerSeconds = 0;
   let timerRunning = false;
   const ticker = createIntervalTicker(() => {
@@ -35,13 +61,29 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
       timerLabel.textContent = 'Temporizador terminado';
     }
   });
+  const trainer = createCalisteniaTrainer({
+    root, saveSession, runAction,
+    onSaved() { database = getDatabase(); renderHistory(); }
+  });
+
+  equipment.className = 'calistenia-equipment';
+  equipment.replaceChildren();
+  PARK_EQUIPMENT.forEach((item) => {
+    const label = createElement('label', 'calistenia-equipment-option');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.dataset.equipment = item.id;
+    label.append(checkbox, createElement('span', '', `${item.icon} ${item.label}`));
+    equipment.append(label);
+  });
 
   function state() {
-    return database?.calisteniaData ?? { parques: [], parqueActivo: '', challenge: { semana: 1, completados: [] }, adaptations: {} };
+    return readCalisteniaData(database);
   }
 
   function setTab(tab) {
     activeTab = tab;
+    trainer.setTab(tab);
     root.querySelectorAll('[data-calistenia-panel]').forEach((panel) => { panel.hidden = panel.dataset.calisteniaPanel !== tab; });
     root.querySelectorAll('[data-calistenia-tab]').forEach((button) => {
       const selected = button.dataset.calisteniaTab === tab;
@@ -59,8 +101,9 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     parkSelect.value = current.parqueActivo || '';
     const selected = current.parques.find((park) => park.id === parkSelect.value);
     const allowed = selected ? new Set(selected.equipment) : null;
+    parkName.value = selected?.name || '';
     equipment.querySelectorAll('[data-equipment]').forEach((checkbox) => {
-      checkbox.checked = selected ? allowed.has(checkbox.dataset.equipment) : checkbox.checked;
+      checkbox.checked = selected ? allowed.has(checkbox.dataset.equipment) : false;
     });
   }
 
@@ -70,23 +113,25 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     const allowed = selected ? new Set(selected.equipment) : null;
     exercises.replaceChildren();
     EXERCISE_BLOCKS.forEach((block) => {
-      const card = createElement('article', 'card mt-1');
+      const card = createElement('article', 'card mt-1 calistenia-progression');
       card.append(createElement('h3', '', block.titulo));
-      block.ejercicios
-        .filter((exercise) => !allowed || exercise.equipo.some((item) => allowed.has(item)))
-        .forEach((exercise) => {
-          const row = createElement('div', 'item-row');
+      const available = block.ejercicios.filter((exercise) => !allowed || exerciseFitsEquipment(exercise, allowed));
+      available.forEach((exercise) => {
+          const row = createElement('button', 'calistenia-exercise');
+          row.type = 'button';
+          row.dataset.calisteniaAction = 'start-exercise';
+          row.dataset.exerciseId = exercise.id;
           row.append(
-            createElement('div', '', ''),
             createElement('strong', '', exercise.nombre),
             createElement('small', 'muted', `Nivel ${exercise.nivel} · ${exercise.equipo.map((item) => PARK_EQUIPMENT.find((x) => x.id === item)?.label || item).join(', ')}`),
-            createElement('p', 'muted', `${exercise.musculos} · Escápulas: ${exercise.escapula}`)
+            createElement('small', 'muted', `${exercise.musculos} · Escápulas: ${exercise.escapula}`),
+            createElement('span', 'calistenia-start-label', '▶ Realizar')
           );
           card.append(row);
         });
-      if (allowed && !block.ejercicios.some((exercise) => exercise.equipo.some((item) => allowed.has(item)))) card.hidden = true;
-      exercises.append(card);
+      if (available.length) exercises.append(card);
     });
+    if (!exercises.children.length) exercises.append(createElement('p', 'muted', 'No hay ejercicios con el material seleccionado.'));
   }
 
   function renderWarmup() {
@@ -124,23 +169,37 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     adaptationProgress.replaceChildren();
     SAFETY_PROTOCOLS.objetivos.forEach((objective) => {
       const saved = stateValue.adaptations[objective.id];
-      let elapsed = 0;
-      if (saved?.startDate) {
-        const start = new Date(`${saved.startDate}T00:00:00`);
-        elapsed = Math.max(0, Math.floor((Date.now() - start.getTime()) / 86400000));
-      }
-
-      const percent = Math.min(100, Math.round((elapsed / objective.dias) * 100));
-      const card = createElement('article', 'card mt-1');
+      const days = saved?.days ?? {};
+      if (!days || typeof days !== 'object' || Array.isArray(days)) throw new Error('Los días de adaptación no tienen un formato válido.');
+      const completed = Object.keys(days).filter((day) => Number.isInteger(Number(day)) && Number(day) >= 1 && Number(day) <= objective.dias && days[day]).length;
+      const percent = Math.round((completed / objective.dias) * 100);
+      const card = createElement('article', 'card mt-1 calistenia-adaptation');
       card.append(createElement('h3', '', objective.nombre), createElement('p', 'muted', objective.fases));
       const progress = document.createElement('progress');
-      progress.max = 100; progress.value = percent;
-      card.append(progress, createElement('p', '', `${elapsed} / ${objective.dias} días · ${percent}%`));
+      progress.max = objective.dias; progress.value = completed;
+      progress.setAttribute('aria-label', `Días completados de ${objective.nombre}`);
+      card.append(progress, createElement('p', '', `${completed} / ${objective.dias} días · ${percent}%`));
       const date = document.createElement('input');
       date.type = 'date';
       date.value = saved?.startDate || '';
       date.dataset.adaptationId = objective.id;
-      card.append(createElement('small', 'muted', 'Fecha de inicio'), date);
+      const dateLabel = createElement('label', 'muted', 'Fecha de inicio');
+      dateLabel.append(date);
+      card.append(dateLabel);
+      const grid = createElement('div', 'calistenia-day-grid');
+      grid.setAttribute('aria-label', `Días de ${objective.nombre}`);
+      for (let day = 1; day <= objective.dias; day += 1) {
+        const record = days[day];
+        const dayButton = createElement('button', `calistenia-day${record ? ' is-complete' : ''}`, String(day));
+        dayButton.type = 'button';
+        dayButton.dataset.calisteniaAction = 'open-day';
+        dayButton.dataset.objective = objective.id;
+        dayButton.dataset.day = String(day);
+        dayButton.setAttribute('aria-pressed', String(Boolean(record)));
+        dayButton.setAttribute('aria-label', record ? `Día ${day}, completado: ${record.actividad}, ${record.fecha}` : `Día ${day}, pendiente`);
+        grid.append(dayButton);
+      }
+      card.append(grid);
       adaptationProgress.append(card);
     });
   }
@@ -148,12 +207,17 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
   function renderRoutinesAndScapula() {
     routines.replaceChildren();
     PRESET_ROUTINES.forEach((routine) => {
-      const card = createElement('article', 'item-row');
+      const card = createElement('button', 'calistenia-routine-card');
+      card.type = 'button';
+      card.dataset.calisteniaAction = 'start-routine';
+      card.dataset.routineId = routine.id;
+      card.setAttribute('aria-label', `Entrenar ${routine.nombre}`);
       card.append(
         createElement('strong', '', routine.nombre),
         createElement('small', 'muted', `${routine.fuente} · Descanso ${routine.descanso}`),
-        createElement('p', '', routine.descripcion),
-        createElement('p', 'muted', routine.ejercicios.join(' · '))
+        createElement('span', '', routine.descripcion),
+        createElement('span', 'muted', routine.ejercicios.join(' · ')),
+        createElement('span', 'calistenia-start-label', '▶ Entrenar')
       );
       routines.append(card);
     });
@@ -168,6 +232,43 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     });
   }
 
+  function renderHistory() {
+    history.replaceChildren(createElement('h3', '', 'Sesiones de Calistenia'));
+    const sessions = state().sesiones;
+    if (!sessions.length) {
+      history.append(createElement('p', 'muted', 'Todavía no hay sesiones guardadas.'));
+      return;
+    }
+    sessions.slice(0, 20).forEach((item) => {
+      const row = createElement('details', 'calistenia-history-row');
+      row.append(createElement('summary', '', `${item.nombre} · ${item.fecha} ${item.hora}`));
+      const list = createElement('ul');
+      item.ejercicios.forEach((exercise) => {
+        const done = exercise.series
+          .map((set, index) => set.completada ? `serie ${index + 1}: ${set.modo === 'tiempo' ? `${set.segundos} s` : `${set.repeticiones} reps`}` : '')
+          .filter(Boolean);
+        if (done.length) list.append(createElement('li', '', `${exercise.nombre} · ${done.join(' · ')}`));
+      });
+      row.append(list);
+      history.append(row);
+    });
+  }
+
+  function openDay(id, day) {
+    const objective = SAFETY_PROTOCOLS.objetivos.find((item) => item.id === id);
+    if (!objective || !Number.isInteger(day) || day < 1 || day > objective.dias) throw new Error('El día de adaptación no es válido.');
+    selectedDay = { id, day };
+    const record = state().adaptations[id]?.days?.[day];
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    dayDialog.querySelector('#calistenia-day-title').textContent = `${objective.nombre} · Día ${day}`;
+    dayDialog.querySelector('[name="fecha"]').value = record?.fecha || today;
+    dayDialog.querySelector('[name="actividad"]').value = record?.actividad || '';
+    dayDialog.querySelector('[name="nota"]').value = record?.nota || '';
+    dayDialog.querySelector('[data-calistenia-action="remove-day"]').hidden = !record;
+    dayDialog.showModal();
+  }
+
   function render() {
     database = getDatabase?.() ?? database;
     renderParks();
@@ -176,6 +277,7 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     renderChallenge();
     renderAdaptations();
     renderRoutinesAndScapula();
+    renderHistory();
   }
 
   root.addEventListener('click', (event) => {
@@ -187,9 +289,31 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     runAction(() => {
       if (action.dataset.calisteniaAction === 'save-park') {
         const selected = [...equipment.querySelectorAll('[data-equipment]:checked')].map((item) => item.dataset.equipment);
-        savePark({ name: parkName.value, equipment: selected });
+        const previous = state().parques.find((park) => park.id === parkSelect.value);
+        savePark({ id: previous && previous.name === parkName.value.trim() ? previous.id : undefined, name: parkName.value, equipment: selected });
         database = getDatabase();
         render();
+        setTab('progressions');
+      }
+      if (action.dataset.calisteniaAction === 'start-exercise') {
+        const exercise = EXERCISE_BLOCKS.flatMap((block) => block.ejercicios).find((item) => item.id === action.dataset.exerciseId);
+        if (!exercise) throw new Error('No se encontró el ejercicio de Calistenia.');
+        trainer.start({ nombre: exercise.nombre, tipo: 'ejercicio', origin: 'progressions', ejercicios: [{ id: exercise.id, nombre: exercise.nombre, series: 1, repeticiones: 10 }] });
+      }
+      if (action.dataset.calisteniaAction === 'start-routine') {
+        const routine = PRESET_ROUTINES.find((item) => item.id === action.dataset.routineId);
+        const workout = PRESET_WORKOUTS[action.dataset.routineId];
+        if (!routine || !workout) throw new Error('No se encontró la rutina de Calistenia.');
+        trainer.start({ nombre: routine.nombre, tipo: 'rutina', rutinaId: routine.id, origin: 'routines', ejercicios: workout });
+      }
+      if (action.dataset.calisteniaAction === 'open-day') openDay(action.dataset.objective, Number(action.dataset.day));
+      if (action.dataset.calisteniaAction === 'close-day') dayDialog.close();
+      if (action.dataset.calisteniaAction === 'remove-day') {
+        if (!selectedDay) throw new Error('Selecciona un día de adaptación.');
+        saveAdaptationDay({ ...selectedDay, completed: false });
+        database = getDatabase();
+        dayDialog.close();
+        renderAdaptations();
       }
       if (action.dataset.calisteniaAction === 'timer') {
         timerSeconds = Number(action.dataset.seconds || 30);
@@ -215,15 +339,26 @@ export function createCalisteniaFeature({ getDatabase, savePark, selectPark, tog
     renderParks(); renderExercises();
   }));
   adaptationProgress.addEventListener('change', (event) => {
-    if (!(event.target instanceof HTMLInputElement)) return;
+    if (!(event.target instanceof HTMLInputElement) || !event.target.matches('[data-adaptation-id]')) return;
     runAction(() => {
       setAdaptation({ id: event.target.dataset.adaptationId, startDate: event.target.value });
       database = getDatabase(); renderAdaptations();
     });
   });
-  challengeDays.addEventListener('click', (event) => {
-    const button = event.target.closest('[data-challenge-day]');
-    if (!button) return;
+  dayDialog.querySelector('form').addEventListener('submit', (event) => {
+    event.preventDefault();
+    runAction(() => {
+      if (!selectedDay) throw new Error('Selecciona un día de adaptación.');
+      saveAdaptationDay({
+        ...selectedDay,
+        date: dayDialog.querySelector('[name="fecha"]').value,
+        activity: dayDialog.querySelector('[name="actividad"]').value,
+        note: dayDialog.querySelector('[name="nota"]').value
+      });
+      database = getDatabase();
+      dayDialog.close();
+      renderAdaptations();
+    });
   });
 
   setTab(activeTab);

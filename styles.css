@@ -38,6 +38,39 @@
 #view-entreno-vivo .routine-workout-side { margin-top: 0.75rem; padding-top: 0.4rem; border-top: 1px solid var(--border); }
 #view-entreno-vivo .routine-workout-side h4 { margin: 0; }
 #view-entreno-vivo .routine-duration-controls { display: flex; flex-wrap: wrap; gap: 0.3rem; }
+#view-calistenia fieldset { min-width: 0; }
+#view-calistenia .calistenia-equipment { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0.5rem; }
+#view-calistenia .calistenia-equipment-option { display: flex; align-items: flex-start; gap: 0.5rem; min-width: 0; margin: 0; padding: 0.6rem; border: 1px solid var(--border); border-radius: 10px; color: var(--text); overflow-wrap: anywhere; }
+#view-calistenia .calistenia-equipment-option input { width: auto; flex: 0 0 auto; margin: 0.15rem 0 0; }
+#view-calistenia .calistenia-progression,
+#view-calistenia .calistenia-routine-card,
+#view-calistenia .calistenia-trainer,
+#view-calistenia .calistenia-adaptation { min-width: 0; overflow-wrap: anywhere; }
+#view-calistenia .calistenia-exercise,
+#view-calistenia .calistenia-routine-card,
+#view-calistenia .calistenia-history-row { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); color: var(--text); text-align: left; overflow-wrap: anywhere; }
+#view-calistenia .calistenia-exercise { width: 100%; margin-top: 0.5rem; cursor: pointer; }
+#view-calistenia .calistenia-routine-card { width: 100%; cursor: pointer; }
+#view-calistenia .calistenia-exercise small,
+#view-calistenia .calistenia-routine-card p { margin: 0; white-space: normal; }
+#view-calistenia .calistenia-start-label { color: var(--primary); font-weight: 700; }
+#view-calistenia .calistenia-trainer-header,
+#view-calistenia .calistenia-trainer-actions,
+#view-calistenia .calistenia-trainer-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+#view-calistenia .calistenia-trainer-header { justify-content: space-between; }
+#view-calistenia .calistenia-trainer progress,
+#view-calistenia .calistenia-adaptation progress { width: 100%; }
+#view-calistenia .calistenia-trainer-set { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; gap: 0.4rem; margin: 0.6rem 0; padding: 0.6rem; border: 1px solid var(--border); border-radius: 12px; }
+#view-calistenia .calistenia-trainer-set strong { grid-column: 1 / -1; }
+#view-calistenia .calistenia-trainer-set label { min-width: 0; margin: 0; }
+#view-calistenia .calistenia-trainer-clock { font-size: 1.15rem; font-weight: 700; }
+#view-calistenia .calistenia-day-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.4rem, 1fr)); gap: 0.3rem; margin-top: 0.75rem; }
+#view-calistenia .calistenia-day { min-height: 2.4rem; padding: 0.25rem; border: 1px solid var(--border); border-radius: 8px; background: var(--surface-soft); color: var(--text); cursor: pointer; }
+#view-calistenia .calistenia-day.is-complete { background: var(--primary); border-color: var(--primary); color: white; }
+#view-calistenia .calistenia-day-actions { display: grid; gap: 0.5rem; margin-top: 0.75rem; }
+@media (max-width: 520px) {
+  #view-calistenia .calistenia-equipment { grid-template-columns: minmax(0, 1fr); }
+}
 .app-toast { position: fixed; z-index: 1000; bottom: 5rem; left: 50%; transform: translateX(-50%); max-width: 90vw; padding: 0.75rem 1rem; border-radius: 0.75rem; background: #193550; color: #fff; box-shadow: 0 4px 16px #0004; }
 .app-toast[hidden] { display: none; }
 :focus-visible { outline: 3px solid #2563eb; outline-offset: 3px; }

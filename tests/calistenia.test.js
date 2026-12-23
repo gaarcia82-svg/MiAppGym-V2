@@ -1,18 +1,102 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { EXERCISE_BLOCKS, PARK_EQUIPMENT, PRESET_ROUTINES, SAFETY_PROTOCOLS } from '../src/features/calistenia/calisteniaData.js';
-import { readCalisteniaData, toggleCalisteniaChallengeDay } from '../src/services/calisteniaRepository.js';
+import { EXERCISE_BLOCKS, PEDREGUER_PARK, PRESET_ROUTINES, PRESET_WORKOUTS, SAFETY_PROTOCOLS, exerciseFitsEquipment } from '../src/features/calistenia/calisteniaData.js';
+import {
+  readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaPark,
+  saveCalisteniaSession, setCalisteniaAdaptation
+} from '../src/services/calisteniaRepository.js';
 
-test('incluye los ocho bloques principales y material de parque', () => {
-  assert.equal(EXERCISE_BLOCKS.length, 8);
-  assert.equal(PARK_EQUIPMENT.length, 8);
-  assert.ok(PRESET_ROUTINES.length >= 6);
+function withMockStorage(initial, callback) {
+  const originalWindow = globalThis.window;
+  const originalCustomEvent = globalThis.CustomEvent;
+  let serialized = JSON.stringify(initial);
+  globalThis.window = {
+    localStorage: {
+      getItem: () => serialized,
+      setItem: (_key, value) => { serialized = value; }
+    },
+    dispatchEvent() {}
+  };
+  globalThis.CustomEvent = class CustomEvent {};
+  try { callback(() => JSON.parse(serialized)); }
+  finally {
+    if (originalWindow === undefined) delete globalThis.window; else globalThis.window = originalWindow;
+    if (originalCustomEvent === undefined) delete globalThis.CustomEvent; else globalThis.CustomEvent = originalCustomEvent;
+  }
+}
+
+test('ofrece Pedreguer por defecto sin reemplazar el parque activo anterior', () => {
+  const initial = readCalisteniaData({});
+  assert.equal(initial.parqueActivo, PEDREGUER_PARK.id);
+  assert.ok(initial.parques[0].equipment.includes('monkey'));
+  assert.equal(readCalisteniaData({ calisteniaData: { parques: [], parqueActivo: '' } }).parqueActivo, PEDREGUER_PARK.id);
+  assert.equal(readCalisteniaData({ calisteniaData: { parques: [PEDREGUER_PARK], parqueActivo: '' } }).parqueActivo, '');
+  const previous = readCalisteniaData({ calisteniaData: { parques: [{ id: 'mio', name: 'Mi parque', equipment: ['suelo'] }], parqueActivo: 'mio' } });
+  assert.equal(previous.parqueActivo, 'mio');
+  assert.ok(previous.parques.some((park) => park.id === PEDREGUER_PARK.id));
+});
+
+test('filtra material alternativo y material requerido conjuntamente', () => {
+  const all = EXERCISE_BLOCKS.flatMap((block) => block.ejercicios);
+  const find = (id) => all.find((exercise) => exercise.id === id);
+  assert.equal(exerciseFitsEquipment(find('flex-inclinada'), ['barra_baja']), true);
+  assert.equal(exerciseFitsEquipment(find('pino-pared'), ['suelo']), false);
+  assert.equal(exerciseFitsEquipment(find('pino-pared'), ['suelo', 'pared']), true);
+  assert.equal(exerciseFitsEquipment(find('salto-banco'), PEDREGUER_PARK.equipment), false);
+  assert.equal(exerciseFitsEquipment(find('crunch-banco-inclinado'), PEDREGUER_PARK.equipment), true);
+  assert.equal(exerciseFitsEquipment(find('monkey-traverse'), ['monkey']), true);
+  assert.equal(exerciseFitsEquipment(find('monkey-traverse'), ['suelo']), false);
+});
+
+test('cada rutina predefinida contiene pasos ejecutables', () => {
+  for (const routine of PRESET_ROUTINES) {
+    assert.ok(PRESET_WORKOUTS[routine.id]?.length, routine.id);
+    assert.ok(PRESET_WORKOUTS[routine.id].every((item) => item.nombre && item.series > 0 && item.repeticiones > 0));
+  }
   assert.ok(SAFETY_PROTOCOLS.objetivos.every((item) => item.dias === 90));
 });
 
-test('filtra ejercicios por equipo sin mutar el catálogo', () => {
-  const onlyFloor = EXERCISE_BLOCKS.flatMap((block) => block.ejercicios)
-    .filter((exercise) => exercise.equipo.includes('suelo'));
-  assert.ok(onlyFloor.length > 0);
-  assert.equal(EXERCISE_BLOCKS.some((block) => block.ejercicios.some((exercise) => exercise.equipo.includes('suelo'))), true);
+test('actualiza el parque elegido sin duplicarlo ni perder otros datos', () => {
+  withMockStorage({ otro: 1 }, (read) => {
+    saveCalisteniaPark({ id: PEDREGUER_PARK.id, name: PEDREGUER_PARK.name, equipment: ['suelo'] });
+    const saved = read();
+    assert.equal(saved.otro, 1);
+    assert.equal(saved.calisteniaData.parques.filter((park) => park.id === PEDREGUER_PARK.id).length, 1);
+    assert.deepEqual(saved.calisteniaData.parques[0].equipment, ['suelo']);
+    assert.equal(readCalisteniaData(saved).parqueActivo, PEDREGUER_PARK.id);
+  });
+});
+
+test('marca, edita y desmarca días de adaptación conservando la fecha inicial y otros objetivos', () => {
+  withMockStorage({ calisteniaData: { adaptations: { planche: { startDate: '2026-01-01' }, 'front-lever': { startDate: '2025-01-01' } } } }, (read) => {
+    saveCalisteniaAdaptationDay({ id: 'planche', day: 90, date: '2026-12-23', activity: 'Planche lean', note: 'Suave' });
+    setCalisteniaAdaptation({ id: 'planche', startDate: '2026-02-01' });
+    assert.deepEqual(read().calisteniaData.adaptations.planche.days['90'], { fecha: '2026-12-23', actividad: 'Planche lean', nota: 'Suave' });
+    assert.equal(read().calisteniaData.adaptations['front-lever'].startDate, '2025-01-01');
+    assert.throws(() => saveCalisteniaAdaptationDay({ id: 'planche', day: 91, date: '2026-12-23', activity: 'X' }), /día/);
+    assert.throws(() => saveCalisteniaAdaptationDay({ id: 'planche', day: 1, date: '2026-02-30', activity: 'X' }), /fecha/);
+    saveCalisteniaAdaptationDay({ id: 'planche', day: 90, completed: false });
+    assert.deepEqual(read().calisteniaData.adaptations.planche.days, {});
+    assert.equal(read().calisteniaData.adaptations.planche.startDate, '2026-02-01');
+  });
+});
+
+test('guarda series de Calistenia sin modificar rutinas generales y rechaza sesiones vacías', () => {
+  withMockStorage({ rutinas: [{ id: 'hiper' }], sesiones: [{ id: 'anterior' }] }, (read) => {
+    const input = {
+      tipo: 'rutina', nombre: 'Pedreguer Inicio', rutinaId: 'pedreguer-inicio', duracionSeg: 90,
+      ejercicios: [{ nombre: 'Flexiones', series: [
+        { modo: 'reps', repeticiones: 8, segundos: 30, completada: true },
+        { modo: 'tiempo', repeticiones: 10, segundos: 20, completada: true }
+      ] }]
+    };
+    saveCalisteniaSession(input);
+    const saved = read();
+    assert.equal(saved.calisteniaData.sesiones[0].ejercicios[0].series[1].segundos, 20);
+    assert.deepEqual(saved.rutinas, [{ id: 'hiper' }]);
+    assert.deepEqual(saved.sesiones, [{ id: 'anterior' }]);
+    input.ejercicios[0].series.forEach((set) => { set.completada = false; });
+    assert.throws(() => saveCalisteniaSession(input), /al menos una serie/);
+    assert.equal(read().calisteniaData.sesiones.length, 1);
+  });
 });
