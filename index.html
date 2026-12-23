@@ -299,6 +299,7 @@
               <strong id="pill-clock" class="pill-timer-clock">01:00</strong>
               <progress id="pill-progress" max="100" value="0" aria-label="Progreso del temporizador"></progress>
             </div>
+            <p id="pill-timer-hint" class="muted" hidden>Inicia el temporizador; puedes registrar la píldora cuando hayas hecho al menos un segundo.</p>
             <div class="btn-row-2">
               <button type="button" class="btn-primary-full" data-action="toggle-pill-timer">▶ Iniciar</button>
               <button type="button" class="btn-outline-full" data-action="reset-pill-timer">↺ Reiniciar</button>
@@ -309,6 +310,7 @@
             </div>
           </div>
 
+          <p id="pill-feedback" class="pill-feedback" role="alert" hidden></p>
           <button id="pill-submit" class="btn-primary-full mt-1" type="submit">Registrar píldora</button>
         </form>
       </dialog>

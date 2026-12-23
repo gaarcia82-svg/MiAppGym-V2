@@ -103,6 +103,8 @@ export function createPillsFeature({ savePill, runAction, getExercises }) {
   const status = document.getElementById('pill-timer-status');
   const progress = document.getElementById('pill-progress');
   const submitButton = document.getElementById('pill-submit');
+  const timerHint = document.getElementById('pill-timer-hint');
+  const feedback = document.getElementById('pill-feedback');
   const toggle = dialog.querySelector('[data-action="toggle-pill-timer"]');
   const voiceToggle = dialog.querySelector('[data-action="toggle-pill-voice"]');
   const modeButtons = Array.from(dialog.querySelectorAll?.('[data-action="set-pill-mode"]') ?? []);
@@ -195,7 +197,9 @@ export function createPillsFeature({ savePill, runAction, getExercises }) {
       submitButton.textContent = mode === 'timed' && doneSeconds > 0
         ? `Registrar píldora (${doneSeconds} s)`
         : 'Registrar píldora';
+      submitButton.disabled = mode === 'timed' && doneSeconds === 0;
     }
+    if (timerHint) timerHint.hidden = mode !== 'timed' || doneSeconds > 0;
   }
 
   function stopTimer({ resetSpeech = true } = {}) {
@@ -303,6 +307,10 @@ export function createPillsFeature({ savePill, runAction, getExercises }) {
   }
 
   function openDialog() {
+    if (feedback) {
+      feedback.textContent = '';
+      feedback.hidden = true;
+    }
     loadCatalogList();
     if (searchInput) searchInput.value = '';
     renderCatalogOptions();
@@ -369,24 +377,36 @@ export function createPillsFeature({ savePill, runAction, getExercises }) {
     event.preventDefault();
     if (!form.reportValidity()) return;
     runAction(() => {
-      if (mode === 'timed' && ticker.isRunning) {
-        stopTimer();
+      try {
+        if (mode === 'timed' && ticker.isRunning) {
+          stopTimer();
+        }
+        const realSeconds = completed
+          ? Math.max(1, Math.round(elapsedMs / 1000) || duration)
+          : Math.floor(elapsedMs / 1000);
+        submitPill({
+          name: name.value,
+          timed: mode === 'timed',
+          repetitions: repetitions.value,
+          minutes: minutes.value,
+          bilateral: Boolean(bilateralInput?.checked),
+          seconds: secondsInput.value,
+          elapsedSeconds: mode === 'timed' && realSeconds > 0 ? realSeconds : undefined,
+          completed
+        }, savePill);
+        if (feedback) {
+          feedback.textContent = '';
+          feedback.hidden = true;
+        }
+        resetTimer();
+        dialog.close();
+      } catch (error) {
+        if (feedback) {
+          feedback.textContent = error instanceof Error ? error.message : String(error);
+          feedback.hidden = false;
+        }
+        throw error;
       }
-      const realSeconds = completed
-        ? Math.max(1, Math.round(elapsedMs / 1000) || duration)
-        : Math.floor(elapsedMs / 1000);
-      submitPill({
-        name: name.value,
-        timed: mode === 'timed',
-        repetitions: repetitions.value,
-        minutes: minutes.value,
-        bilateral: Boolean(bilateralInput?.checked),
-        seconds: secondsInput.value,
-        elapsedSeconds: mode === 'timed' && realSeconds > 0 ? realSeconds : undefined,
-        completed
-      }, savePill);
-      resetTimer();
-      dialog.close();
     });
   });
 
