@@ -9,6 +9,10 @@ export function createRoutineEntries(exercise, count, reps, weight, catalog, gro
   const group = {
     id: groupId,
     name: exercise.nombre || 'Ejercicio',
+    equipo: exercise.equipo || catalogExercise?.equipo || '',
+    descansoSeg: Number.isFinite(Number(exercise.descansoSeg)) ? Math.max(0, Math.round(Number(exercise.descansoSeg))) : 90,
+    notas: exercise.notas || catalogExercise?.notas || '',
+    note: '',
     img1: exercise.img1 || catalogExercise?.img1,
     img2: exercise.img2 || catalogExercise?.img2,
     defaultReps: isTimedExercise(exercise) ? 10 : reps,

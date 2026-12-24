@@ -90,6 +90,9 @@ export function createWorkoutRecord(workout, date = new Date()) {
   const { date: sessionDate, time } = localDateParts(date);
   const { volume, muscles } = calculateWorkoutSummary(workout.exercises);
   const seconds = Math.max(0, Math.floor(asNumber(workout.elapsedSeconds)));
+  const sessionNote = typeof workout.note === 'string' && workout.note.trim()
+    ? workout.note.trim()
+    : '';
 
   return {
     id: Date.now() + Math.floor(Math.random() * 1000),
@@ -103,15 +106,21 @@ export function createWorkoutRecord(workout, date = new Date()) {
     volumen: volume,
     musculos: muscles,
     valoracion: '',
-    notas: `Sesión en vivo (${formatWorkoutClock(seconds)})`,
+    notas: sessionNote
+      ? `${sessionNote} · Sesión en vivo (${formatWorkoutClock(seconds)})`
+      : `Sesión en vivo (${formatWorkoutClock(seconds)})`,
     rutinaId: workout.routineId ?? null,
-    detalleEjercicios: workout.exercises.map((exercise) => ({
-      nombre: exercise.nombre || '',
-      lado: exercise.lado || '',
-      tipo: isTimedExercise(exercise) ? 'tiempo' : 'reps',
-      series: (Array.isArray(exercise.sets) ? exercise.sets : []).map((set) => ({
-        done: Boolean(set.done), peso: asNumber(set.peso), reps: asNumber(set.reps)
-      }))
-    }))
+    detalleEjercicios: workout.exercises.map((exercise) => {
+      const noteText = String(exercise.routineGroup?.note ?? exercise.nota ?? '').trim();
+      return {
+        nombre: exercise.nombre || '',
+        lado: exercise.lado || '',
+        tipo: isTimedExercise(exercise) ? 'tiempo' : 'reps',
+        ...(noteText ? { nota: noteText } : {}),
+        series: (Array.isArray(exercise.sets) ? exercise.sets : []).map((set) => ({
+          done: Boolean(set.done), peso: asNumber(set.peso), reps: asNumber(set.reps)
+        }))
+      };
+    })
   };
 }

@@ -22,8 +22,8 @@ import { createIntimateEducationFeature } from './intimate/intimateEducationFeat
 import { createHypopressiveFeature } from './hypopressiveFeature.js';
 import { createFasciaFeature } from './fasciaFeature.js';
 import { createMindNavigationFeature } from './mindNavigationFeature.js';
+import { createHypertrophyFeature } from './hypertrophy/hypertrophyFeature.js';
 import { createReportFeature } from './report/reportFeature.js';
-import { createRoutinesFeature } from './routines/routinesFeature.js';
 import { createShiftsFeature } from './shifts/shiftsFeature.js';
 import { createStudyFeature } from './study/studyFeature.js';
 import { createWorkoutFeature } from './workout/workoutFeature.js';
@@ -174,10 +174,16 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
       showToast('✓ Píldora registrada');
     }
   });
-  const routinesFeature = createRoutinesFeature({
+  const routinesFeature = createHypertrophyFeature({
     getTrainingData,
     saveTrainingData,
+    getDatabase: loadDatabase,
+    saveWeight(input) {
+      return addWeightRecord(input);
+    },
     startWorkout: workoutFeature.start,
+    startSoloWorkout: workoutFeature.startSolo,
+    startPlanWorkout: workoutFeature.startPlan,
     runAction
   });
   const dictation = createDictationService({ reportError });
@@ -459,6 +465,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   };
 
   const screenHideHandlers = {
+    rutinas: [() => routinesFeature.onHide?.()],
     mente: [() => breathingFeature.onHide?.(), () => hypopressiveFeature.onHide?.()],
     core: [() => coreTrainingFeature.onHide?.(), () => coreFeature.onHide?.()],
     wods: [() => wodsFeature.onHide?.()],

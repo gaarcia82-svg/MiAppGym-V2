@@ -15,6 +15,12 @@ import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoa
 import { createButton } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 import { imageSourceForApp } from '../catalog/exerciseMedia.js';
+import {
+  estimateOneRepMax,
+  formatExerciseTitleWithEquipment,
+  getHistoricalExerciseStats,
+  getInitials
+} from '../hypertrophy/hypertrophyDomain.js';
 import { createRoutineEntries, moveRoutineGroup, setRoutineEntriesMode } from '../routines/routineWorkout.js';
 import { createSoloExercises, soloTimerCues } from './soloWorkout.js';
 
@@ -49,6 +55,45 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   let timedSet = null;
   let drag = null;
   let nextRoutineGroupId = 0;
+  let autoRestEnabled = true;
+  const openMediaGroups = new Set();
+
+  function bestLive1RM(exercisesForGroup) {
+    let best = 0;
+    exercisesForGroup.forEach((entry) => {
+      if (isTimedExercise(entry)) return;
+      (entry.sets || []).forEach((s) => {
+        const val = estimateOneRepMax(s.peso, s.reps);
+        if (val > best) best = val;
+      });
+    });
+    return best;
+  }
+
+  function buildThumbNode(meta) {
+    const thumb = document.createElement('div');
+    thumb.className = 'hy-live-thumb';
+    const src = imageSourceForApp(meta?.img1 || meta?.img2 || '');
+    if (src) {
+      const isVideo = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(src);
+      const media = document.createElement(isVideo ? 'video' : 'img');
+      media.src = src;
+      if (isVideo) {
+        media.muted = true;
+        media.loop = true;
+        media.playsInline = true;
+      } else {
+        media.alt = meta?.name || meta?.nombre || 'Ejercicio';
+      }
+      media.addEventListener('error', () => {
+        thumb.replaceChildren(document.createTextNode(getInitials(meta?.name || meta?.nombre, 'EJ')));
+      }, { once: true });
+      thumb.append(media);
+    } else {
+      thumb.textContent = getInitials(meta?.name || meta?.nombre, 'EJ');
+    }
+    return thumb;
+  }
 
   const stopwatchTicker = createIntervalTicker(() => {
     if (!workout) return;
@@ -157,8 +202,15 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   function renderRest() {
     restBar.hidden = !rest;
     if (!rest) return;
-    restLabel.textContent = rest.finished ? 'Descanso terminado' : 'Descansando';
+    const statusText = rest.finished
+      ? 'Descanso terminado'
+      : (rest.paused ? 'Descanso pausado' : 'Descanso');
+    restLabel.textContent = `${statusText} · Voz: 30 s / 10 s`;
     restClock.textContent = formatWorkoutClock(rest.secondsLeft);
+    const pauseBtn = restBar.querySelector('[data-live-action="toggle-rest-pause"]');
+    if (pauseBtn) {
+      pauseBtn.textContent = rest.paused ? 'Reanudar' : 'Pausar';
+    }
   }
 
   function renderTimedSetButtons() {
@@ -195,8 +247,15 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     const progress = document.getElementById('live-progress');
     progress.max = Math.max(1, sets.length);
     progress.value = completed;
-    document.getElementById('live-progress-label').textContent = `${completed} de ${sets.length} series completadas`;
+    const uniqueGroups = [...new Set(workout.exercises.map((e) => e.routineGroup || e))];
+    const activeGroupPos = Math.max(1, uniqueGroups.findIndex((g) => {
+      const entries = workout.exercises.filter((e) => (e.routineGroup || e) === g);
+      return entries.some((e) => e.sets.some((s) => !s.done));
+    }) + 1);
+    document.getElementById('live-progress-label').textContent =
+      `Sesión en vivo · Ejercicio ${activeGroupPos} de ${uniqueGroups.length} · ${completed}/${sets.length} series`;
 
+    const allSessions = workout.allSessions || [];
     const routineCards = new Map();
     workout.exercises.forEach((exercise, exerciseIndex) => {
       const group = workout.solo ? null : exercise.routineGroup;
@@ -211,79 +270,136 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
         }
       }
 
-      if (newCard) {
-        const heading = document.createElement('div');
-        heading.className = 'flex-between live-exercise-heading';
-        const title = document.createElement('div');
-        title.className = 'live-exercise-title';
-        const name = document.createElement('h3');
-        name.textContent = `${group ? routineCards.size : exerciseIndex + 1}. ${group?.name || exercise.nombre || 'Ejercicio'}`;
-        const details = document.createElement('small');
-        details.className = 'muted';
-        const exerciseType = isTimedExercise(exercise) ? 'Por tiempo' : 'Por repeticiones';
-        const side = group && exercise.lado ? 'Por lados' : exercise.lado
-          ? `Lado ${exercise.lado}`
-          : (isUnilateralExercise(exercise) ? 'Por lado' : 'Bilateral');
-        details.textContent = `${exercise.musculo || 'General'} · ${exerciseType} · ${side}`;
-        title.append(name, details);
+      const groupEntries = group
+        ? workout.exercises.filter((entry) => entry.routineGroup === group)
+        : [exercise];
 
-        const actions = document.createElement('div');
-        actions.className = 'live-exercise-actions';
+      if (newCard) {
+        const displayName = formatExerciseTitleWithEquipment({
+          nombre: group?.name || exercise.nombre || 'Ejercicio',
+          equipo: group?.equipo || exercise.equipo
+        });
+        const restSeconds = Math.max(0, Number(group?.descansoSeg ?? exercise.descansoSeg ?? 90));
+
+        const heading = document.createElement('div');
+        heading.className = 'hy-live-head';
         if (group) {
-          const handle = makeButton('⠿', 'drag-exercise', 'live-drag-handle', {
+          heading.append(makeButton('⠿', 'drag-exercise', 'live-drag-handle', {
             'data-exercise-index': String(exerciseIndex),
             'aria-label': `Arrastrar ${group.name} para reordenar`
-          });
-          const moveControls = document.createElement('div');
-          moveControls.className = 'live-move-controls';
-          moveControls.append(
-            makeButton('↑', 'move-up', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'aria-label': `Subir ${group.name}` }),
-            makeButton('↓', 'move-down', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'aria-label': `Bajar ${group.name}` })
-          );
-          heading.append(handle);
-          actions.append(moveControls);
+          }));
+        } else {
+          heading.append(document.createElement('span'));
         }
-        actions.append(
-          makeButton('60 s', 'start-rest', 'btn-ghost-sm', { 'data-seconds': '60', 'aria-label': 'Descansar 60 segundos' }),
-          makeButton('90 s', 'start-rest', 'btn-ghost-sm', { 'data-seconds': '90', 'aria-label': 'Descansar 90 segundos' })
-        );
+
+        heading.append(buildThumbNode(group || exercise));
+
+        const titleWrap = document.createElement('div');
+        titleWrap.className = 'live-exercise-title';
+        const nameEl = document.createElement('h3');
+        nameEl.style.margin = '0';
+        nameEl.style.fontSize = '1rem';
+        nameEl.textContent = displayName;
+        const subRow = document.createElement('div');
+        subRow.style.display = 'flex';
+        subRow.style.alignItems = 'center';
+        subRow.style.gap = '0.35rem';
+        subRow.style.flexWrap = 'wrap';
+        const muscleEl = document.createElement('small');
+        muscleEl.className = 'muted';
+        muscleEl.textContent = `${exercise.musculo || 'General'} ·`;
+        const restChip = makeButton(`Descanso ${restSeconds} s`, 'cycle-exercise-rest', 'btn-ghost-sm', {
+          'data-exercise-index': String(exerciseIndex),
+          'aria-label': `Ajustar descanso de ${displayName}`,
+          title: 'Pulsa para cambiar el descanso de este ejercicio'
+        });
+        restChip.style.padding = '0.1rem 0.42rem';
+        restChip.style.fontSize = '0.78rem';
+        const helpBtn = makeButton('?', 'toggle-media', 'btn-ghost-sm', {
+          'data-exercise-index': String(exerciseIndex),
+          'aria-label': `Ver técnica y referencia de ${displayName}`,
+          title: 'Ver técnica / imagen'
+        });
+        helpBtn.style.padding = '0.08rem 0.42rem';
+        subRow.append(muscleEl, restChip, helpBtn);
+        titleWrap.append(nameEl, subRow);
+        heading.append(titleWrap);
+
         if (!workout.solo) {
-          actions.append(makeButton('Quitar ejercicio', 'remove-exercise', 'btn-ghost-sm', {
+          heading.append(makeButton('Borrar series', 'remove-exercise', 'hy-live-clear-btn', {
             'data-exercise-index': String(exerciseIndex),
-            'aria-label': `Quitar ${group?.name || exercise.nombre || 'ejercicio'} del entrenamiento`
+            'aria-label': `Borrar series y quitar ${displayName} de esta sesión`
+          }));
+        } else {
+          heading.append(document.createElement('span'));
+        }
+        card.append(heading);
+
+        // Fila de modo Repeticiones / Por tiempo + 1RM estimado + PR
+        const modeRow = document.createElement('div');
+        modeRow.className = 'hy-live-mode-row';
+        const timedNow = isTimedExercise(exercise);
+        if (group) {
+          const seg = document.createElement('div');
+          seg.className = 'hy-mode-segmented';
+          const repsBtn = makeButton('Repeticiones', 'set-mode-reps', `hy-mode-btn${!timedNow ? ' active' : ''}`, {
+            'data-exercise-index': String(exerciseIndex),
+            'aria-pressed': String(!timedNow)
+          });
+          const timeBtn = makeButton('Por tiempo', 'set-mode-time', `hy-mode-btn${timedNow ? ' active' : ''}`, {
+            'data-exercise-index': String(exerciseIndex),
+            'aria-pressed': String(timedNow)
+          });
+          seg.append(repsBtn, timeBtn);
+          modeRow.append(seg);
+        }
+
+        if (group && exercise.lado) {
+          const biBadge = document.createElement('span');
+          biBadge.className = 'hy-1rm-badge';
+          biBadge.textContent = 'Bilateral';
+          modeRow.append(biBadge);
+        }
+
+        if (!timedNow) {
+          const live1RM = bestLive1RM(groupEntries);
+          const hist = getHistoricalExerciseStats(allSessions, group?.name || exercise.nombre);
+          const metricsWrap = document.createElement('div');
+          metricsWrap.style.display = 'inline-flex';
+          metricsWrap.style.gap = '0.35rem';
+          metricsWrap.style.alignItems = 'center';
+          const rmBadge = document.createElement('span');
+          rmBadge.className = 'hy-1rm-badge';
+          rmBadge.textContent = `1RM: ${live1RM > 0 ? `${live1RM} kg` : '—'}`;
+          metricsWrap.append(rmBadge);
+          if (live1RM > 0 && hist.best1RM > 0 && live1RM > hist.best1RM) {
+            const prBadge = document.createElement('span');
+            prBadge.className = 'hy-pr-badge';
+            prBadge.textContent = '🏆 PR';
+            metricsWrap.append(prBadge);
+          }
+          modeRow.append(metricsWrap);
+        }
+        card.append(modeRow);
+
+        // Referencia visual / técnica desplegable (siempre visible en solo o al tocar ?)
+        const groupKey = group ? String(group.id) : `solo-${exerciseIndex}`;
+        if (workout.solo || openMediaGroups.has(groupKey)) {
+          const media = renderExerciseMedia(group || exercise, Boolean(workout.solo));
+          if (media) card.append(media);
+          if (group?.notas || exercise.notas) {
+            const tip = document.createElement('p');
+            tip.className = 'muted';
+            tip.style.margin = '0.35rem 0';
+            tip.textContent = group?.notas || exercise.notas;
+            card.append(tip);
+          }
+          card.append(makeButton('🦴 Ver anatomía', 'show-anatomy', 'btn-ghost-sm', {
+            'data-exercise-index': String(exerciseIndex),
+            'aria-label': `Ver anatomía relacionada con ${exercise.musculo || 'General'}`
           }));
         }
-        heading.append(title, actions);
 
-        const anatomyLink = makeButton('🦴 Ver anatomía', 'show-anatomy', 'btn-ghost-sm', {
-          'data-exercise-index': String(exerciseIndex),
-          'aria-label': `Ver anatomía relacionada con ${exercise.musculo || 'General'}`
-        });
-        card.append(heading);
-        if (group) {
-          const switchRow = document.createElement('div');
-          switchRow.className = 'routine-workout-mode';
-          const text = document.createElement('span');
-          text.textContent = 'Repeticiones';
-          const label = document.createElement('label');
-          label.className = 'switch-pill';
-          const input = document.createElement('input');
-          input.type = 'checkbox';
-          input.checked = isTimedExercise(exercise);
-          input.dataset.routineMode = String(exerciseIndex);
-          input.setAttribute('role', 'switch');
-          input.setAttribute('aria-label', `Por tiempo: ${group.name}`);
-          const slider = document.createElement('span');
-          slider.className = 'switch-slider';
-          label.append(input, slider);
-          const timedLabel = document.createElement('span');
-          timedLabel.textContent = 'Tiempo';
-          switchRow.append(text, label, timedLabel);
-          card.append(switchRow);
-        }
-        const media = renderExerciseMedia(group || exercise, Boolean(workout.solo));
-        if (media) card.append(media);
-        card.append(anatomyLink);
         exercisesContainer.append(card);
       }
 
@@ -291,104 +407,159 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       if (group && exercise.lado) {
         sideContainer.className = 'routine-workout-side';
         const sideHeading = document.createElement('h4');
+        sideHeading.style.margin = '0.45rem 0 0.25rem';
         sideHeading.textContent = exercise.lado === 'izquierdo' ? 'Izquierda' : 'Derecha';
         sideContainer.append(sideHeading);
       }
+
+      const timed = isTimedExercise(exercise);
+      const tableHead = document.createElement('div');
+      tableHead.className = 'hy-set-table-head';
+      if (timed) {
+        tableHead.style.gridTemplateColumns = '28px minmax(58px, 0.8fr) 1fr auto 36px';
+        ['Serie', 'Anterior', 'Tiempo (s)', 'Cronómetro', '✓'].forEach((col) => {
+          const span = document.createElement('span');
+          span.textContent = col;
+          tableHead.append(span);
+        });
+      } else {
+        ['Serie', 'Anterior', 'Peso (kg)', 'Reps', '✓'].forEach((col) => {
+          const span = document.createElement('span');
+          span.textContent = col;
+          tableHead.append(span);
+        });
+      }
+      sideContainer.append(tableHead);
+
       const setList = document.createElement('div');
-      setList.className = 'list-stack live-set-list';
+      setList.className = 'live-set-list';
       exercise.sets.forEach((set, setIndex) => {
-        const timed = isTimedExercise(exercise);
         const row = document.createElement('div');
-        row.className = `item-row workout-set-row${set.done ? ' workout-set-done' : ''}${timed ? ' workout-set-timed' : ''}`;
+        row.className = `hy-set-row workout-set-row${set.done ? ' workout-set-done' : ''}${timed ? ' workout-set-timed' : ''}`;
         row.dataset.exerciseIndex = String(exerciseIndex);
         row.dataset.setIndex = String(setIndex);
 
         const number = document.createElement('span');
         number.className = 'live-set-number';
+        number.style.textAlign = 'center';
+        number.style.fontWeight = '800';
         number.textContent = String(setIndex + 1);
-        const done = makeButton(set.done ? '✓' : '○', 'toggle-set', 'live-set-done', {
+
+        const previous = getPreviousSet(workout.previousWorkout, exercise, setIndex);
+        const prevCell = document.createElement('span');
+        prevCell.className = 'muted';
+        prevCell.style.textAlign = 'center';
+        prevCell.style.fontSize = '0.78rem';
+        prevCell.textContent = previous
+          ? (timed ? `${previous.reps} s` : `${previous.peso} × ${previous.reps}`)
+          : '—';
+
+        const done = makeButton(set.done ? '✓' : '', 'toggle-set', 'hy-set-check', {
           'data-exercise-index': String(exerciseIndex),
           'data-set-index': String(setIndex),
           'aria-label': set.done ? 'Marcar serie como pendiente' : 'Marcar serie como completada',
           'aria-pressed': String(Boolean(set.done))
         });
-        const weight = makeSetInput(set.peso, `${exercise.nombre || 'Ejercicio'} serie ${setIndex + 1}, kilogramos`, 'peso', timed);
-        const reps = makeSetInput(
-          set.reps,
-          `${exercise.nombre || 'Ejercicio'} serie ${setIndex + 1}, ${timed ? 'segundos' : 'repeticiones'}`,
-          'reps',
-          timed && sameTimedSet(exerciseIndex, setIndex)
-        );
-        const timer = timed
-          ? makeButton(`▶ ${timedDuration(set.reps)} s`, 'toggle-set-timer', 'live-timer-button', {
-            'data-exercise-index': String(exerciseIndex),
-            'data-set-index': String(setIndex),
-            'aria-label': `Iniciar temporizador de la serie ${setIndex + 1}`
-          })
-          : makeButton('✕', 'remove-set', 'btn-ghost-sm', {
-            'data-exercise-index': String(exerciseIndex),
-            'data-set-index': String(setIndex),
-            'aria-label': `Quitar serie ${setIndex + 1}`
-          });
-        let weightControls = null;
+
         if (timed) {
-          timer.textContent = `${numberOr(set.reps, 40)} s`;
-          timer.dataset.liveAction = 'toggle-set-timer';
-          timer.dataset.exerciseIndex = String(exerciseIndex);
-          timer.dataset.setIndex = String(setIndex);
-          timer.setAttribute('aria-label', `Iniciar temporizador de la serie ${setIndex + 1}`);
-          row.append(number, done, reps, timer);
+          const durStepper = document.createElement('div');
+          durStepper.className = 'hy-stepper-pill';
+          const minusDur = makeButton('−', 'adjust-duration', '', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'data-delta': '-5',
+            'aria-label': `Restar 5 segundos serie ${setIndex + 1}`,
+            disabled: sameTimedSet(exerciseIndex, setIndex)
+          });
+          const durInput = makeSetInput(set.reps, `${exercise.nombre} serie ${setIndex + 1}, segundos`, 'reps', sameTimedSet(exerciseIndex, setIndex));
+          const plusDur = makeButton('+', 'adjust-duration', '', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'data-delta': '5',
+            'aria-label': `Sumar 5 segundos serie ${setIndex + 1}`,
+            disabled: sameTimedSet(exerciseIndex, setIndex)
+          });
+          durStepper.append(minusDur, durInput, plusDur);
+
+          const timerBtn = makeButton(`▶ ${formatWorkoutClock(timedDuration(set.reps))}`, 'toggle-set-timer', 'live-timer-button', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'aria-label': `Iniciar temporizador serie ${setIndex + 1}`
+          });
+          row.append(number, prevCell, durStepper, timerBtn, done);
         } else {
-          weightControls = document.createElement('div');
-          weightControls.className = 'live-set-controls';
-          weightControls.append(
-            makeButton('−2,5 kg', 'adjust-weight', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'data-set-index': String(setIndex), 'data-delta': '-2.5', 'aria-label': `Reducir peso de la serie ${setIndex + 1} en 2,5 kg` }),
-            makeButton('+2,5 kg', 'adjust-weight', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'data-set-index': String(setIndex), 'data-delta': '2.5', 'aria-label': `Aumentar peso de la serie ${setIndex + 1} en 2,5 kg` }),
-            makeButton('− rep', 'adjust-reps', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'data-set-index': String(setIndex), 'data-delta': '-1', 'aria-label': `Reducir repeticiones de la serie ${setIndex + 1}` }),
-            makeButton('+ rep', 'adjust-reps', 'btn-ghost-sm', { 'data-exercise-index': String(exerciseIndex), 'data-set-index': String(setIndex), 'data-delta': '1', 'aria-label': `Aumentar repeticiones de la serie ${setIndex + 1}` })
-          );
-          row.append(number, done, weight, reps, timer);
+          const weightStepper = document.createElement('div');
+          weightStepper.className = 'hy-stepper-pill';
+          const minusW = makeButton('−', 'adjust-weight', '', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'data-delta': '-2.5',
+            'aria-label': `Reducir peso serie ${setIndex + 1}`
+          });
+          const weightInput = makeSetInput(set.peso, `${exercise.nombre} serie ${setIndex + 1}, kg`, 'peso', false);
+          const plusW = makeButton('+', 'adjust-weight', '', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'data-delta': '2.5',
+            'aria-label': `Aumentar peso serie ${setIndex + 1}`
+          });
+          weightStepper.append(minusW, weightInput, plusW);
+
+          const repsStepper = document.createElement('div');
+          repsStepper.className = 'hy-stepper-pill';
+          const minusR = makeButton('−', 'adjust-reps', '', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'data-delta': '-1',
+            'aria-label': `Reducir repeticiones serie ${setIndex + 1}`
+          });
+          const repsInput = makeSetInput(set.reps, `${exercise.nombre} serie ${setIndex + 1}, repeticiones`, 'reps', false);
+          const plusR = makeButton('+', 'adjust-reps', '', {
+            'data-exercise-index': String(exerciseIndex),
+            'data-set-index': String(setIndex),
+            'data-delta': '1',
+            'aria-label': `Aumentar repeticiones serie ${setIndex + 1}`
+          });
+          repsStepper.append(minusR, repsInput, plusR);
+
+          row.append(number, prevCell, weightStepper, repsStepper, done);
         }
         setList.append(row);
-        if (group && timed) {
-          const durationControls = document.createElement('div');
-          durationControls.className = 'routine-duration-controls';
-          [-60, -1, 1, 60].forEach((delta) => {
-            durationControls.append(makeButton(`${delta > 0 ? '+' : '−'}${Math.abs(delta)} s`, 'adjust-duration', 'btn-ghost-sm', {
-              'data-exercise-index': String(exerciseIndex),
-              'data-set-index': String(setIndex),
-              'data-delta': String(delta),
-              'aria-label': `${delta > 0 ? 'Añadir' : 'Restar'} ${Math.abs(delta)} segundos a ${exercise.nombre}, serie ${setIndex + 1}`,
-              disabled: sameTimedSet(exerciseIndex, setIndex)
-            }));
-          });
-          setList.append(durationControls);
-        }
+
         if (sameTimedSet(exerciseIndex, setIndex)) {
           setList.append(makeButton('Cancelar temporizador', 'cancel-set-timer', 'btn-ghost-sm'));
         }
-        const previous = getPreviousSet(workout.previousWorkout, exercise, setIndex);
-        if (previous) {
-          const reference = document.createElement('small');
-          reference.className = 'muted';
-          reference.textContent = timed ? `Última: ${previous.reps} s` : `Última: ${previous.peso} kg × ${previous.reps}`;
-          setList.append(reference);
-        }
-        if (weightControls) setList.append(weightControls);
       });
 
-      const controls = document.createElement('div');
-      controls.className = 'live-set-controls';
-      controls.append(
-        makeButton('+ Añadir serie', 'add-set', 'btn-outline-full', {
-          'data-exercise-index': String(exerciseIndex)
-        }),
-        makeButton('Marcar siguiente', 'mark-next-set', 'btn-ghost-sm', {
-          'data-exercise-index': String(exerciseIndex)
-        })
-      );
-      sideContainer.append(setList, controls);
+      const footerControls = document.createElement('div');
+      footerControls.className = 'hy-live-card-footer';
+      const addSetBtn = makeButton('＋ Añadir serie', 'add-set', 'hy-1rm-badge', {
+        'data-exercise-index': String(exerciseIndex)
+      });
+      addSetBtn.style.border = '0';
+      addSetBtn.style.cursor = 'pointer';
+      const completeAllBtn = makeButton('Completar todas', 'complete-exercise-sets', 'btn-ghost-sm', {
+        'data-exercise-index': String(exerciseIndex)
+      });
+      completeAllBtn.style.color = 'var(--hy-blue)';
+      completeAllBtn.style.fontWeight = '700';
+      footerControls.append(addSetBtn, completeAllBtn);
+      sideContainer.append(setList, footerControls);
       card.append(sideContainer);
+
+      // Nota rápida al pie de la tarjeta (solo una vez por tarjeta/grupo)
+      const isLastEntryInGroup = groupEntries[groupEntries.length - 1] === exercise;
+      if (isLastEntryInGroup) {
+        const noteInput = document.createElement('input');
+        noteInput.type = 'text';
+        noteInput.className = 'hy-note-input';
+        noteInput.maxLength = 220;
+        noteInput.placeholder = 'Nota rápida de sensaciones (ej. subir 2,5 kg si sale cómoda)';
+        noteInput.value = group ? (group.note || '') : (exercise.nota || '');
+        noteInput.dataset.liveNoteIndex = String(exerciseIndex);
+        noteInput.setAttribute('aria-label', `Nota para ${group?.name || exercise.nombre}`);
+        card.append(noteInput);
+      }
     });
 
     renderRest();
@@ -396,7 +567,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   }
 
   function tickCountdown() {
-    if (rest && !rest.finished) {
+    if (rest && !rest.finished && !rest.paused) {
       const previous = rest.secondsLeft;
       rest.secondsLeft = Math.max(0, Math.ceil((rest.deadline - performance.now()) / 1000));
       if (rest.secondsLeft === previous) return;
@@ -459,12 +630,37 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     if (workout.solo && timedSet) {
       throw new Error('Cancela o termina el temporizador del ejercicio antes de iniciar un descanso.');
     }
+    const safeSeconds = Math.max(5, Math.round(numberOr(seconds, 60)));
     clearTimedSet();
     voiceCoach.stop();
     voiceCoach.unlockVoice({ silentSpeech: false });
-    rest = { secondsLeft: seconds, duration: seconds, deadline: performance.now() + seconds * 1000, finished: false };
-    voiceCoach.announcePhase(`Descanso de ${seconds} segundos`);
+    rest = {
+      secondsLeft: safeSeconds,
+      duration: safeSeconds,
+      deadline: performance.now() + safeSeconds * 1000,
+      remainingMs: safeSeconds * 1000,
+      paused: false,
+      finished: false
+    };
+    voiceCoach.announcePhase(`Descanso de ${safeSeconds} segundos`);
     countdownTicker.start();
+    renderRest();
+  }
+
+  function toggleRestPause() {
+    if (!rest || rest.finished) return;
+    if (rest.paused) {
+      rest.paused = false;
+      rest.deadline = performance.now() + Math.max(1000, rest.remainingMs || rest.secondsLeft * 1000);
+      voiceCoach.unlockVoice({ silentSpeech: true });
+      countdownTicker.start();
+    } else {
+      rest.remainingMs = Math.max(0, rest.deadline - performance.now());
+      rest.secondsLeft = Math.max(1, Math.ceil(rest.remainingMs / 1000));
+      rest.paused = true;
+      countdownTicker.stop();
+      voiceCoach.stop();
+    }
     renderRest();
   }
 
@@ -515,10 +711,29 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
   }
 
   function setDone(exerciseIndex, setIndex, done) {
+    const exercise = workout?.exercises[exerciseIndex];
     const set = getSet(exerciseIndex, setIndex);
     if (!set) return;
     if (sameTimedSet(exerciseIndex, setIndex)) clearTimedSet();
     set.done = done;
+    if (done && autoRestEnabled && !workout.solo) {
+      const restSec = Math.max(0, Number(exercise?.routineGroup?.descansoSeg ?? exercise?.descansoSeg ?? 90));
+      if (restSec >= 5) startRest(restSec);
+    }
+    render();
+  }
+
+  function completeExerciseSets(exerciseIndex) {
+    const exercise = workout?.exercises[exerciseIndex];
+    if (!exercise) return;
+    const group = exercise.routineGroup;
+    const targets = group
+      ? workout.exercises.filter((item) => item.routineGroup === group)
+      : [exercise];
+    targets.forEach((entry) => {
+      entry.sets.forEach((set) => { set.done = true; });
+    });
+    if (timedSet && targets.includes(workout.exercises[timedSet.exerciseIndex])) clearTimedSet();
     render();
   }
 
@@ -719,6 +934,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     workout = {
       routineId,
       previousWorkout: getPreviousWorkout(data.database, routineId),
+      allSessions: Array.isArray(data.database?.sesiones) ? data.database.sesiones : [],
       name: routine.nombre || 'Entreno',
       startedAt: Date.now(),
       elapsedSeconds: 0,
@@ -736,6 +952,44 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       })
     };
 
+    openMediaGroups.clear();
+    document.getElementById('live-routine-name').textContent = workout.name;
+    stopwatch.textContent = '00:00';
+    document.body.classList.add('workout-active');
+    bottomNav.hidden = true;
+    voiceCoach.setEnabled(true);
+    syncVoiceToggleButton(voiceToggleButton, voiceCoach.enabled);
+    render();
+    showScreen('entreno-vivo');
+    stopwatchTicker.start();
+  }
+
+  /** Inicia un plan predefinido de Hipertrofia directamente sin modificar las rutinas guardadas. */
+  function startPlan(plan) {
+    if (!plan || !Array.isArray(plan.ejercicios)) throw new Error('El plan seleccionado no es válido.');
+    if (workout) throw new Error('Ya hay un entrenamiento en curso.');
+    const data = getTrainingData();
+    workout = {
+      routineId: null,
+      previousWorkout: null,
+      allSessions: Array.isArray(data.database?.sesiones) ? data.database.sesiones : [],
+      name: plan.nombre || 'Plan de Hipertrofia',
+      startedAt: Date.now(),
+      elapsedSeconds: 0,
+      exercises: plan.ejercicios.flatMap((exercise) => {
+        const timed = isTimedExercise(exercise);
+        const count = Math.max(1, Math.min(20, Math.floor(numberOr(exercise.series, 3))));
+        const reps = Math.max(1, numberOr(exercise.reps, timed ? 40 : 10));
+        const weight = timed ? 0 : Math.max(0, numberOr(exercise.peso, 0));
+        const selectedExercise = {
+          ...exercise,
+          modo: isUnilateralExercise(exercise) ? 'unilateral' : (timed ? 'tiempo' : 'bilateral'),
+          tipo: timed ? 'tiempo' : 'reps'
+        };
+        return createRoutineEntries(selectedExercise, count, reps, weight, data.exercises, ++nextRoutineGroupId);
+      })
+    };
+    openMediaGroups.clear();
     document.getElementById('live-routine-name').textContent = workout.name;
     stopwatch.textContent = '00:00';
     document.body.classList.add('workout-active');
@@ -792,15 +1046,45 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
       }
       if (action === 'close-add') addDialog.close();
       if (action === 'start-rest') startRest(Number(button.dataset.seconds));
+      if (action === 'toggle-rest-pause') toggleRestPause();
+      if (action === 'toggle-auto-rest') {
+        autoRestEnabled = !autoRestEnabled;
+        button.textContent = autoRestEnabled ? '⏱️ Descanso auto: Sí' : '⏱️ Descanso auto: No';
+        button.setAttribute('aria-pressed', String(autoRestEnabled));
+      }
+      if (action === 'cycle-exercise-rest') {
+        const exercise = workout?.exercises[exerciseIndex];
+        if (!exercise) return;
+        const steps = [45, 60, 90, 120, 180];
+        const cur = Number(exercise.routineGroup?.descansoSeg ?? exercise.descansoSeg ?? 90);
+        const next = steps[(steps.indexOf(cur) + 1) % steps.length];
+        if (exercise.routineGroup) exercise.routineGroup.descansoSeg = next;
+        exercise.descansoSeg = next;
+        render();
+      }
+      if (action === 'toggle-media') {
+        const exercise = workout?.exercises[exerciseIndex];
+        if (!exercise) return;
+        const key = exercise.routineGroup ? String(exercise.routineGroup.id) : `solo-${exerciseIndex}`;
+        if (openMediaGroups.has(key)) openMediaGroups.delete(key);
+        else openMediaGroups.add(key);
+        render();
+      }
+      if (action === 'set-mode-reps') changeRoutineMode(exerciseIndex, false);
+      if (action === 'set-mode-time') changeRoutineMode(exerciseIndex, true);
+      if (action === 'complete-exercise-sets') completeExerciseSets(exerciseIndex);
       if (action === 'stop-rest') {
         countdownTicker.stop();
         stopTimerSpeech();
         clearRest();
       }
       if (action === 'adjust-rest' && rest && !rest.finished) {
-        const remainingMs = Math.max(0, rest.deadline - performance.now());
+        const remainingMs = rest.paused
+          ? Math.max(0, rest.remainingMs || rest.secondsLeft * 1000)
+          : Math.max(0, rest.deadline - performance.now());
         const newRemainingMs = Math.max(1000, remainingMs + Number(button.dataset.delta) * 1000);
         rest.duration += Math.ceil(newRemainingMs / 1000) - Math.ceil(remainingMs / 1000);
+        rest.remainingMs = newRemainingMs;
         rest.deadline = performance.now() + newRemainingMs;
         rest.secondsLeft = Math.ceil(newRemainingMs / 1000);
         renderRest();
@@ -904,6 +1188,15 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     event.target.value = String(set[event.target.dataset.setField]);
   });
 
+  root.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement) || !target.dataset.liveNoteIndex) return;
+    const exercise = workout?.exercises[Number(target.dataset.liveNoteIndex)];
+    if (!exercise) return;
+    if (exercise.routineGroup) exercise.routineGroup.note = target.value;
+    else exercise.nota = target.value;
+  });
+
   addForm.addEventListener('submit', (event) => {
     event.preventDefault();
     runAction(addCatalogExercise);
@@ -997,5 +1290,5 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     if (drag?.pointerId === event.pointerId) finishDrag(false);
   });
 
-  return { start, startSolo };
+  return { start, startSolo, startPlan };
 }
