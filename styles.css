@@ -103,6 +103,9 @@
 #view-calistenia .calistenia-trainer-header,
 #view-calistenia .calistenia-trainer-actions,
 #view-calistenia .calistenia-trainer-rest { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+#view-calistenia .calistenia-trainer-media { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0.6rem 0; }
+#view-calistenia .calistenia-trainer-media img,
+#view-calistenia .calistenia-trainer-media video { max-width: 100%; max-height: 220px; object-fit: contain; border-radius: 10px; }
 #view-calistenia .calistenia-trainer-header { justify-content: space-between; }
 #view-calistenia .calistenia-trainer progress,
 #view-calistenia .calistenia-adaptation progress { width: 100%; }

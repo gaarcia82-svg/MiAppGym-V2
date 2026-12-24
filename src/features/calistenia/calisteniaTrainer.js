@@ -2,8 +2,9 @@ import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { createVoiceCoach } from '../../services/voiceCoach.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
+import { imageSourceForApp } from '../catalog/exerciseMedia.js';
 
-export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction }) {
+export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction, resolveExerciseMedia = () => null }) {
   const panel = createElement('section', 'card calistenia-trainer');
   panel.hidden = true;
   root.insertBefore(panel, root.querySelector('[data-calistenia-panel]'));
@@ -64,6 +65,34 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
     return createButton(text, 'btn-ghost-sm', { ...attributes, 'data-calistenia-trainer': action });
   }
 
+  function renderExerciseMedia(exercise) {
+    const sources = [exercise.img1, exercise.img2].map(imageSourceForApp).filter(Boolean);
+    if (!sources.length) return null;
+    const media = createElement('div', 'calistenia-trainer-media');
+    const name = exercise.nombre || 'Ejercicio';
+    sources.forEach((source, index) => {
+      const video = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(source);
+      const element = document.createElement(video ? 'video' : 'img');
+      element.src = source;
+      if (video) {
+        element.controls = true;
+        element.loop = true;
+        element.muted = true;
+        element.playsInline = true;
+        element.autoplay = true;
+        element.setAttribute('aria-label', `${name}, vídeo ${index + 1}`);
+      } else {
+        element.alt = `${name}, imagen ${index + 1}`;
+      }
+      element.addEventListener('error', () => {
+        const message = createElement('span', 'muted', 'No se pudo cargar la referencia visual.');
+        element.replaceWith(message);
+      }, { once: true });
+      media.append(element);
+    });
+    return media;
+  }
+
   function render() {
     panel.hidden = !session || activeTab !== session.origin;
     if (!session) {
@@ -82,6 +111,8 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
     progress.value = allSets.filter((set) => set.completada).length;
     progress.setAttribute('aria-label', 'Series completadas');
     panel.append(progress, createElement('h4', '', exercise.nombre));
+    const media = renderExerciseMedia(exercise);
+    if (media) panel.append(media);
 
     exercise.series.forEach((set, index) => {
       const row = createElement('div', 'calistenia-trainer-set');
@@ -254,6 +285,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction 
     session = {
       nombre, tipo, rutinaId, origin, index: 0, startedAt: performance.now(), descansoSeg: 90,
       ejercicios: ejercicios.map((exercise) => ({
+        ...resolveExerciseMedia(exercise.nombre),
         id: exercise.id || '', nombre: exercise.nombre,
         series: Array.from({ length: exercise.series || 1 }, () => ({
           modo: exercise.modo || 'reps', repeticiones: exercise.repeticiones || 10,

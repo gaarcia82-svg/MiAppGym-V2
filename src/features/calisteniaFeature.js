@@ -10,6 +10,7 @@ import {
 } from './calistenia/calisteniaData.js';
 import { createCalisteniaTrainer } from './calistenia/calisteniaTrainer.js';
 import { createElement } from '../ui/dom.js';
+import { normalizeText } from '../domain/text.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
 import { readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaPhoto, saveCalisteniaSession } from '../services/calisteniaRepository.js';
 
@@ -81,8 +82,30 @@ export function createCalisteniaFeature({
   });
   const trainer = createCalisteniaTrainer({
     root, saveSession, runAction,
+    resolveExerciseMedia(name) {
+      const target = normalizeExerciseName(name);
+      if (!target) return null;
+      const catalog = Array.isArray(database?.ejercicios) ? database.ejercicios : [];
+      const available = catalog.filter((exercise) => exercise && (exercise.img1 || exercise.img2));
+      const exact = available.find((exercise) => normalizeExerciseName(exercise.nombre) === target);
+      if (exact) return { img1: exact.img1 || '', img2: exact.img2 || '' };
+      const similar = available.find((exercise) => {
+        const candidate = normalizeExerciseName(exercise.nombre);
+        return candidate && (candidate.includes(target) || target.includes(candidate));
+      });
+      return similar ? { img1: similar.img1 || '', img2: similar.img2 || '' } : null;
+    },
     onSaved() { database = getDatabase(); renderHistory(); }
   });
+
+  function normalizeExerciseName(value) {
+    return normalizeText(value)
+      .replace(/^\d+\s*x\s*\d+\s*/g, '')
+      .replace(/^(emom|reto)\s*:\s*/g, '')
+      .replace(/^\d+\s+/g, '')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
 
   equipment.className = 'calistenia-equipment';
   equipment.replaceChildren();

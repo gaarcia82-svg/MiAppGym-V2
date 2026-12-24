@@ -1,347 +1,380 @@
 /**
- * Interfaz, eventos y flujos de cada modulo; se conectan con dominio y servicios mediante dependencias inyectadas. Este archivo concentra breathing, segun el nombre del modulo.
+ * M�dulo de Respiraci�n V2: cat�logo guiado, patrones personalizados, reproductor inmersivo y progreso local.
  */
 import {
-  BREATHING_CATEGORIES,
-  BREATHING_TECHNIQUES,
-  formatBreathingClock,
-  getBreathingPhase,
-  normalizeBreathingTiming
-} from '../../domain/breathing.js';
-import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoach.js';
-import { createButton, createElement } from '../../ui/dom.js';
-import { drawBreathingGuide } from '../../ui/breathingGuide.js';
+  BREATHING_CYCLE_OPTIONS,
+  BREATHING_DEFAULT_EXERCISES,
+  BREATHING_DEFAULT_SETTINGS,
+  BREATHING_DURATION_OPTIONS_MIN,
+  BREATHING_STORAGE_KEYS,
+  BREATHING_TABS,
+  findExerciseById,
+  formatClock,
+  loadFromStorage,
+  normalizeProgressList,
+  normalizeSessionRecord,
+  normalizeSettings,
+  saveToStorage,
+  summarizeTechnique
+} from './BreathingData.js';
+import { createBreathingLayout, ensureBreathingStyles } from './BreathingModule.js';
+import { createBreathingPlayer } from './BreathingPlayer.js';
+import { createCustomBreathingCreator } from './CustomBreathingCreator.js';
+import { createBreathingProgress } from './BreathingProgress.js';
+import { createBreathingSettings } from './BreathingSettings.js';
 
-const PHASE_LABELS = {
-  inhale: '⬆️ INHALA',
-  holdIn: '➡️ MANTÉN EL AIRE',
-  exhale: '⬇️ EXHALA',
-  holdOut: '➡️ PAUSA SIN AIRE'
-};
-
-const PHASE_VOICE = {
-  inhale: 'Inhala',
-  holdIn: 'Aguanta',
-  exhale: 'Exhala',
-  holdOut: 'Aguanta'
-};
-
-const CATEGORY_TIPS = {
-  calma: 'Recomendación: haz 3 a 5 minutos exhalando suave y sin forzar. Ideal antes de dormir o tras un turno intenso.',
-  foco: 'Recomendación: haz 2 a 4 minutos con la espalda recta antes de estudiar o entrenar.',
-  energia: 'Recomendación: haz 1 a 3 minutos sentado con comodidad; si notas mareo, vuelve a respirar normal.'
-};
-
-/** Crea botones con un espacio de nombres propio para las acciones respiratorias. */
-function createBreathingButton(label, action, className, attributes = {}) {
-  return createButton(label, className, {
-    ...attributes,
-    'data-breathing-action': action
-  });
-}
-
-/** Calcula la fase exacta y la cuenta atrás usando segundos con decimales para evitar saltos. */
-function getContinuousPhase(elapsedSeconds, currentTiming) {
-  const order = ['inhale', 'holdIn', 'exhale', 'holdOut'];
-  const total = order.reduce((sum, key) => sum + (Number(currentTiming[key]) || 0), 0);
-  if (total <= 0) {
-    return { id: 'inhale', progress: 0, remainingInPhase: 0 };
-  }
-
-  let position = elapsedSeconds % total;
-  for (let index = 0; index < order.length; index += 1) {
-    const id = order[index];
-    const duration = Number(currentTiming[id]) || 0;
-    if (duration <= 0) continue;
-    if (position < duration) {
-      const localProgress = position / duration;
-      const segmentProgress = (index + localProgress) / 4;
-      return {
-        id,
-        progress: segmentProgress,
-        remainingInPhase: Math.ceil(duration - position)
-      };
-    }
-    position -= duration;
-  }
-
-  return getBreathingPhase(Math.floor(elapsedSeconds), currentTiming);
-}
-
-/** Encapsula la selección de técnicas, el cronómetro visual fluido, voz y registro local. */
 export function createBreathingFeature({ saveSession, runAction }) {
   const root = document.getElementById('view-mente');
-  const categoryList = document.getElementById('breathing-categories');
-  const techniqueList = document.getElementById('breathing-techniques');
-  const title = document.getElementById('breathing-technique-title');
-  const badge = document.getElementById('breathing-category-badge');
-  const description = document.getElementById('breathing-description');
-  const phaseLabel = document.getElementById('breathing-phase-label');
-  const clockLabel = document.getElementById('breathing-clock');
-  const targetLabel = document.getElementById('breathing-target-label');
-  const targetInput = document.getElementById('breathing-target-minutes');
-  const voiceButton = document.getElementById('breathing-voice-toggle');
-  const canvas = document.getElementById('breathing-canvas');
-  const toggleButton = document.getElementById('breathing-toggle');
-  const saveButton = document.getElementById('breathing-save');
-  const timingInputs = {
-    inhale: document.getElementById('breathing-inhale'),
-    holdIn: document.getElementById('breathing-hold-in'),
-    exhale: document.getElementById('breathing-exhale'),
-    holdOut: document.getElementById('breathing-hold-out')
+  const panel = document.getElementById('mente-breathing-panel');
+
+  ensureBreathingStyles();
+  const shell = createBreathingLayout(panel);
+
+  const state = {
+    tab: BREATHING_TABS.defaults,
+    settings: normalizeSettings(loadFromStorage(BREATHING_STORAGE_KEYS.settings, BREATHING_DEFAULT_SETTINGS)),
+    customPatterns: loadFromStorage(BREATHING_STORAGE_KEYS.customPatterns, []),
+    progress: normalizeProgressList(loadFromStorage(BREATHING_STORAGE_KEYS.progress, []))
   };
 
-  const voiceCoach = createVoiceCoach({ enabled: true });
+  const defaultsPanel = shell.querySelector(`[data-breathing-panel="${BREATHING_TABS.defaults}"]`);
+  const customPanel = shell.querySelector(`[data-breathing-panel="${BREATHING_TABS.custom}"]`);
+  const progressPanel = shell.querySelector(`[data-breathing-panel="${BREATHING_TABS.progress}"]`);
+  const ambientLabel = shell.querySelector('[data-breathing-ambient-label]');
+  const globalVolume = shell.querySelector('[data-breathing-global-volume]');
 
-  let activeCategory = 'calma';
-  let selectedTechnique = BREATHING_TECHNIQUES[0];
-  let timing = normalizeBreathingTiming(selectedTechnique);
-  let elapsedMilliseconds = 0;
-  let startedAt = 0;
-  let animationFrame = null;
-  let running = false;
-  let lastSpokenPhase = '';
-  let notice = 'Pulsa Comenzar para seguir el ritmo';
-
-  /** Devuelve los milisegundos acumulados incluyendo el tramo que está en curso. */
-  function getElapsedMilliseconds(now = Date.now()) {
-    return elapsedMilliseconds + (running ? now - startedAt : 0);
-  }
-
-  /** Obtiene la duración objetivo en segundos (0 si es libre). */
-  function getTargetSeconds() {
-    if (!targetInput) return 0;
-    const minutes = Number(targetInput.value);
-    if (!Number.isFinite(minutes) || minutes <= 0) return 0;
-    return Math.min(60, minutes) * 60;
-  }
-
-  /** Actualiza la fase, el reloj y la guía continua sin cuentas atrás. */
-  function renderTimer(exactSeconds = getElapsedMilliseconds() / 1000) {
-    const wholeSeconds = Math.floor(exactSeconds);
-    const targetSeconds = getTargetSeconds();
-    const phase = getContinuousPhase(exactSeconds, timing);
-
-    if (running) {
-      phaseLabel.textContent = PHASE_LABELS[phase.id];
-      if (phase.id !== lastSpokenPhase) {
-        lastSpokenPhase = phase.id;
-        voiceCoach.announcePhase(PHASE_VOICE[phase.id], { resetCues: false });
-      }
-      if (targetSeconds > 0) {
-        voiceCoach.onTimerTick({ durationSeconds: targetSeconds, remainingSeconds: targetSeconds - exactSeconds, countdownFrom: 10, excludeInitialSecond: true });
-      }
-    } else {
-      phaseLabel.textContent = notice;
+  const progressView = createBreathingProgress({
+    runAction,
+    getSessions() {
+      return state.progress;
     }
+  });
 
-    clockLabel.textContent = formatBreathingClock(wholeSeconds);
-    if (targetLabel) {
-      if (targetSeconds > 0) {
-        targetLabel.textContent = `Objetivo: ${formatBreathingClock(targetSeconds)}`;
-      } else {
-        targetLabel.textContent = 'Duración libre';
-      }
-    }
-
-    toggleButton.textContent = running ? '⏸ Pausar' : elapsedMilliseconds > 0 ? '▶ Reanudar' : '▶ Comenzar';
-    saveButton.disabled = wholeSeconds < 1;
-    drawBreathingGuide(canvas, phase.progress);
+  function persistProgress() {
+    saveToStorage(BREATHING_STORAGE_KEYS.progress, state.progress);
   }
 
-  /** Actualiza la animación de forma fluida usando milisegundos reales. */
-  function updateFrame() {
-    if (!running) return;
-    const exactSeconds = getElapsedMilliseconds() / 1000;
-    const targetSeconds = getTargetSeconds();
+  function persistSettings() {
+    saveToStorage(BREATHING_STORAGE_KEYS.settings, state.settings);
+  }
 
-    if (targetSeconds > 0 && exactSeconds >= targetSeconds) {
-      elapsedMilliseconds = targetSeconds * 1000;
-      running = false;
-      window.cancelAnimationFrame(animationFrame);
-      notice = '¡Sesión completada! Pulsa Guardar sesión si quieres registrarla.';
-      voiceCoach.announceFinish('Descansa. Sesión completada');
-      renderTimer(targetSeconds);
+  function persistCustomPatterns() {
+    saveToStorage(BREATHING_STORAGE_KEYS.customPatterns, state.customPatterns);
+  }
+
+  function addProgress(record) {
+    state.progress = [normalizeSessionRecord(record), ...state.progress].slice(0, 500);
+    persistProgress();
+  }
+
+  const player = createBreathingPlayer({
+    root,
+    runAction,
+    getSettings: () => state.settings,
+    onSessionCompleted(record) {
+      addProgress(record);
+      if (record.type === 'default') {
+        const exercise = findExerciseById(record.techniqueId, state.customPatterns);
+        if (exercise?.legacyTechniqueId) {
+          try {
+            saveSession({
+              category: legacyCategoryForExercise(exercise.id),
+              techniqueId: exercise.legacyTechniqueId,
+              timing: timingFromExercise(exercise),
+              elapsedSeconds: record.durationSeconds
+            });
+          } catch {
+            // Si la sesi�n legacy no se puede guardar, se conserva el historial local.
+          }
+        }
+      }
+      render();
+    }
+  });
+
+  const customCreator = createCustomBreathingCreator({
+    root,
+    runAction,
+    onSave(pattern) {
+      state.customPatterns = [pattern, ...state.customPatterns].slice(0, 120);
+      persistCustomPatterns();
+      render();
+    }
+  });
+
+  const settings = createBreathingSettings({
+    root,
+    runAction,
+    getSettings() {
+      return state.settings;
+    },
+    onChange(key, value) {
+      if (key === 'ambientVolume') state.settings.ambientVolume = Number(value);
+      else state.settings[key] = value;
+      persistSettings();
+      renderTopBar();
+    },
+    onClearProgress() {
+      state.progress = [];
+      persistProgress();
+      render();
+    },
+    onRestoreDefaults() {
+      state.settings = { ...BREATHING_DEFAULT_SETTINGS };
+      state.customPatterns = [];
+      state.progress = [];
+      persistSettings();
+      persistCustomPatterns();
+      persistProgress();
+      render();
+    }
+  });
+
+  function timingFromExercise(exercise) {
+    const map = { inhale: 0, holdIn: 0, exhale: 0, holdOut: 0 };
+    (exercise.phases || []).forEach((phase) => {
+      if (phase.id.includes('inhale')) map.inhale += phase.seconds;
+      else if (phase.id.includes('holdIn') || phase.id.includes('prep') || phase.id.includes('switch')) map.holdIn += phase.seconds;
+      else if (phase.id.includes('exhale')) map.exhale += phase.seconds;
+      else map.holdOut += phase.seconds;
+    });
+    map.inhale = Math.max(1, map.inhale || 1);
+    map.exhale = Math.max(1, map.exhale || 1);
+    return map;
+  }
+
+  function legacyCategoryForExercise(id) {
+    if (['box-breathing', 'nadi-shodhana'].includes(id)) return 'foco';
+    if (['wolf-breathing'].includes(id)) return 'energia';
+    return 'calma';
+  }
+
+  function renderTopBar() {
+    const label = {
+      'forest-rain': 'Lluvia en el bosque',
+      'rain-woods': 'Bosque lluvioso',
+      none: 'Ninguno'
+    }[state.settings.ambientPreset] || 'Lluvia en el bosque';
+    ambientLabel.textContent = label;
+    globalVolume.value = String(Math.round(state.settings.ambientVolume * 100));
+  }
+
+  function buildStartConfig(exercise, card) {
+    if (exercise.apneaTest) {
+      return {
+        id: exercise.id,
+        name: exercise.shortName,
+        type: exercise.custom ? 'custom' : 'default',
+        softColor: exercise.color.soft,
+        strongColor: exercise.color.strong,
+        isApneaTest: true,
+        phases: [],
+        targetMode: 'none',
+        targetValue: 0,
+        ambientEnabled: true
+      };
+    }
+    const mode = card.querySelector('[data-target-mode]')?.value || exercise.target?.mode || 'minutes';
+    const value = Number(card.querySelector('[data-target-value]')?.value || exercise.target?.value || 5);
+    return {
+      id: exercise.id,
+      name: exercise.shortName,
+      type: exercise.custom ? 'custom' : 'default',
+      softColor: exercise.color.soft,
+      strongColor: exercise.color.strong,
+      isApneaTest: false,
+      phases: exercise.phases,
+      targetMode: mode,
+      targetValue: Math.max(1, value),
+      ambientEnabled: exercise.custom ? exercise.ambientEnabled : true
+    };
+  }
+
+  function renderDefaults() {
+    defaultsPanel.replaceChildren();
+    BREATHING_DEFAULT_EXERCISES.forEach((exercise) => {
+      const card = document.createElement('article');
+      card.className = 'breath-card';
+      card.dataset.exerciseId = exercise.id;
+      card.style.background = `linear-gradient(135deg, ${exercise.color.soft}, #ffffff)`;
+      const valueOptions = exercise.apneaTest
+        ? '<option value="1">Libre</option>'
+        : BREATHING_DURATION_OPTIONS_MIN.map((value) => `<option value="${value}">${value} min</option>`).join('');
+
+      card.innerHTML = `
+        <div class="breath-card-head">
+          <div class="breath-symbol" style="background:${exercise.color.soft}; color:${exercise.color.strong}">${exercise.symbol}</div>
+          <div>
+            <h4>${exercise.shortName}</h4>
+            <p class="muted">${summarizeTechnique(exercise)}</p>
+            <p>${exercise.description}</p>
+          </div>
+          <button type="button" class="btn-ghost-sm" data-breathing-info="${exercise.id}">i</button>
+        </div>
+        <div class="breath-card-actions">
+          <button type="button" class="btn-primary-full" data-breathing-start="${exercise.id}">${exercise.apneaTest ? 'Iniciar prueba' : 'Iniciar'}</button>
+          ${exercise.apneaTest ? '' : `
+          <select data-target-mode>
+            <option value="minutes">Por minutos</option>
+            <option value="cycles">Por ciclos</option>
+          </select>
+          <select data-target-value>${valueOptions}</select>`}
+        </div>`;
+
+      const modeSelect = card.querySelector('[data-target-mode]');
+      const valueSelect = card.querySelector('[data-target-value]');
+      if (modeSelect && valueSelect) {
+        modeSelect.addEventListener('change', () => {
+          const isCycles = modeSelect.value === 'cycles';
+          valueSelect.replaceChildren(...(isCycles ? BREATHING_CYCLE_OPTIONS : BREATHING_DURATION_OPTIONS_MIN)
+            .map((value) => new Option(isCycles ? `${value} ciclos` : `${value} min`, String(value))));
+        });
+      }
+      defaultsPanel.append(card);
+    });
+  }
+
+  function renderCustom() {
+    customPanel.replaceChildren();
+    const addCard = document.createElement('button');
+    addCard.type = 'button';
+    addCard.className = 'breath-custom-add';
+    addCard.dataset.breathingAction = 'open-custom-creator';
+    addCard.textContent = '+ Toca aqu� para crear un patr�n de respiraci�n personalizado';
+    customPanel.append(addCard);
+
+    if (!state.customPatterns.length) {
+      const empty = document.createElement('p');
+      empty.className = 'muted';
+      empty.textContent = 'A�n no has creado patrones personalizados.';
+      customPanel.append(empty);
       return;
     }
 
-    renderTimer(exactSeconds);
-    animationFrame = window.requestAnimationFrame(updateFrame);
-  }
-
-  /** Inicia el ritmo desde el tiempo acumulado y solicita el siguiente fotograma. */
-  function startTimer() {
-    if (elapsedMilliseconds === 0) voiceCoach.resetTimerCues();
-    startedAt = Date.now();
-    running = true;
-    lastSpokenPhase = '';
-    notice = '';
-    voiceCoach.unlockVoice({ silentSpeech: false });
-    animationFrame = window.requestAnimationFrame(updateFrame);
-    renderTimer();
-  }
-
-  /** Pausa la guía y conserva el tiempo acumulado para poder reanudarla. */
-  function pauseTimer() {
-    if (!running) return;
-    elapsedMilliseconds = getElapsedMilliseconds();
-    running = false;
-    window.cancelAnimationFrame(animationFrame);
-    voiceCoach.stop();
-    notice = 'Respiración pausada';
-    renderTimer();
-  }
-
-  /** Detiene el ejercicio, reinicia su duración y conserva seleccionada la técnica. */
-  function resetTimer(message = 'Pulsa Comenzar para seguir el ritmo') {
-    if (running) window.cancelAnimationFrame(animationFrame);
-    running = false;
-    elapsedMilliseconds = 0;
-    startedAt = 0;
-    lastSpokenPhase = '';
-    voiceCoach.stop();
-    notice = message;
-    renderTimer(0);
-  }
-
-  /** Aplica el ritmo inicial de la técnica seleccionada a los controles numéricos. */
-  function applyTechniqueTiming(technique) {
-    timing = normalizeBreathingTiming(technique);
-    Object.entries(timingInputs).forEach(([key, input]) => {
-      input.value = String(timing[key]);
+    state.customPatterns.forEach((exercise) => {
+      const card = document.createElement('article');
+      card.className = 'breath-card';
+      card.dataset.exerciseId = exercise.id;
+      card.style.background = `linear-gradient(135deg, ${exercise.color.soft}, #ffffff)`;
+      const targetMode = exercise.target?.mode || 'cycles';
+      const targetValue = exercise.target?.value || 10;
+      card.innerHTML = `
+        <div class="breath-card-head">
+          <div class="breath-symbol" style="background:${exercise.color.soft}; color:${exercise.color.strong}">${exercise.symbol}</div>
+          <div>
+            <h4>${exercise.shortName}</h4>
+            <p class="muted">${summarizeTechnique(exercise)}</p>
+            <p>${exercise.description}</p>
+          </div>
+          <button type="button" class="btn-ghost-sm" data-breathing-delete-custom="${exercise.id}">???</button>
+        </div>
+        <div class="breath-card-actions">
+          <button type="button" class="btn-primary-full" data-breathing-start="${exercise.id}">Iniciar</button>
+          <select data-target-mode>
+            <option value="minutes" ${targetMode === 'minutes' ? 'selected' : ''}>Por minutos</option>
+            <option value="cycles" ${targetMode === 'cycles' ? 'selected' : ''}>Por ciclos</option>
+          </select>
+          <input type="number" min="1" max="120" value="${targetValue}" data-target-value>
+        </div>`;
+      customPanel.append(card);
     });
   }
 
-  /** Actualiza los datos descriptivos, recomendaciones y el ritmo de la técnica seleccionada. */
-  function selectTechnique(technique) {
-    selectedTechnique = technique;
-    activeCategory = technique.category;
-    title.textContent = technique.name;
-    badge.textContent = BREATHING_CATEGORIES.find((item) => item.id === technique.category).label;
-    const tip = CATEGORY_TIPS[technique.category] || 'Respira con comodidad y detente si notas malestar.';
-    description.replaceChildren(
-      createElement('p', '', technique.what),
-      createElement('p', '', technique.why),
-      createElement('p', '', technique.benefit),
-      createElement('p', 'muted', tip)
-    );
-    applyTechniqueTiming(technique);
-    resetTimer();
-    render();
+  function renderProgress() {
+    progressView.render(progressPanel);
   }
 
-  /** Renderiza las categorías y las técnicas disponibles sin inyectar HTML externo. */
-  function renderLists() {
-    categoryList.replaceChildren();
-    BREATHING_CATEGORIES.forEach((category) => {
-      const button = createBreathingButton(category.label, 'select-category', 'quick-chip', {
-        'data-breathing-category': category.id,
-        'aria-pressed': String(category.id === activeCategory)
-      });
-      button.classList.toggle('active', category.id === activeCategory);
-      categoryList.append(button);
+  function switchTab(tab) {
+    state.tab = tab;
+    shell.querySelectorAll('[data-breathing-panel]').forEach((node) => {
+      node.hidden = node.dataset.breathingPanel !== tab;
     });
-
-    techniqueList.replaceChildren();
-    BREATHING_TECHNIQUES
-      .filter((technique) => technique.category === activeCategory)
-      .forEach((technique) => {
-        const button = createBreathingButton(
-          `${technique.symbol} ${technique.name}`,
-          'select-technique',
-          'breathing-technique',
-          {
-            'data-breathing-technique': technique.id,
-            'aria-pressed': String(technique.id === selectedTechnique.id)
-          }
-        );
-        button.append(createElement('small', '', technique.subtitle));
-        button.classList.toggle('active', technique.id === selectedTechnique.id);
-        techniqueList.append(button);
-      });
-  }
-
-  /** Gestiona cambios de categoría, técnica, voz y controles del temporizador. */
-  function handleClick(event) {
-    if (!(event.target instanceof Element)) return;
-    const button = event.target.closest('[data-breathing-action]');
-    if (!(button instanceof HTMLButtonElement)) return;
-
-    runAction(() => {
-      const action = button.dataset.breathingAction;
-      if (action === 'select-category') {
-        const category = button.dataset.breathingCategory;
-        const firstTechnique = BREATHING_TECHNIQUES.find((item) => item.category === category);
-        if (!firstTechnique) throw new Error('La categoría de respiración seleccionada no es válida.');
-        selectTechnique(firstTechnique);
-      }
-      if (action === 'select-technique') {
-        const technique = BREATHING_TECHNIQUES.find((item) => item.id === button.dataset.breathingTechnique);
-        if (!technique) throw new Error('La técnica de respiración seleccionada no existe.');
-        selectTechnique(technique);
-      }
-      if (action === 'toggle-timer') {
-        if (running) pauseTimer();
-        else startTimer();
-      }
-      if (action === 'toggle-voice') {
-        voiceCoach.toggleEnabled();
-        syncVoiceToggleButton(voiceButton, voiceCoach.enabled);
-      }
-      if (action === 'reset-timer') resetTimer();
-      if (action === 'save-session') {
-        if (running) pauseTimer();
-        const currentTiming = normalizeBreathingTiming({
-          inhale: timingInputs.inhale.value,
-          holdIn: timingInputs.holdIn.value,
-          exhale: timingInputs.exhale.value,
-          holdOut: timingInputs.holdOut.value
-        });
-        const elapsedSeconds = Math.floor(getElapsedMilliseconds() / 1000);
-        saveSession({
-          category: selectedTechnique.category,
-          techniqueId: selectedTechnique.id,
-          timing: currentTiming,
-          elapsedSeconds
-        });
-        resetTimer('Sesión guardada en Agenda e Informe');
-      }
+    shell.querySelectorAll('[data-breathing-tab]').forEach((button) => {
+      const selected = button.dataset.breathingTab === tab;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-pressed', String(selected));
     });
   }
 
-  /** Valida el ritmo manual y lo aplica al siguiente ciclo de la guía. */
-  function handleTimingChange() {
-    runAction(() => {
-      timing = normalizeBreathingTiming({
-        inhale: timingInputs.inhale.value,
-        holdIn: timingInputs.holdIn.value,
-        exhale: timingInputs.exhale.value,
-        holdOut: timingInputs.holdOut.value
-      });
-      renderTimer();
-    });
-  }
-
-  /** Renderiza las listas y el temporizador manteniendo la selección actual. */
   function render() {
-    renderLists();
-    renderTimer();
+    renderTopBar();
+    renderDefaults();
+    renderCustom();
+    renderProgress();
+    switchTab(state.tab);
   }
 
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden && running) pauseTimer();
+  shell.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) return;
+    const tab = event.target.closest('[data-breathing-tab]');
+    if (tab) {
+      runAction(() => switchTab(tab.dataset.breathingTab));
+      return;
+    }
+
+    const button = event.target.closest('[data-breathing-action]');
+    if (button?.dataset.breathingAction === 'open-custom-creator') {
+      runAction(() => customCreator.open());
+      return;
+    }
+    if (button?.dataset.breathingAction === 'open-settings') {
+      runAction(() => settings.open());
+      return;
+    }
+
+    const info = event.target.closest('[data-breathing-info]');
+    if (info) {
+      runAction(() => {
+        const exercise = findExerciseById(info.dataset.breathingInfo, state.customPatterns);
+        if (exercise) window.alert(`${exercise.shortName}\n\n${exercise.description}`);
+      });
+      return;
+    }
+
+    const removeCustom = event.target.closest('[data-breathing-delete-custom]');
+    if (removeCustom) {
+      runAction(() => {
+        state.customPatterns = state.customPatterns.filter((item) => item.id !== removeCustom.dataset.breathingDeleteCustom);
+        persistCustomPatterns();
+        render();
+      });
+      return;
+    }
+
+    const start = event.target.closest('[data-breathing-start]');
+    if (start) {
+      runAction(() => {
+        const exercise = findExerciseById(start.dataset.breathingStart, state.customPatterns);
+        if (!exercise) throw new Error('No se encontr� el ejercicio de respiraci�n.');
+        const card = start.closest('.breath-card');
+        player.start(buildStartConfig(exercise, card));
+      });
+    }
   });
 
-  root.addEventListener('click', handleClick);
-  Object.values(timingInputs).forEach((input) => input.addEventListener('change', handleTimingChange));
-  if (targetInput) targetInput.addEventListener('change', () => renderTimer());
-  selectTechnique(selectedTechnique);
+  shell.addEventListener('input', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.matches('[data-breathing-global-volume]')) {
+      runAction(() => {
+        state.settings.ambientVolume = Math.min(1, Math.max(0, Number(target.value) / 100));
+        persistSettings();
+      });
+    }
+  });
+
+  render();
 
   return {
     render,
     onHide() {
-      if (running) pauseTimer();
-      else voiceCoach.stop();
+      player.stop();
+    },
+    destroy() {
+      player.destroy();
+      customCreator.destroy();
+      settings.destroy();
     }
   };
 }
+
