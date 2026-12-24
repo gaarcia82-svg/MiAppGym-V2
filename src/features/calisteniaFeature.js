@@ -13,6 +13,7 @@ import { createElement } from '../ui/dom.js';
 import { normalizeText } from '../domain/text.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
 import { readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaPhoto, saveCalisteniaSession } from '../services/calisteniaRepository.js';
+import { loadTrainingData } from '../services/trainingRepository.js';
 
 async function compressExercisePhoto(file) {
   if (!file.type.startsWith('image/')) throw new Error('Selecciona un archivo de imagen.');
@@ -30,6 +31,56 @@ async function compressExercisePhoto(file) {
   canvas.width = Math.round(image.naturalWidth * scale); canvas.height = Math.round(image.naturalHeight * scale);
   canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
   return canvas.toDataURL('image/jpeg', 0.78);
+}
+
+function normalizeExerciseName(value) {
+  return normalizeText(value)
+    .replace(/^\d+\s*x\s*\d+\s*/g, '')
+    .replace(/^(emom|reto)\s*:\s*/g, '')
+    .replace(/^\d+\s+/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** Resuelve imagen o vídeo de referencia desde fotos de Calistenia y el catálogo general. */
+export function resolveCalisteniaExerciseMedia(exerciseOrName, database = {}) {
+  const exerciseId = typeof exerciseOrName === 'object' ? exerciseOrName?.id : '';
+  const name = typeof exerciseOrName === 'object' ? exerciseOrName?.nombre : exerciseOrName;
+  const calisteniaPhotos = readCalisteniaData(database).fotos;
+  if (exerciseId && calisteniaPhotos?.[exerciseId]) {
+    return { img1: calisteniaPhotos[exerciseId], img2: '' };
+  }
+  if (typeof exerciseOrName === 'object' && (exerciseOrName?.img1 || exerciseOrName?.img2)) {
+    return { img1: exerciseOrName.img1 || '', img2: exerciseOrName.img2 || '' };
+  }
+  const target = normalizeExerciseName(name);
+  if (!target) return null;
+
+  const calisteniaWithPhotos = EXERCISE_BLOCKS
+    .flatMap((block) => block.ejercicios)
+    .filter((exercise) => Boolean(calisteniaPhotos?.[exercise.id]));
+  const exactOwn = calisteniaWithPhotos.find((exercise) => normalizeExerciseName(exercise.nombre) === target);
+  if (exactOwn) return { img1: calisteniaPhotos[exactOwn.id], img2: '' };
+  const similarOwn = calisteniaWithPhotos.find((exercise) => {
+    const candidate = normalizeExerciseName(exercise.nombre);
+    return candidate && (candidate.includes(target) || target.includes(candidate));
+  });
+  if (similarOwn) return { img1: calisteniaPhotos[similarOwn.id], img2: '' };
+
+  let catalog = [];
+  try {
+    catalog = loadTrainingData(database).exercises;
+  } catch {
+    catalog = Array.isArray(database?.catalogoEjercicios) ? database.catalogoEjercicios : [];
+  }
+  const available = catalog.filter((exercise) => exercise && (exercise.img1 || exercise.img2));
+  const exact = available.find((exercise) => normalizeExerciseName(exercise.nombre) === target);
+  if (exact) return { img1: exact.img1 || '', img2: exact.img2 || '' };
+  const similar = available.find((exercise) => {
+    const candidate = normalizeExerciseName(exercise.nombre);
+    return candidate && (candidate.includes(target) || target.includes(candidate));
+  });
+  return similar ? { img1: similar.img1 || '', img2: similar.img2 || '' } : null;
 }
 
 export function createCalisteniaFeature({
@@ -82,30 +133,9 @@ export function createCalisteniaFeature({
   });
   const trainer = createCalisteniaTrainer({
     root, saveSession, runAction,
-    resolveExerciseMedia(name) {
-      const target = normalizeExerciseName(name);
-      if (!target) return null;
-      const catalog = Array.isArray(database?.ejercicios) ? database.ejercicios : [];
-      const available = catalog.filter((exercise) => exercise && (exercise.img1 || exercise.img2));
-      const exact = available.find((exercise) => normalizeExerciseName(exercise.nombre) === target);
-      if (exact) return { img1: exact.img1 || '', img2: exact.img2 || '' };
-      const similar = available.find((exercise) => {
-        const candidate = normalizeExerciseName(exercise.nombre);
-        return candidate && (candidate.includes(target) || target.includes(candidate));
-      });
-      return similar ? { img1: similar.img1 || '', img2: similar.img2 || '' } : null;
-    },
+    resolveExerciseMedia: (exerciseOrName) => resolveCalisteniaExerciseMedia(exerciseOrName, database),
     onSaved() { database = getDatabase(); renderHistory(); }
   });
-
-  function normalizeExerciseName(value) {
-    return normalizeText(value)
-      .replace(/^\d+\s*x\s*\d+\s*/g, '')
-      .replace(/^(emom|reto)\s*:\s*/g, '')
-      .replace(/^\d+\s+/g, '')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
 
   equipment.className = 'calistenia-equipment';
   equipment.replaceChildren();

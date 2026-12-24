@@ -1,4 +1,3 @@
-
 import { normalizeText } from '../../domain/text.js';
 
 export const BREATHING_STORAGE_KEYS = {
@@ -32,11 +31,11 @@ export const BREATHING_DEFAULT_EXERCISES = [
   {
     id: 'sama-vritti',
     legacyTechniqueId: 'r_coh',
-    name: 'Respiración Equitativa (Sama Vritti)',
-    shortName: 'Respiración Equitativa',
-    symbol: '||',
+    name: 'RespiraciÃ³n Equitativa (Sama Vritti)',
+    shortName: 'RespiraciÃ³n Equitativa',
+    symbol: 'âš–ï¸',
     color: { soft: '#E2F0D9', strong: '#4E8D53' },
-    description: 'Ayuda a relajarte, equilibrar tu ritmo cardíaco y calmar la mente.',
+    description: 'Ayuda a relajarte, equilibrar tu ritmo cardÃ­aco y calmar la mente.',
     phases: [
       { id: 'inhale', label: 'Inhala', seconds: 4, voice: 'Inhala' },
       { id: 'exhale', label: 'Exhala', seconds: 4, voice: 'Exhala' }
@@ -45,40 +44,40 @@ export const BREATHING_DEFAULT_EXERCISES = [
   {
     id: 'box-breathing',
     legacyTechniqueId: 'r_cuad',
-    name: 'Respiración del Cuadrado (Box Breathing)',
-    shortName: 'Respiración del Cuadrado',
-    symbol: '?',
+    name: 'RespiraciÃ³n del Cuadrado (Box Breathing)',
+    shortName: 'RespiraciÃ³n del Cuadrado',
+    symbol: 'â¬œ',
     color: { soft: '#D9EBF2', strong: '#2B7894' },
-    description: 'Técnica de control mental y concentración usada para reducir el estrés agudo.',
+    description: 'TÃ©cnica de control mental y concentraciÃ³n usada para reducir el estrÃ©s agudo.',
     phases: [
       { id: 'inhale', label: 'Inhala', seconds: 4, voice: 'Inhala' },
-      { id: 'holdIn', label: 'Retén lleno', seconds: 4, voice: 'Mantén' },
+      { id: 'holdIn', label: 'RetÃ©n lleno', seconds: 4, voice: 'MantÃ©n' },
       { id: 'exhale', label: 'Exhala', seconds: 4, voice: 'Exhala' },
-      { id: 'holdOut', label: 'Retén vacío', seconds: 4, voice: 'Vacío' }
+      { id: 'holdOut', label: 'RetÃ©n vacÃ­o', seconds: 4, voice: 'VacÃ­o' }
     ]
   },
   {
     id: '478',
     legacyTechniqueId: 'r_478',
-    name: 'Respiración 4-7-8',
-    shortName: 'Respiración 4-7-8',
-    symbol: '?',
+    name: 'RespiraciÃ³n 4-7-8',
+    shortName: 'RespiraciÃ³n 4-7-8',
+    symbol: 'ðŸŒ™',
     color: { soft: '#F9E5D9', strong: '#C86A3B' },
-    description: 'Promueve el sueño profundo, calma el sistema nervioso y combate el insomnio.',
+    description: 'Promueve el sueÃ±o profundo, calma el sistema nervioso y combate el insomnio.',
     phases: [
       { id: 'inhale', label: 'Inhala', seconds: 4, voice: 'Inhala' },
-      { id: 'holdIn', label: 'Retén lleno', seconds: 7, voice: 'Mantén' },
+      { id: 'holdIn', label: 'RetÃ©n lleno', seconds: 7, voice: 'MantÃ©n' },
       { id: 'exhale', label: 'Exhala', seconds: 8, voice: 'Exhala' }
     ]
   },
   {
     id: 'nadi-shodhana',
     legacyTechniqueId: 'r_abeja',
-    name: 'Respiración Alterna (Nadi Shodhana)',
-    shortName: 'Respiración Alterna',
-    symbol: '?',
+    name: 'RespiraciÃ³n Alterna (Nadi Shodhana)',
+    shortName: 'RespiraciÃ³n Alterna',
+    symbol: 'â˜¯ï¸',
     color: { soft: '#E4D9F2', strong: '#6F42C1' },
-    description: 'Equilibra los hemisferios cerebrales, purifica canales energéticos y calma la mente.',
+    description: 'Equilibra el foco, serena la mente y fomenta una respiraciÃ³n nasal consciente.',
     phases: [
       { id: 'prep-right', label: 'Tapa fosa derecha', seconds: 2, voice: 'Tapa fosa derecha' },
       { id: 'inhale-left', label: 'Inhala por la izquierda', seconds: 4, voice: 'Inhala por la izquierda' },
@@ -92,42 +91,41 @@ export const BREATHING_DEFAULT_EXERCISES = [
   {
     id: 'wolf-breathing',
     legacyTechniqueId: 'r_kapala',
-    name: 'Respiración del Lobo',
-    shortName: 'Respiración del Lobo',
-    symbol: '??',
+    name: 'RespiraciÃ³n del Lobo',
+    shortName: 'RespiraciÃ³n del Lobo',
+    symbol: 'ðŸº',
     color: { soft: '#DDE2E6', strong: '#343A40' },
-    description: 'Aumenta la resistencia, oxigenación celular y agudeza mental mediante ritmo vigoroso.',
+    description: 'Activa la energÃ­a y la atenciÃ³n mediante un ritmo respiratorio vigoroso.',
     phases: [
       { id: 'inhale-power', label: 'Inhala vigoroso', seconds: 2, voice: 'Inhala fuerte' },
-      { id: 'hold-tension', label: 'Retén tensión', seconds: 1, voice: 'Mantén tensión' },
+      { id: 'hold-tension', label: 'RetÃ©n lleno', seconds: 1, voice: 'MantÃ©n' },
       { id: 'exhale-blast', label: 'Exhala fuerte', seconds: 2, voice: 'Exhala fuerte' },
-      { id: 'hold-out', label: 'Vacío', seconds: 1, voice: 'Vacío' }
-    ],
-    optionalFinisher: { enabled: false, breaths: 30, holdSeconds: 30 }
+      { id: 'holdOut', label: 'VacÃ­o', seconds: 1, voice: 'VacÃ­o' }
+    ]
   },
   {
     id: 'diaphragmatic',
     legacyTechniqueId: 'r_diaf',
-    name: 'Respiración Diafragmática (Abdominal)',
-    shortName: 'Respiración Diafragmática',
-    symbol: '?',
+    name: 'RespiraciÃ³n DiafragmÃ¡tica (Abdominal)',
+    shortName: 'RespiraciÃ³n DiafragmÃ¡tica',
+    symbol: 'ðŸ«',
     color: { soft: '#D9F2E6', strong: '#1E8555' },
-    description: 'Maximiza la capacidad pulmonar, relaja el diafragma y estimula el nervio vago.',
+    description: 'Relaja el diafragma, amplÃ­a la respiraciÃ³n abdominal y favorece la calma.',
     phases: [
-      { id: 'inhale', label: 'Inhala abdomen', seconds: 4, voice: 'Inhala expandiendo abdomen' },
-      { id: 'holdIn', label: 'Retén lleno', seconds: 2, voice: 'Mantén' },
+      { id: 'inhale', label: 'Inhala abdomen', seconds: 4, voice: 'Inhala expandiendo el abdomen' },
+      { id: 'holdIn', label: 'RetÃ©n lleno', seconds: 2, voice: 'MantÃ©n' },
       { id: 'exhale', label: 'Exhala suave', seconds: 6, voice: 'Exhala suave' },
-      { id: 'holdOut', label: 'Retén vacío', seconds: 2, voice: 'Vacío' }
+      { id: 'holdOut', label: 'RetÃ©n vacÃ­o', seconds: 2, voice: 'VacÃ­o' }
     ]
   },
   {
     id: 'apnea-test',
     legacyTechniqueId: '',
-    name: 'Prueba de Contención (Test de Apnea)',
-    shortName: 'Prueba de Contención',
-    symbol: '?',
+    name: 'Prueba de ContenciÃ³n (Test de Apnea)',
+    shortName: 'Prueba de ContenciÃ³n',
+    symbol: 'â±ï¸',
     color: { soft: '#EAD8DC', strong: '#9C3A50' },
-    description: 'Cronómetro progresivo libre. Aguanta cómodo y para cuando necesites respirar.',
+    description: 'CronÃ³metro progresivo libre. Aguanta cÃ³modo y pulsa guardar cuando necesites respirar.',
     apneaTest: true,
     phases: []
   }
@@ -140,28 +138,36 @@ export function formatClock(totalSeconds) {
 
 export function summarizeTechnique(exercise) {
   if (!exercise) return '';
-  if (exercise.apneaTest) return 'Cronómetro libre · Marca personal';
-  return (exercise.phases || []).map((phase) => `${phase.label} ${phase.seconds}s`).join(' · ');
+  if (exercise.apneaTest) return 'CronÃ³metro libre Â· Marca personal';
+  return (exercise.phases || []).map((phase) => `${phase.label} ${phase.seconds}s`).join(' Â· ');
 }
 
 export function normalizeCustomPattern(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error('El patrón personalizado no es válido.');
+    throw new Error('El patrÃ³n personalizado no es vÃ¡lido.');
   }
   const name = String(input.name || '').trim();
-  if (!name) throw new Error('Escribe un nombre para el patrón.');
+  if (!name) throw new Error('Escribe un nombre para el patrÃ³n.');
 
   const phases = [
     { id: 'inhale', label: 'Inhala', seconds: Number(input.inhaleSeconds), voice: 'Inhala' },
-    { id: 'holdIn', label: 'Retén lleno', seconds: Number(input.holdInSeconds), voice: 'Mantén' },
+    { id: 'holdIn', label: 'RetÃ©n lleno', seconds: Number(input.holdInSeconds), voice: 'MantÃ©n' },
     { id: 'exhale', label: 'Exhala', seconds: Number(input.exhaleSeconds), voice: 'Exhala' },
-    { id: 'holdOut', label: 'Retén vacío', seconds: Number(input.holdOutSeconds), voice: 'Vacío' }
+    { id: 'holdOut', label: 'RetÃ©n vacÃ­o', seconds: Number(input.holdOutSeconds), voice: 'VacÃ­o' }
   ];
 
-  if (!Number.isInteger(phases[0].seconds) || phases[0].seconds < 1 || phases[0].seconds > 60) throw new Error('Inhalar debe estar entre 1 y 60 segundos.');
-  if (!Number.isInteger(phases[2].seconds) || phases[2].seconds < 1 || phases[2].seconds > 60) throw new Error('Exhalar debe estar entre 1 y 60 segundos.');
-  if (!Number.isInteger(phases[1].seconds) || phases[1].seconds < 0 || phases[1].seconds > 60) throw new Error('Retener lleno debe estar entre 0 y 60 segundos.');
-  if (!Number.isInteger(phases[3].seconds) || phases[3].seconds < 0 || phases[3].seconds > 60) throw new Error('Retener vacío debe estar entre 0 y 60 segundos.');
+  if (!Number.isInteger(phases[0].seconds) || phases[0].seconds < 1 || phases[0].seconds > 60) {
+    throw new Error('Inhalar debe estar entre 1 y 60 segundos.');
+  }
+  if (!Number.isInteger(phases[2].seconds) || phases[2].seconds < 1 || phases[2].seconds > 60) {
+    throw new Error('Exhalar debe estar entre 1 y 60 segundos.');
+  }
+  if (!Number.isInteger(phases[1].seconds) || phases[1].seconds < 0 || phases[1].seconds > 60) {
+    throw new Error('Retener lleno debe estar entre 0 y 60 segundos.');
+  }
+  if (!Number.isInteger(phases[3].seconds) || phases[3].seconds < 0 || phases[3].seconds > 60) {
+    throw new Error('Retener vacÃ­o debe estar entre 0 y 60 segundos.');
+  }
 
   const activePhases = phases.filter((phase) => phase.seconds > 0);
   const totalCycle = activePhases.reduce((sum, phase) => sum + phase.seconds, 0);
@@ -171,26 +177,31 @@ export function normalizeCustomPattern(input) {
   const durationMinutes = Number(input.durationMinutes);
   const useCycles = Number.isInteger(cycles) && cycles > 0;
   const useDuration = Number.isFinite(durationMinutes) && durationMinutes > 0;
-  if (!useCycles && !useDuration) throw new Error('Elige ciclos o duración total para el patrón.');
+  if (!useCycles && !useDuration) throw new Error('Elige ciclos o duraciÃ³n total para el patrÃ³n.');
 
-  const symbol = String(input.symbol || '?').slice(0, 3);
+  const symbol = String(input.symbol || 'âœ¨').trim().slice(0, 4) || 'âœ¨';
   const soft = isHexColor(input.softColor) ? input.softColor : '#E5ECF8';
   const strong = isHexColor(input.strongColor) ? input.strongColor : '#335C8A';
 
   return {
-    id: `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+    id: globalThis.crypto?.randomUUID?.()
+      ? `custom-${globalThis.crypto.randomUUID()}`
+      : `custom-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
     custom: true,
     legacyTechniqueId: '',
     name,
     shortName: name,
     symbol,
     color: { soft, strong },
-    description: String(input.description || 'Patrón respiratorio personalizado.').trim(),
+    description: String(input.description || 'PatrÃ³n respiratorio personalizado.').trim(),
     phases: activePhases,
-    target: useCycles ? { mode: 'cycles', value: Math.min(120, cycles) } : { mode: 'minutes', value: Math.min(120, durationMinutes) },
+    target: useCycles
+      ? { mode: 'cycles', value: Math.min(120, cycles) }
+      : { mode: 'minutes', value: Math.min(120, Math.round(durationMinutes)) },
     ambientEnabled: Boolean(input.ambientEnabled)
   };
 }
+
 export function findExerciseById(id, customPatterns = []) {
   return [...BREATHING_DEFAULT_EXERCISES, ...customPatterns].find((item) => item.id === id) || null;
 }
@@ -201,7 +212,9 @@ export function normalizeSettings(input) {
     ...BREATHING_DEFAULT_SETTINGS,
     voiceGuidance: Boolean(source.voiceGuidance ?? BREATHING_DEFAULT_SETTINGS.voiceGuidance),
     voiceCountdown: Boolean(source.voiceCountdown ?? BREATHING_DEFAULT_SETTINGS.voiceCountdown),
-    ambientPreset: ['forest-rain', 'rain-woods', 'none'].includes(source.ambientPreset) ? source.ambientPreset : BREATHING_DEFAULT_SETTINGS.ambientPreset,
+    ambientPreset: ['forest-rain', 'rain-woods', 'none'].includes(source.ambientPreset)
+      ? source.ambientPreset
+      : BREATHING_DEFAULT_SETTINGS.ambientPreset,
     ambientVolume: clamp01(source.ambientVolume, BREATHING_DEFAULT_SETTINGS.ambientVolume),
     vibration: Boolean(source.vibration ?? BREATHING_DEFAULT_SETTINGS.vibration),
     instantStart: Boolean(source.instantStart ?? BREATHING_DEFAULT_SETTINGS.instantStart),
@@ -213,7 +226,7 @@ export function normalizeSettings(input) {
 
 export function normalizeSessionRecord(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) {
-    throw new Error('No se pudo guardar la sesión de respiración.');
+    throw new Error('No se pudo guardar la sesiÃ³n de respiraciÃ³n.');
   }
   const durationSeconds = Math.max(1, Math.floor(Number(input.durationSeconds) || 0));
   const cyclesCompleted = Math.max(0, Math.floor(Number(input.cyclesCompleted) || 0));
@@ -221,7 +234,7 @@ export function normalizeSessionRecord(input) {
     id: String(input.id || `breath-${Date.now()}`),
     type: String(input.type || 'default'),
     techniqueId: String(input.techniqueId || ''),
-    name: String(input.name || 'Respiración').trim(),
+    name: String(input.name || 'RespiraciÃ³n').trim(),
     durationSeconds,
     cyclesCompleted,
     timestamp: Number.isFinite(Number(input.timestamp)) ? Number(input.timestamp) : Date.now(),
@@ -236,7 +249,7 @@ export function normalizeProgressList(input) {
     try {
       normalized.push(normalizeSessionRecord(item));
     } catch {
-      // Ignora entradas inválidas
+      // Ignora entradas invÃ¡lidas
     }
   });
   return normalized.slice(0, 500);

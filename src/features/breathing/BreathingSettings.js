@@ -1,22 +1,27 @@
 import { BREATHING_DEFAULT_SETTINGS } from './BreathingData.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 export function createBreathingSettings({
   root,
   getSettings,
   onChange,
+  onTestSound = () => {},
   onClearProgress,
   onRestoreDefaults,
   runAction
 }) {
   const dialog = document.createElement('dialog');
-  dialog.className = 'breath-settings-modal';
+  dialog.className = 'editor-dialog breath-settings-modal';
   dialog.innerHTML = `
     <form class="breath-settings-form" method="dialog">
-      <h3>Ajustes de Respiración</h3>
+      <div class="flex-between">
+        <h3>Ajustes de RespiraciÃ³n</h3>
+        <button type="button" class="btn-ghost-sm" data-settings-action="close">Cerrar âœ•</button>
+      </div>
       <fieldset>
-        <legend>Sonido y vibración</legend>
-        <label class="inline-check"><input type="checkbox" data-setting="voiceGuidance"> Respiración guiada por voz</label>
-        <label class="inline-check"><input type="checkbox" data-setting="voiceCountdown"> Cuenta atrás por voz (últimos 3s)</label>
+        <legend>Sonido y vibraciÃ³n</legend>
+        <label class="inline-check"><input type="checkbox" data-setting="voiceGuidance"> RespiraciÃ³n guiada por voz</label>
+        <label class="inline-check"><input type="checkbox" data-setting="voiceCountdown"> Cuenta atrÃ¡s por voz (Ãºltimos 3 s)</label>
         <label>Sonido de naturaleza
           <select data-setting="ambientPreset">
             <option value="forest-rain">Lluvia en el bosque</option>
@@ -24,13 +29,14 @@ export function createBreathingSettings({
             <option value="none">Ninguno</option>
           </select>
         </label>
-        <label class="inline-check"><input type="checkbox" data-setting="vibration"> Aviso con vibración</label>
+        <label class="inline-check"><input type="checkbox" data-setting="vibration"> Aviso con vibraciÃ³n</label>
+        <button type="button" class="btn-ghost-sm" data-settings-action="test-sound">ðŸ”” Probar voz y sonido</button>
       </fieldset>
 
       <fieldset>
         <legend>Ejercicio</legend>
-        <label class="inline-check"><input type="checkbox" data-setting="instantStart"> Empezar instantáneamente</label>
-        <label class="inline-check"><input type="checkbox" data-setting="hideCountdown"> Ocultar cuenta atrás</label>
+        <label class="inline-check"><input type="checkbox" data-setting="instantStart"> Empezar instantÃ¡neamente</label>
+        <label class="inline-check"><input type="checkbox" data-setting="hideCountdown"> Ocultar cuenta atrÃ¡s</label>
         <label class="inline-check"><input type="checkbox" data-setting="hideTotalTimer"> Esconder temporizador total</label>
         <label class="inline-check"><input type="checkbox" data-setting="ambientEnabledByDefault"> Sonido ambiente activado por defecto</label>
       </fieldset>
@@ -42,7 +48,7 @@ export function createBreathingSettings({
       </fieldset>
 
       <div class="breath-settings-actions">
-        <button type="button" class="btn-outline-full" data-settings-action="close">Cerrar</button>
+        <button type="button" class="btn-primary-full" data-settings-action="close">Listo</button>
       </div>
     </form>`;
   root.append(dialog);
@@ -76,12 +82,20 @@ export function createBreathingSettings({
     const action = event.target.closest('[data-settings-action]')?.dataset.settingsAction;
     if (!action) return;
     runAction(() => {
+      if (action === 'test-sound') {
+        onTestSound();
+      }
       if (action === 'clear-progress') {
-        onClearProgress();
+        dialog.close();
+        confirmAction('Â¿Borrar todo el historial local de sesiones de respiraciÃ³n?', () => {
+          onClearProgress();
+        }, runAction);
       }
       if (action === 'restore-defaults') {
-        onRestoreDefaults();
-        fill();
+        dialog.close();
+        confirmAction('Â¿Restaurar ajustes, patrones personalizados e historial de respiraciÃ³n por defecto?', () => {
+          onRestoreDefaults();
+        }, runAction);
       }
       if (action === 'close') dialog.close();
     });

@@ -285,7 +285,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
     session = {
       nombre, tipo, rutinaId, origin, index: 0, startedAt: performance.now(), descansoSeg: 90,
       ejercicios: ejercicios.map((exercise) => ({
-        ...resolveExerciseMedia(exercise.nombre),
+        ...resolveExerciseMedia(exercise),
         id: exercise.id || '', nombre: exercise.nombre,
         series: Array.from({ length: exercise.series || 1 }, () => ({
           modo: exercise.modo || 'reps', repeticiones: exercise.repeticiones || 10,

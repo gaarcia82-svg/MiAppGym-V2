@@ -28,6 +28,7 @@ import { createShiftsFeature } from './shifts/shiftsFeature.js';
 import { createStudyFeature } from './study/studyFeature.js';
 import { createWorkoutFeature } from './workout/workoutFeature.js';
 import { createPillsFeature } from './pillsFeature.js';
+import { createTabataFeature } from './tabata/tabataFeature.js';
 import { createWodsFeature } from './wodsFeature.js';
 import { addAgendaNote, addAgendaReminder, copyAgendaTaskToPage, deleteAgendaNote, deleteAgendaPage, deleteAgendaReminder, moveAgendaTask, saveAgendaPage, toggleAgendaReminder } from '../services/agendaRepository.js';
 import { addWeightRecord } from '../services/reportRepository.js';
@@ -313,6 +314,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     runAction,
     showScreen
   });
+  const tabataFeature = createTabataFeature({ runAction });
 
   /** Actualiza el resumen principal con la base local ya leída. */
   function renderDashboardFeature({ database, trainingData }) {
@@ -408,6 +410,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     wodsFeature.render(database);
   }
 
+  /** Renderiza la configuración y estado del Temporizador Tábata / HIIT. */
+  function renderTabataFeature() {
+    tabataFeature.render();
+  }
+
   /** Renderiza la tarjeta anatómica desde la misma fotografía local que el resto. */
   function renderAnatomyFeature({ database }) {
     anatomyFeature.render(database);
@@ -447,13 +454,15 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     bjj: [renderBjjFeature],
     core: [renderCoreFeature],
     wods: [renderWodsFeature],
+    tabata: [renderTabataFeature],
     informe: [renderReportFeature]
   };
 
   const screenHideHandlers = {
     mente: [() => breathingFeature.onHide?.(), () => hypopressiveFeature.onHide?.()],
     core: [() => coreTrainingFeature.onHide?.(), () => coreFeature.onHide?.()],
-    wods: [() => wodsFeature.onHide?.()]
+    wods: [() => wodsFeature.onHide?.()],
+    tabata: [() => tabataFeature.onHide?.()]
   };
 
   let latestContext = null;

@@ -2,15 +2,18 @@ import { normalizeCustomPattern } from './BreathingData.js';
 
 export function createCustomBreathingCreator({ root, runAction, onSave }) {
   const dialog = document.createElement('dialog');
-  dialog.className = 'breath-custom-modal';
+  dialog.className = 'editor-dialog breath-custom-modal';
   dialog.innerHTML = `
     <form class="breath-custom-form" method="dialog">
-      <h3>Nuevo patrón personalizado</h3>
+      <div class="flex-between">
+        <h3>Nuevo patrÃ³n personalizado</h3>
+        <button type="button" class="btn-ghost-sm" data-custom-action="cancel">Cerrar âœ•</button>
+      </div>
       <label>Nombre del ejercicio
-        <input name="name" type="text" maxlength="80" required>
+        <input name="name" type="text" maxlength="80" placeholder="Ej. Calma nocturna" required>
       </label>
-      <label>Descripción breve
-        <textarea name="description" maxlength="180" rows="2"></textarea>
+      <label>DescripciÃ³n breve
+        <textarea name="description" maxlength="180" rows="2" placeholder="Para quÃ© te sirve este ritmo"></textarea>
       </label>
 
       <div class="breath-grid-2">
@@ -23,7 +26,7 @@ export function createCustomBreathingCreator({ root, runAction, onSave }) {
         <label>Exhalar (s)
           <input name="exhaleSeconds" type="number" min="1" max="60" value="4" required>
         </label>
-        <label>Retener vacío (s)
+        <label>Retener vacÃ­o (s)
           <input name="holdOutSeconds" type="number" min="0" max="60" value="0" required>
         </label>
       </div>
@@ -32,11 +35,11 @@ export function createCustomBreathingCreator({ root, runAction, onSave }) {
         <label>Ciclos
           <input name="cycles" type="number" min="0" max="120" value="10">
         </label>
-        <label>Duración total (min)
+        <label>DuraciÃ³n total (min)
           <input name="durationMinutes" type="number" min="0" max="120" value="0">
         </label>
-        <label>Símbolo
-          <input name="symbol" type="text" maxlength="3" value="?">
+        <label>SÃ­mbolo
+          <input name="symbol" type="text" maxlength="4" value="âœ¨">
         </label>
         <label>Color principal
           <input name="strongColor" type="color" value="#335C8A">
@@ -49,7 +52,7 @@ export function createCustomBreathingCreator({ root, runAction, onSave }) {
       <label class="inline-check"><input name="ambientEnabled" type="checkbox" checked> Sonido de fondo activo por defecto</label>
 
       <div class="breath-settings-actions">
-        <button type="submit" class="btn-primary-full">Guardar patrón</button>
+        <button type="submit" class="btn-primary-full">Guardar patrÃ³n</button>
         <button type="button" class="btn-outline-full" data-custom-action="cancel">Cancelar</button>
       </div>
       <p class="muted" data-custom-feedback aria-live="polite"></p>
@@ -67,10 +70,10 @@ export function createCustomBreathingCreator({ root, runAction, onSave }) {
       try {
         const normalized = normalizeCustomPattern(payload);
         onSave(normalized);
-        feedback.textContent = 'Patrón guardado.';
+        feedback.textContent = 'PatrÃ³n guardado.';
         dialog.close();
       } catch (error) {
-        feedback.textContent = error instanceof Error ? error.message : 'No se pudo guardar el patrón.';
+        feedback.textContent = error instanceof Error ? error.message : 'No se pudo guardar el patrÃ³n.';
       }
     });
   });
@@ -92,7 +95,7 @@ export function createCustomBreathingCreator({ root, runAction, onSave }) {
       form.elements.holdOutSeconds.value = '0';
       form.elements.cycles.value = '10';
       form.elements.durationMinutes.value = '0';
-      form.elements.symbol.value = '?';
+      form.elements.symbol.value = 'âœ¨';
       form.elements.softColor.value = '#E5ECF8';
       form.elements.strongColor.value = '#335C8A';
       form.elements.ambientEnabled.checked = true;

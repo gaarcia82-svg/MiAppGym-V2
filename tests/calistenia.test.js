@@ -5,6 +5,7 @@ import {
   readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaPark,
   saveCalisteniaPhoto, saveCalisteniaSession, setCalisteniaAdaptation
 } from '../src/services/calisteniaRepository.js';
+import { resolveCalisteniaExerciseMedia } from '../src/features/calisteniaFeature.js';
 
 function withMockStorage(initial, callback) {
   const originalWindow = globalThis.window;
@@ -109,4 +110,38 @@ test('guarda una foto de referencia por ejercicio sin alterar el resto de datos'
     assert.throws(() => saveCalisteniaPhoto('desconocido', 'data:image/jpeg;base64,ZmFrZQ=='), /foto/);
     assert.throws(() => saveCalisteniaPhoto('flex-inclinada', 'https://example.com/foto.jpg'), /foto/);
   });
+});
+
+test('resuelve fotos de Calistenia y del catálogo general al entrenar ejercicios o rutinas', () => {
+  const db = {
+    calisteniaData: {
+      fotos: {
+        'flex-inclinada': 'data:image/jpeg;base64,Q0FMSVNURU5JQQ=='
+      }
+    },
+    catalogoEjercicios: [
+      {
+        id: 'cat-dom',
+        nombre: 'Dominadas',
+        musculo: 'Espalda',
+        tipo: 'reps',
+        img1: 'https://example.com/dominadas-1.jpg',
+        img2: 'https://example.com/dominadas-2.mp4'
+      }
+    ]
+  };
+
+  assert.deepEqual(
+    resolveCalisteniaExerciseMedia({ id: 'flex-inclinada', nombre: 'Flexiones inclinadas' }, db),
+    { img1: 'data:image/jpeg;base64,Q0FMSVNURU5JQQ==', img2: '' }
+  );
+  assert.deepEqual(
+    resolveCalisteniaExerciseMedia({ nombre: 'Flexiones inclinadas en barra baja' }, db),
+    { img1: 'data:image/jpeg;base64,Q0FMSVNURU5JQQ==', img2: '' }
+  );
+  assert.deepEqual(
+    resolveCalisteniaExerciseMedia({ nombre: '3x5 Dominadas' }, db),
+    { img1: 'https://example.com/dominadas-1.jpg', img2: 'https://example.com/dominadas-2.mp4' }
+  );
+  assert.equal(resolveCalisteniaExerciseMedia({ nombre: 'Ejercicio inexistente XYZ' }, db), null);
 });

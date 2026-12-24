@@ -1,5 +1,5 @@
 /**
- * M�dulo de Respiraci�n V2: cat�logo guiado, patrones personalizados, reproductor inmersivo y progreso local.
+ * Módulo de Respiración V2: catálogo guiado, patrones personalizados, reproductor inmersivo y progreso sincronizado.
  */
 import {
   BREATHING_CYCLE_OPTIONS,
@@ -9,7 +9,6 @@ import {
   BREATHING_STORAGE_KEYS,
   BREATHING_TABS,
   findExerciseById,
-  formatClock,
   loadFromStorage,
   normalizeProgressList,
   normalizeSessionRecord,
@@ -22,6 +21,9 @@ import { createBreathingPlayer } from './BreathingPlayer.js';
 import { createCustomBreathingCreator } from './CustomBreathingCreator.js';
 import { createBreathingProgress } from './BreathingProgress.js';
 import { createBreathingSettings } from './BreathingSettings.js';
+import { loadDatabase, saveDatabase } from '../../services/localDatabase.js';
+import { createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 
 export function createBreathingFeature({ saveSession, runAction }) {
   const root = document.getElementById('view-mente');
@@ -30,18 +32,51 @@ export function createBreathingFeature({ saveSession, runAction }) {
   ensureBreathingStyles();
   const shell = createBreathingLayout(panel);
 
-  const state = {
-    tab: BREATHING_TABS.defaults,
-    settings: normalizeSettings(loadFromStorage(BREATHING_STORAGE_KEYS.settings, BREATHING_DEFAULT_SETTINGS)),
-    customPatterns: loadFromStorage(BREATHING_STORAGE_KEYS.customPatterns, []),
-    progress: normalizeProgressList(loadFromStorage(BREATHING_STORAGE_KEYS.progress, []))
-  };
+  function loadInitialState() {
+    let dbSection = null;
+    try {
+      const db = loadDatabase();
+      if (db?.breathingV2 && typeof db.breathingV2 === 'object') {
+        dbSection = db.breathingV2;
+      }
+    } catch {
+      dbSection = null;
+    }
+
+    const rawSettings = dbSection?.settings ?? loadFromStorage(BREATHING_STORAGE_KEYS.settings, BREATHING_DEFAULT_SETTINGS);
+    const rawCustom = Array.isArray(dbSection?.customPatterns)
+      ? dbSection.customPatterns
+      : loadFromStorage(BREATHING_STORAGE_KEYS.customPatterns, []);
+    const rawProgress = Array.isArray(dbSection?.progress)
+      ? dbSection.progress
+      : loadFromStorage(BREATHING_STORAGE_KEYS.progress, []);
+
+    return {
+      tab: BREATHING_TABS.defaults,
+      settings: normalizeSettings(rawSettings),
+      customPatterns: Array.isArray(rawCustom) ? rawCustom : [],
+      progress: normalizeProgressList(rawProgress)
+    };
+  }
+
+  const state = loadInitialState();
 
   const defaultsPanel = shell.querySelector(`[data-breathing-panel="${BREATHING_TABS.defaults}"]`);
   const customPanel = shell.querySelector(`[data-breathing-panel="${BREATHING_TABS.custom}"]`);
   const progressPanel = shell.querySelector(`[data-breathing-panel="${BREATHING_TABS.progress}"]`);
   const ambientLabel = shell.querySelector('[data-breathing-ambient-label]');
   const globalVolume = shell.querySelector('[data-breathing-global-volume]');
+
+  const infoDialog = document.createElement('dialog');
+  infoDialog.className = 'editor-dialog breath-info-modal';
+  const infoTitle = createElement('h3', '', '');
+  const infoBody = createElement('p', '', '');
+  const infoPattern = createElement('p', 'muted', '');
+  const infoClose = createElement('button', 'btn-primary-full mt-1', 'Entendido');
+  infoClose.type = 'button';
+  infoClose.addEventListener('click', () => infoDialog.close());
+  infoDialog.append(infoTitle, infoPattern, infoBody, infoClose);
+  root.append(infoDialog);
 
   const progressView = createBreathingProgress({
     runAction,
@@ -50,93 +85,39 @@ export function createBreathingFeature({ saveSession, runAction }) {
     }
   });
 
-  function persistProgress() {
-    saveToStorage(BREATHING_STORAGE_KEYS.progress, state.progress);
-  }
-
-  function persistSettings() {
+  function persistAll({ syncDb = true } = {}) {
     saveToStorage(BREATHING_STORAGE_KEYS.settings, state.settings);
-  }
-
-  function persistCustomPatterns() {
     saveToStorage(BREATHING_STORAGE_KEYS.customPatterns, state.customPatterns);
+    saveToStorage(BREATHING_STORAGE_KEYS.progress, state.progress);
+    if (!syncDb) return;
+    try {
+      const current = loadDatabase() ?? {};
+      saveDatabase({
+        ...current,
+        breathingV2: {
+          settings: state.settings,
+          customPatterns: state.customPatterns,
+          progress: state.progress
+        }
+      });
+    } catch {
+      // Mantiene persistencia local en claves de respaldo si falla la base principal.
+    }
   }
 
   function addProgress(record) {
     state.progress = [normalizeSessionRecord(record), ...state.progress].slice(0, 500);
-    persistProgress();
+    persistAll();
   }
-
-  const player = createBreathingPlayer({
-    root,
-    runAction,
-    getSettings: () => state.settings,
-    onSessionCompleted(record) {
-      addProgress(record);
-      if (record.type === 'default') {
-        const exercise = findExerciseById(record.techniqueId, state.customPatterns);
-        if (exercise?.legacyTechniqueId) {
-          try {
-            saveSession({
-              category: legacyCategoryForExercise(exercise.id),
-              techniqueId: exercise.legacyTechniqueId,
-              timing: timingFromExercise(exercise),
-              elapsedSeconds: record.durationSeconds
-            });
-          } catch {
-            // Si la sesi�n legacy no se puede guardar, se conserva el historial local.
-          }
-        }
-      }
-      render();
-    }
-  });
-
-  const customCreator = createCustomBreathingCreator({
-    root,
-    runAction,
-    onSave(pattern) {
-      state.customPatterns = [pattern, ...state.customPatterns].slice(0, 120);
-      persistCustomPatterns();
-      render();
-    }
-  });
-
-  const settings = createBreathingSettings({
-    root,
-    runAction,
-    getSettings() {
-      return state.settings;
-    },
-    onChange(key, value) {
-      if (key === 'ambientVolume') state.settings.ambientVolume = Number(value);
-      else state.settings[key] = value;
-      persistSettings();
-      renderTopBar();
-    },
-    onClearProgress() {
-      state.progress = [];
-      persistProgress();
-      render();
-    },
-    onRestoreDefaults() {
-      state.settings = { ...BREATHING_DEFAULT_SETTINGS };
-      state.customPatterns = [];
-      state.progress = [];
-      persistSettings();
-      persistCustomPatterns();
-      persistProgress();
-      render();
-    }
-  });
 
   function timingFromExercise(exercise) {
     const map = { inhale: 0, holdIn: 0, exhale: 0, holdOut: 0 };
     (exercise.phases || []).forEach((phase) => {
-      if (phase.id.includes('inhale')) map.inhale += phase.seconds;
-      else if (phase.id.includes('holdIn') || phase.id.includes('prep') || phase.id.includes('switch')) map.holdIn += phase.seconds;
-      else if (phase.id.includes('exhale')) map.exhale += phase.seconds;
-      else map.holdOut += phase.seconds;
+      const id = String(phase.id || '').toLowerCase();
+      if (id.includes('holdout') || id.includes('hold-out')) map.holdOut += phase.seconds;
+      else if (id.includes('inhale')) map.inhale += phase.seconds;
+      else if (id.includes('exhale')) map.exhale += phase.seconds;
+      else map.holdIn += phase.seconds;
     });
     map.inhale = Math.max(1, map.inhale || 1);
     map.exhale = Math.max(1, map.exhale || 1);
@@ -148,6 +129,82 @@ export function createBreathingFeature({ saveSession, runAction }) {
     if (['wolf-breathing'].includes(id)) return 'energia';
     return 'calma';
   }
+
+  function updateSetting(key, value, { syncDb = true } = {}) {
+    if (key === 'ambientVolume') {
+      state.settings.ambientVolume = Math.min(1, Math.max(0, Number(value)));
+      player.setAmbientVolume(state.settings.ambientVolume);
+    } else if (key === 'ambientPreset') {
+      state.settings.ambientPreset = value;
+      player.setAmbientPreset(value);
+    } else {
+      state.settings[key] = value;
+    }
+    persistAll({ syncDb });
+    renderTopBar();
+  }
+
+  const player = createBreathingPlayer({
+    root,
+    runAction,
+    getSettings: () => state.settings,
+    onUpdateSettings(key, value, options) {
+      updateSetting(key, value, options);
+    },
+    onSessionCompleted(record) {
+      addProgress(record);
+      const exercise = findExerciseById(record.techniqueId, state.customPatterns);
+      if (exercise?.legacyTechniqueId) {
+        try {
+          saveSession({
+            category: legacyCategoryForExercise(exercise.id),
+            techniqueId: exercise.legacyTechniqueId,
+            timing: timingFromExercise(exercise),
+            elapsedSeconds: record.durationSeconds
+          });
+        } catch {
+          // El progreso propio ya quedó guardado.
+        }
+      }
+      render();
+    }
+  });
+
+  const customCreator = createCustomBreathingCreator({
+    root,
+    runAction,
+    onSave(pattern) {
+      state.customPatterns = [pattern, ...state.customPatterns].slice(0, 120);
+      persistAll();
+      render();
+    }
+  });
+
+  const settings = createBreathingSettings({
+    root,
+    runAction,
+    getSettings() {
+      return state.settings;
+    },
+    onChange(key, value) {
+      updateSetting(key, value);
+    },
+    onTestSound() {
+      player.testSound();
+    },
+    onClearProgress() {
+      state.progress = [];
+      persistAll();
+      render();
+    },
+    onRestoreDefaults() {
+      state.settings = { ...BREATHING_DEFAULT_SETTINGS };
+      state.customPatterns = [];
+      state.progress = [];
+      persistAll();
+      render();
+    }
+  });
 
   function renderTopBar() {
     const label = {
@@ -171,7 +228,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
         phases: [],
         targetMode: 'none',
         targetValue: 0,
-        ambientEnabled: true
+        ambientEnabled: state.settings.ambientEnabledByDefault
       };
     }
     const mode = card.querySelector('[data-target-mode]')?.value || exercise.target?.mode || 'minutes';
@@ -186,97 +243,101 @@ export function createBreathingFeature({ saveSession, runAction }) {
       phases: exercise.phases,
       targetMode: mode,
       targetValue: Math.max(1, value),
-      ambientEnabled: exercise.custom ? exercise.ambientEnabled : true
+      ambientEnabled: exercise.custom ? exercise.ambientEnabled : state.settings.ambientEnabledByDefault
     };
+  }
+
+  function createExerciseCard(exercise, { custom = false } = {}) {
+    const card = createElement('article', 'breath-card');
+    card.dataset.exerciseId = exercise.id;
+    card.style.borderLeft = `5px solid ${exercise.color?.strong || '#2563eb'}`;
+
+    const head = createElement('div', 'breath-card-head');
+    const symbolBox = createElement('div', 'breath-symbol', exercise.symbol || '🌿');
+    symbolBox.style.background = exercise.color?.soft || '#dbeafe';
+    symbolBox.style.color = exercise.color?.strong || '#1d4ed8';
+
+    const info = createElement('div', 'breath-card-info');
+    info.append(
+      createElement('h4', '', exercise.shortName || exercise.name),
+      createElement('p', 'muted', summarizeTechnique(exercise)),
+      createElement('p', '', exercise.description || '')
+    );
+
+    const sideBtn = createElement('button', 'btn-ghost-sm', custom ? '🗑️' : 'ⓘ');
+    sideBtn.type = 'button';
+    if (custom) {
+      sideBtn.dataset.breathingDeleteCustom = exercise.id;
+      sideBtn.setAttribute('aria-label', `Eliminar ${exercise.shortName}`);
+    } else {
+      sideBtn.dataset.breathingInfo = exercise.id;
+      sideBtn.setAttribute('aria-label', `Información sobre ${exercise.shortName}`);
+    }
+
+    head.append(symbolBox, info, sideBtn);
+
+    const actions = createElement('div', 'breath-card-actions');
+    const startBtn = createElement('button', 'btn-primary-full', exercise.apneaTest ? '▶ Iniciar prueba' : '▶ Iniciar');
+    startBtn.type = 'button';
+    startBtn.dataset.breathingStart = exercise.id;
+    actions.append(startBtn);
+
+    if (!exercise.apneaTest) {
+      const modeSelect = document.createElement('select');
+      modeSelect.dataset.targetMode = 'true';
+      modeSelect.setAttribute('aria-label', `Modo de duración para ${exercise.shortName}`);
+      const initialMode = custom ? (exercise.target?.mode || 'cycles') : 'minutes';
+      modeSelect.append(new Option('Por minutos', 'minutes'), new Option('Por ciclos', 'cycles'));
+      modeSelect.value = initialMode;
+
+      if (custom) {
+        const valueInput = document.createElement('input');
+        valueInput.type = 'number';
+        valueInput.min = '1';
+        valueInput.max = '120';
+        valueInput.value = String(exercise.target?.value || 10);
+        valueInput.dataset.targetValue = 'true';
+        valueInput.setAttribute('aria-label', `Objetivo para ${exercise.shortName}`);
+        actions.append(modeSelect, valueInput);
+      } else {
+        const valueSelect = document.createElement('select');
+        valueSelect.dataset.targetValue = 'true';
+        valueSelect.setAttribute('aria-label', `Objetivo para ${exercise.shortName}`);
+        const populateOptions = (isCycles) => {
+          const opts = isCycles ? BREATHING_CYCLE_OPTIONS : BREATHING_DURATION_OPTIONS_MIN;
+          valueSelect.replaceChildren(...opts.map((v) => new Option(isCycles ? `${v} ciclos` : `${v} min`, String(v))));
+        };
+        populateOptions(false);
+        modeSelect.addEventListener('change', () => populateOptions(modeSelect.value === 'cycles'));
+        actions.append(modeSelect, valueSelect);
+      }
+    }
+
+    card.append(head, actions);
+    return card;
   }
 
   function renderDefaults() {
     defaultsPanel.replaceChildren();
     BREATHING_DEFAULT_EXERCISES.forEach((exercise) => {
-      const card = document.createElement('article');
-      card.className = 'breath-card';
-      card.dataset.exerciseId = exercise.id;
-      card.style.background = `linear-gradient(135deg, ${exercise.color.soft}, #ffffff)`;
-      const valueOptions = exercise.apneaTest
-        ? '<option value="1">Libre</option>'
-        : BREATHING_DURATION_OPTIONS_MIN.map((value) => `<option value="${value}">${value} min</option>`).join('');
-
-      card.innerHTML = `
-        <div class="breath-card-head">
-          <div class="breath-symbol" style="background:${exercise.color.soft}; color:${exercise.color.strong}">${exercise.symbol}</div>
-          <div>
-            <h4>${exercise.shortName}</h4>
-            <p class="muted">${summarizeTechnique(exercise)}</p>
-            <p>${exercise.description}</p>
-          </div>
-          <button type="button" class="btn-ghost-sm" data-breathing-info="${exercise.id}">i</button>
-        </div>
-        <div class="breath-card-actions">
-          <button type="button" class="btn-primary-full" data-breathing-start="${exercise.id}">${exercise.apneaTest ? 'Iniciar prueba' : 'Iniciar'}</button>
-          ${exercise.apneaTest ? '' : `
-          <select data-target-mode>
-            <option value="minutes">Por minutos</option>
-            <option value="cycles">Por ciclos</option>
-          </select>
-          <select data-target-value>${valueOptions}</select>`}
-        </div>`;
-
-      const modeSelect = card.querySelector('[data-target-mode]');
-      const valueSelect = card.querySelector('[data-target-value]');
-      if (modeSelect && valueSelect) {
-        modeSelect.addEventListener('change', () => {
-          const isCycles = modeSelect.value === 'cycles';
-          valueSelect.replaceChildren(...(isCycles ? BREATHING_CYCLE_OPTIONS : BREATHING_DURATION_OPTIONS_MIN)
-            .map((value) => new Option(isCycles ? `${value} ciclos` : `${value} min`, String(value))));
-        });
-      }
-      defaultsPanel.append(card);
+      defaultsPanel.append(createExerciseCard(exercise, { custom: false }));
     });
   }
 
   function renderCustom() {
     customPanel.replaceChildren();
-    const addCard = document.createElement('button');
+    const addCard = createElement('button', 'breath-custom-add', '＋ Toca aquí para crear un patrón de respiración personalizado');
     addCard.type = 'button';
-    addCard.className = 'breath-custom-add';
     addCard.dataset.breathingAction = 'open-custom-creator';
-    addCard.textContent = '+ Toca aqu� para crear un patr�n de respiraci�n personalizado';
     customPanel.append(addCard);
 
     if (!state.customPatterns.length) {
-      const empty = document.createElement('p');
-      empty.className = 'muted';
-      empty.textContent = 'A�n no has creado patrones personalizados.';
-      customPanel.append(empty);
+      customPanel.append(createElement('p', 'muted', 'Aún no has creado patrones personalizados.'));
       return;
     }
 
     state.customPatterns.forEach((exercise) => {
-      const card = document.createElement('article');
-      card.className = 'breath-card';
-      card.dataset.exerciseId = exercise.id;
-      card.style.background = `linear-gradient(135deg, ${exercise.color.soft}, #ffffff)`;
-      const targetMode = exercise.target?.mode || 'cycles';
-      const targetValue = exercise.target?.value || 10;
-      card.innerHTML = `
-        <div class="breath-card-head">
-          <div class="breath-symbol" style="background:${exercise.color.soft}; color:${exercise.color.strong}">${exercise.symbol}</div>
-          <div>
-            <h4>${exercise.shortName}</h4>
-            <p class="muted">${summarizeTechnique(exercise)}</p>
-            <p>${exercise.description}</p>
-          </div>
-          <button type="button" class="btn-ghost-sm" data-breathing-delete-custom="${exercise.id}">???</button>
-        </div>
-        <div class="breath-card-actions">
-          <button type="button" class="btn-primary-full" data-breathing-start="${exercise.id}">Iniciar</button>
-          <select data-target-mode>
-            <option value="minutes" ${targetMode === 'minutes' ? 'selected' : ''}>Por minutos</option>
-            <option value="cycles" ${targetMode === 'cycles' ? 'selected' : ''}>Por ciclos</option>
-          </select>
-          <input type="number" min="1" max="120" value="${targetValue}" data-target-value>
-        </div>`;
-      customPanel.append(card);
+      customPanel.append(createExerciseCard(exercise, { custom: true }));
     });
   }
 
@@ -296,7 +357,21 @@ export function createBreathingFeature({ saveSession, runAction }) {
     });
   }
 
+  function syncFromDatabase() {
+    try {
+      const db = loadDatabase();
+      if (db?.breathingV2 && typeof db.breathingV2 === 'object') {
+        if (db.breathingV2.settings) state.settings = normalizeSettings(db.breathingV2.settings);
+        if (Array.isArray(db.breathingV2.customPatterns)) state.customPatterns = db.breathingV2.customPatterns;
+        if (Array.isArray(db.breathingV2.progress)) state.progress = normalizeProgressList(db.breathingV2.progress);
+      }
+    } catch {
+      // Mantiene estado en memoria si la base local no está disponible.
+    }
+  }
+
   function render() {
+    syncFromDatabase();
     renderTopBar();
     renderDefaults();
     renderCustom();
@@ -326,18 +401,25 @@ export function createBreathingFeature({ saveSession, runAction }) {
     if (info) {
       runAction(() => {
         const exercise = findExerciseById(info.dataset.breathingInfo, state.customPatterns);
-        if (exercise) window.alert(`${exercise.shortName}\n\n${exercise.description}`);
+        if (exercise) {
+          infoTitle.textContent = exercise.name || exercise.shortName;
+          infoPattern.textContent = summarizeTechnique(exercise);
+          infoBody.textContent = exercise.description || '';
+          infoDialog.showModal();
+        }
       });
       return;
     }
 
     const removeCustom = event.target.closest('[data-breathing-delete-custom]');
     if (removeCustom) {
-      runAction(() => {
-        state.customPatterns = state.customPatterns.filter((item) => item.id !== removeCustom.dataset.breathingDeleteCustom);
-        persistCustomPatterns();
+      const targetId = removeCustom.dataset.breathingDeleteCustom;
+      const exercise = findExerciseById(targetId, state.customPatterns);
+      confirmAction(`¿Eliminar el patrón "${exercise?.shortName || 'personalizado'}"?`, () => {
+        state.customPatterns = state.customPatterns.filter((item) => item.id !== targetId);
+        persistAll();
         render();
-      });
+      }, runAction);
       return;
     }
 
@@ -345,7 +427,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
     if (start) {
       runAction(() => {
         const exercise = findExerciseById(start.dataset.breathingStart, state.customPatterns);
-        if (!exercise) throw new Error('No se encontr� el ejercicio de respiraci�n.');
+        if (!exercise) throw new Error('No se encontró el ejercicio de respiración.');
         const card = start.closest('.breath-card');
         player.start(buildStartConfig(exercise, card));
       });
@@ -357,8 +439,19 @@ export function createBreathingFeature({ saveSession, runAction }) {
     if (!(target instanceof HTMLInputElement)) return;
     if (target.matches('[data-breathing-global-volume]')) {
       runAction(() => {
-        state.settings.ambientVolume = Math.min(1, Math.max(0, Number(target.value) / 100));
-        persistSettings();
+        const nextVolume = Math.min(1, Math.max(0, Number(target.value) / 100));
+        state.settings.ambientVolume = nextVolume;
+        player.setAmbientVolume(nextVolume);
+        persistAll({ syncDb: false });
+      });
+    }
+  });
+
+  shell.addEventListener('change', (event) => {
+    const target = event.target;
+    if (target instanceof HTMLInputElement && target.matches('[data-breathing-global-volume]')) {
+      runAction(() => {
+        persistAll({ syncDb: true });
       });
     }
   });
@@ -374,7 +467,7 @@ export function createBreathingFeature({ saveSession, runAction }) {
       player.destroy();
       customCreator.destroy();
       settings.destroy();
+      infoDialog.remove();
     }
   };
 }
-
