@@ -88,6 +88,9 @@
 #view-calistenia .calistenia-routine-card,
 #view-calistenia .calistenia-trainer,
 #view-calistenia .calistenia-adaptation { min-width: 0; overflow-wrap: anywhere; }
+#view-calistenia .calistenia-trainer-dialog { max-width: 560px; width: min(95vw, 560px); max-height: 90vh; overflow-y: auto; border-radius: 18px; }
+#view-calistenia .calistenia-trainer-set.is-done { border-color: var(--primary); background: rgba(37, 99, 235, 0.08); }
+#view-calistenia .calistenia-trainer-feedback { color: #dc2626; font-weight: 700; margin: 0.35rem 0; }
 #view-calistenia .calistenia-exercise,
 #view-calistenia .calistenia-routine-card,
 #view-calistenia .calistenia-history-row { display: flex; flex-direction: column; align-items: stretch; gap: 0.35rem; min-width: 0; padding: 0.75rem; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-soft); color: var(--text); text-align: left; overflow-wrap: anywhere; }

@@ -98,8 +98,10 @@ export function createCalisteniaFeature({
   const scapula = document.getElementById('calistenia-scapula');
   const timerLabel = document.getElementById('calistenia-timer-label');
   const timerClock = document.getElementById('calistenia-timer-clock');
-  const history = createElement('div', 'card mt-1 calistenia-history');
-  root.querySelector('[data-calistenia-panel="routines"]').append(history);
+  const historyRoutines = createElement('div', 'card mt-1 calistenia-history');
+  const historyProgressions = createElement('div', 'card mt-1 calistenia-history');
+  root.querySelector('[data-calistenia-panel="routines"]').append(historyRoutines);
+  root.querySelector('[data-calistenia-panel="progressions"]').append(historyProgressions);
   const dayDialog = document.createElement('dialog');
   dayDialog.className = 'editor-dialog calistenia-day-dialog';
   dayDialog.setAttribute('aria-labelledby', 'calistenia-day-title');
@@ -319,11 +321,11 @@ export function createCalisteniaFeature({
     });
   }
 
-  function renderHistory() {
-    history.replaceChildren(createElement('h3', '', 'Sesiones de Calistenia'));
+  function populateHistoryBox(container) {
+    container.replaceChildren(createElement('h3', '', 'Sesiones de Calistenia'));
     const sessions = state().sesiones;
     if (!sessions.length) {
-      history.append(createElement('p', 'muted', 'Todavía no hay sesiones guardadas.'));
+      container.append(createElement('p', 'muted', 'Todavía no hay sesiones guardadas.'));
       return;
     }
     sessions.slice(0, 20).forEach((item) => {
@@ -337,8 +339,13 @@ export function createCalisteniaFeature({
         if (done.length) list.append(createElement('li', '', `${exercise.nombre} · ${done.join(' · ')}`));
       });
       row.append(list);
-      history.append(row);
+      container.append(row);
     });
+  }
+
+  function renderHistory() {
+    populateHistoryBox(historyRoutines);
+    populateHistoryBox(historyProgressions);
   }
 
   function openDay(id, day) {

@@ -2,16 +2,37 @@ import { createIntervalTicker } from '../../services/intervalTicker.js';
 import { createVoiceCoach } from '../../services/voiceCoach.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
+import { showToast } from '../../ui/toast.js';
 import { imageSourceForApp } from '../catalog/exerciseMedia.js';
 
 export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction, resolveExerciseMedia = () => null }) {
-  const panel = createElement('section', 'card calistenia-trainer');
-  panel.hidden = true;
-  root.insertBefore(panel, root.querySelector('[data-calistenia-panel]'));
+  const dialog = document.createElement('dialog');
+  dialog.className = 'editor-dialog calistenia-trainer-dialog';
+  dialog.setAttribute('aria-label', 'Entrenador de Calistenia');
+  const panel = createElement('section', 'calistenia-trainer');
+  dialog.append(panel);
+  root.append(dialog);
+
   const voiceCoach = createVoiceCoach();
   let session = null;
   let timer = null;
-  let activeTab = 'park';
+  let feedbackText = '';
+
+  function openDialog() {
+    if (typeof dialog.showModal === 'function') {
+      if (!dialog.open) dialog.showModal();
+    } else {
+      dialog.hidden = false;
+    }
+  }
+
+  function closeDialog() {
+    if (typeof dialog.close === 'function') {
+      if (dialog.open) dialog.close();
+    } else {
+      dialog.hidden = true;
+    }
+  }
 
   function clock(seconds) {
     return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -94,29 +115,43 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
   }
 
   function render() {
-    panel.hidden = !session || activeTab !== session.origin;
     if (!session) {
       panel.replaceChildren();
+      closeDialog();
       return;
     }
     const exercise = session.ejercicios[session.index];
     panel.replaceChildren();
+
     const header = createElement('div', 'calistenia-trainer-header');
-    header.append(createElement('h3', '', session.nombre), button('Cancelar sesión', 'cancel'));
-    panel.append(header, createElement('p', 'muted', `Ejercicio ${session.index + 1} de ${session.ejercicios.length}`));
+    header.append(createElement('h3', '', session.nombre), button('Cerrar ✕', 'cancel'));
+    panel.append(header);
+
+    if (session.ejercicios.length > 1) {
+      panel.append(createElement('p', 'muted', `Ejercicio ${session.index + 1} de ${session.ejercicios.length}`));
+    }
     if (session.aviso) panel.append(createElement('p', 'muted', session.aviso));
+    if (feedbackText) {
+      const alert = createElement('p', 'calistenia-trainer-feedback', feedbackText);
+      alert.setAttribute('role', 'alert');
+      panel.append(alert);
+    }
+
     const progress = document.createElement('progress');
     const allSets = session.ejercicios.flatMap((item) => item.series);
-    progress.max = allSets.length;
-    progress.value = allSets.filter((set) => set.completada).length;
+    const completedCount = allSets.filter((set) => set.completada).length;
+    progress.max = Math.max(1, allSets.length);
+    progress.value = completedCount;
     progress.setAttribute('aria-label', 'Series completadas');
     panel.append(progress, createElement('h4', '', exercise.nombre));
+
     const media = renderExerciseMedia(exercise);
     if (media) panel.append(media);
 
     exercise.series.forEach((set, index) => {
-      const row = createElement('div', 'calistenia-trainer-set');
+      const row = createElement('div', `calistenia-trainer-set${set.completada ? ' is-done' : ''}`);
       row.append(createElement('strong', '', `Serie ${index + 1}`));
+
       const modeLabel = createElement('label', '', 'Modo');
       const mode = document.createElement('select');
       mode.dataset.trainerField = 'modo';
@@ -125,6 +160,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
       mode.value = set.modo;
       mode.disabled = Boolean(timer && timer.kind === 'work' && timer.stepIndex === session.index && timer.setIndex === index);
       modeLabel.append(mode);
+
       const valueLabel = createElement('label', '', set.modo === 'tiempo' ? 'Segundos' : 'Repeticiones');
       const value = document.createElement('input');
       value.type = 'number';
@@ -137,24 +173,38 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
       value.disabled = mode.disabled;
       valueLabel.append(value);
       row.append(modeLabel, valueLabel);
+
       if (set.modo === 'tiempo') {
         const same = timer?.kind === 'work' && timer.stepIndex === session.index && timer.setIndex === index;
         row.append(button(same ? (timer.paused ? '▶ Reanudar' : '⏸ Pausar') : '▶ Temporizador', 'timer-work', {
           'data-set-index': String(index)
         }));
       }
-      row.append(button(set.completada ? '✓ Completada' : 'Marcar completada', 'toggle-set', {
-        'data-set-index': String(index), 'aria-pressed': String(set.completada)
-      }));
+
+      const toggleBtn = button(set.completada ? '✓ Completada' : 'Marcar completada', 'toggle-set', {
+        'data-set-index': String(index),
+        'aria-pressed': String(set.completada)
+      });
+      if (set.completada) toggleBtn.className = 'btn-pill';
+      row.append(toggleBtn);
       panel.append(row);
     });
-    panel.append(button('＋ Añadir serie', 'add-set'));
-    const navigation = createElement('div', 'calistenia-trainer-actions');
-    navigation.append(
-      button('← Anterior', 'previous', { disabled: session.index === 0 }),
-      button('Siguiente →', 'next', { disabled: session.index === session.ejercicios.length - 1 })
+
+    const setButtons = createElement('div', 'calistenia-trainer-actions');
+    setButtons.append(
+      button('＋ Añadir serie', 'add-set'),
+      button('− Quitar serie', 'remove-set', { disabled: exercise.series.length <= 1 })
     );
-    panel.append(navigation);
+    panel.append(setButtons);
+
+    if (session.ejercicios.length > 1) {
+      const navigation = createElement('div', 'calistenia-trainer-actions');
+      navigation.append(
+        button('← Anterior', 'previous', { disabled: session.index === 0 }),
+        button('Siguiente →', 'next', { disabled: session.index === session.ejercicios.length - 1 })
+      );
+      panel.append(navigation);
+    }
 
     const rest = createElement('div', 'calistenia-trainer-rest');
     const restLabel = createElement('label', '', 'Descanso (segundos)');
@@ -166,14 +216,20 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
     restLabel.append(restInput);
     rest.append(restLabel, button(timer?.kind === 'rest' ? (timer.paused ? '▶ Reanudar descanso' : '⏸ Pausar descanso') : '▶ Descansar', 'timer-rest'));
     panel.append(rest);
+
     const status = createElement('p', 'calistenia-trainer-clock', timer ? '' : 'Reloj detenido');
     status.dataset.trainerClock = 'true';
     status.setAttribute('aria-live', 'polite');
     panel.append(status);
     if (timer) panel.append(button('Cancelar reloj', 'clear-timer'));
-    const save = button('Guardar sesión', 'save');
-    save.className = 'btn-primary-full';
+
+    const saveLabel = completedCount > 0
+      ? `💾 Guardar sesión (${completedCount} ${completedCount === 1 ? 'serie' : 'series'})`
+      : '✓ Completar serie y guardar';
+    const save = button(saveLabel, 'save');
+    save.className = 'btn-primary-full mt-1';
     panel.append(save);
+    openDialog();
     updateClock();
   }
 
@@ -189,7 +245,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
         pauseTimer();
       }
     } else {
-      if (timer) throw new Error('Cancela o termina el reloj actual antes de iniciar otro.');
+      if (timer) clearTimer();
       const seconds = kind === 'rest' ? session.descansoSeg : session.ejercicios[session.index].series[setIndex].segundos;
       voiceCoach.unlockVoice({ silentSpeech: true });
       voiceCoach.resetTimerCues();
@@ -199,10 +255,33 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
     render();
   }
 
+  function hasAnyCompletedSet() {
+    return Boolean(session?.ejercicios.some((ex) => ex.series.some((s) => s.completada)));
+  }
+
+  function discardSession() {
+    clearTimer();
+    session = null;
+    feedbackText = '';
+    render();
+  }
+
+  dialog.addEventListener('cancel', (event) => {
+    event.preventDefault();
+    if (!session) return;
+    if (!hasAnyCompletedSet()) {
+      discardSession();
+      return;
+    }
+    pauseTimer();
+    confirmAction('¿Cancelar esta sesión de Calistenia? Se descartará el progreso.', () => discardSession(), runAction);
+  });
+
   panel.addEventListener('change', (event) => {
     const input = event.target;
     if (!(input instanceof HTMLInputElement || input instanceof HTMLSelectElement) || !input.dataset.trainerField) return;
     runAction(() => {
+      feedbackText = '';
       const field = input.dataset.trainerField;
       if (field === 'modo') {
         if (!['reps', 'tiempo'].includes(input.value)) throw new Error('Elige un modo de serie válido.');
@@ -215,7 +294,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
         render();
         return;
       }
-      const value = input.valueAsNumber;
+      const value = Math.round(Number(input.value));
       if (!Number.isInteger(value) || value < 1 || value > 10800) {
         input.value = String(field === 'descanso' ? session.descansoSeg : session.ejercicios[session.index].series[Number(input.dataset.setIndex)][field]);
         throw new Error('Indica un número entero entre 1 y 10800.');
@@ -230,6 +309,7 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
     const action = event.target.closest('[data-calistenia-trainer]');
     if (!action || !session) return;
     runAction(() => {
+      feedbackText = '';
       const name = action.dataset.calisteniaTrainer;
       const index = Number(action.dataset.setIndex);
       const exercise = session.ejercicios[session.index];
@@ -247,6 +327,13 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
         exercise.series.push({ ...previous, completada: false });
         render();
       }
+      if (name === 'remove-set') {
+        if (exercise.series.length <= 1) return;
+        const lastIndex = exercise.series.length - 1;
+        if (timer?.kind === 'work' && timer.stepIndex === session.index && timer.setIndex === lastIndex) clearTimer();
+        exercise.series.pop();
+        render();
+      }
       if (name === 'previous' || name === 'next') {
         session.aviso = timer ? 'El reloj se ha detenido al cambiar de ejercicio.' : '';
         clearTimer();
@@ -254,52 +341,89 @@ export function createCalisteniaTrainer({ root, saveSession, onSaved, runAction,
         render();
       }
       if (name === 'cancel') {
+        if (!hasAnyCompletedSet()) {
+          discardSession();
+          return;
+        }
         pauseTimer();
-        confirmAction('¿Cancelar esta sesión de Calistenia? Se descartará el progreso.', () => {
-          clearTimer(); session = null; render();
-        }, runAction);
+        confirmAction('¿Cancelar esta sesión de Calistenia? Se descartará el progreso.', () => discardSession(), runAction);
       }
       if (name === 'save') {
+        // Si el usuario modificó sus reps/tiempo y pulsa directamente Guardar sin marcar la casilla,
+        // marcamos el ejercicio actual como completado para que nunca falle silenciosamente.
+        if (!hasAnyCompletedSet()) {
+          exercise.series.forEach((set) => { set.completada = true; });
+        }
+        const elapsed = Math.max(1, Math.floor((performance.now() - session.startedAt) / 1000));
         saveSession({
-          nombre: session.nombre, tipo: session.tipo, rutinaId: session.rutinaId,
-          duracionSeg: Math.floor((performance.now() - session.startedAt) / 1000),
+          nombre: session.nombre,
+          tipo: session.tipo,
+          rutinaId: session.rutinaId,
+          duracionSeg: elapsed,
           ejercicios: session.ejercicios
         });
         clearTimer();
+        const savedName = session.nombre;
         session = null;
+        feedbackText = '';
         render();
         onSaved();
+        showToast(`✓ Calistenia guardada: ${savedName}`);
       }
     });
   });
 
-  function setTab(tab) {
-    if (session && tab !== session.origin) pauseTimer();
-    activeTab = tab;
-    render();
+  function setTab() {
+    if (session) pauseTimer();
   }
 
-  function start({ nombre, tipo, rutinaId = '', ejercicios, origin }) {
-    if (session) throw new Error('Termina o cancela la sesión de Calistenia que ya está en curso.');
+  function startNow({ nombre, tipo, rutinaId = '', ejercicios, origin }) {
     if (!Array.isArray(ejercicios) || !ejercicios.length) throw new Error('La rutina no contiene ejercicios.');
+    clearTimer();
+    feedbackText = '';
     session = {
-      nombre, tipo, rutinaId, origin, index: 0, startedAt: performance.now(), descansoSeg: 90,
+      nombre,
+      tipo,
+      rutinaId,
+      origin,
+      index: 0,
+      startedAt: performance.now(),
+      descansoSeg: 90,
       ejercicios: ejercicios.map((exercise) => ({
-        ...resolveExerciseMedia(exercise),
-        id: exercise.id || '', nombre: exercise.nombre,
+        ...(resolveExerciseMedia(exercise) || {}),
+        id: exercise.id || '',
+        nombre: exercise.nombre,
         series: Array.from({ length: exercise.series || 1 }, () => ({
-          modo: exercise.modo || 'reps', repeticiones: exercise.repeticiones || 10,
-          segundos: exercise.segundos || 30, completada: false
+          modo: exercise.modo || 'reps',
+          repeticiones: exercise.repeticiones || 10,
+          segundos: exercise.segundos || 30,
+          completada: false
         }))
       }))
     };
-    activeTab = origin;
     render();
-    panel.scrollIntoView({ block: 'start', behavior: 'smooth' });
   }
 
-  new MutationObserver(() => { if (!root.classList.contains('active')) pauseTimer(); })
-    .observe(root, { attributes: true, attributeFilter: ['class'] });
+  function start(config) {
+    if (session && hasAnyCompletedSet()) {
+      pauseTimer();
+      confirmAction(
+        `Ya tienes "${session.nombre}" con series completadas. ¿Descartarla e iniciar "${config.nombre}"?`,
+        () => startNow(config),
+        runAction
+      );
+      return;
+    }
+    startNow(config);
+  }
 
-  return { start, setTab };
+  new MutationObserver(() => {
+    if (!root.classList.contains('active')) pauseTimer();
+  }).observe(root, { attributes: true, attributeFilter: ['class'] });
+
+  return {
+    start,
+    setTab,
+    isOpen: () => Boolean(session)
+  };
 }

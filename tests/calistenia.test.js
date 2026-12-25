@@ -6,6 +6,7 @@ import {
   saveCalisteniaPhoto, saveCalisteniaSession, setCalisteniaAdaptation
 } from '../src/services/calisteniaRepository.js';
 import { resolveCalisteniaExerciseMedia } from '../src/features/calisteniaFeature.js';
+import { createCalisteniaTrainer } from '../src/features/calistenia/calisteniaTrainer.js';
 
 function withMockStorage(initial, callback) {
   const originalWindow = globalThis.window;
@@ -144,4 +145,128 @@ test('resuelve fotos de Calistenia y del catálogo general al entrenar ejercicio
     { img1: 'https://example.com/dominadas-1.jpg', img2: 'https://example.com/dominadas-2.mp4' }
   );
   assert.equal(resolveCalisteniaExerciseMedia({ nombre: 'Ejercicio inexistente XYZ' }, db), null);
+});
+
+test('calisteniaTrainer abre ejercicio suelto en modal, permite cambiar de ejercicio y guarda aunque no se marque la casilla antes', () => {
+  const originalDocument = globalThis.document;
+  const originalElement = globalThis.Element;
+  const originalMutationObserver = globalThis.MutationObserver;
+
+  class FakeEl {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.className = '';
+      this.textContent = '';
+      this.hidden = false;
+      this.open = false;
+      this.disabled = false;
+      this.type = '';
+      this.value = '';
+      this.children = [];
+      this.parentNode = null;
+      this._dataset = {};
+      this.listeners = new Map();
+      this.classList = { contains: () => true };
+    }
+    get dataset() { return this._dataset; }
+    showModal() { this.open = true; this.hidden = false; }
+    close() { this.open = false; this.hidden = true; }
+    append(...nodes) {
+      nodes.forEach((n) => {
+        if (n && typeof n === 'object') {
+          n.parentNode = this;
+          this.children.push(n);
+        }
+      });
+    }
+    replaceChildren(...nodes) { this.children = []; this.append(...nodes); }
+    setAttribute(name, value) {
+      if (name.startsWith('data-')) {
+        const camel = name.slice(5).replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+        this._dataset[camel] = String(value);
+      }
+    }
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    dispatchEvent(ev) { (this.listeners.get(ev.type) || []).forEach((fn) => fn(ev)); }
+    matches(sel) {
+      const m = sel.match(/^\[data-([a-z-]+)(?:="([^"]+)")?\]$/);
+      if (!m) return false;
+      const camel = m[1].replace(/-([a-z])/g, (_, ch) => ch.toUpperCase());
+      if (!(camel in this._dataset)) return false;
+      return m[2] === undefined ? true : this._dataset[camel] === m[2];
+    }
+    closest(sel) {
+      let cur = this;
+      while (cur) {
+        if (cur.matches(sel)) return cur;
+        cur = cur.parentNode;
+      }
+      return null;
+    }
+    querySelector(sel) {
+      for (const c of this.children) {
+        if (typeof c.matches === 'function' && c.matches(sel)) return c;
+        if (typeof c.querySelector === 'function') {
+          const found = c.querySelector(sel);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+  }
+
+  const toastEl = new FakeEl('p');
+  globalThis.Element = FakeEl;
+  globalThis.MutationObserver = class { observe() {} };
+  globalThis.document = {
+    createElement: (tag) => new FakeEl(tag),
+    getElementById: (id) => (id === 'app-toast' ? toastEl : null)
+  };
+  globalThis.Option = class { constructor(t, v) { this.textContent = t; this.value = v; } };
+
+  try {
+    const root = new FakeEl('section');
+    const saved = [];
+    let onSavedCalls = 0;
+    const trainer = createCalisteniaTrainer({
+      root,
+      runAction: (fn) => fn(),
+      saveSession: (payload) => saved.push(payload),
+      onSaved: () => { onSavedCalls += 1; }
+    });
+
+    trainer.start({
+      nombre: 'Flexiones',
+      tipo: 'ejercicio',
+      origin: 'progressions',
+      ejercicios: [{ id: 'flex', nombre: 'Flexiones', series: 1, repeticiones: 10 }]
+    });
+    assert.equal(trainer.isOpen(), true);
+    assert.equal(root.children[0].open, true);
+
+    // Cambiar a otro ejercicio sin series marcadas no bloquea
+    trainer.start({
+      nombre: 'Dominadas',
+      tipo: 'ejercicio',
+      origin: 'progressions',
+      ejercicios: [{ id: 'dom', nombre: 'Dominadas', series: 2, repeticiones: 8 }]
+    });
+    const panel = root.children[0].children[0];
+    const saveBtn = panel.querySelector('[data-calistenia-trainer="save"]');
+    assert.ok(saveBtn);
+    panel.dispatchEvent({ type: 'click', target: saveBtn });
+
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].nombre, 'Dominadas');
+    assert.equal(saved[0].ejercicios[0].series.every((s) => s.completada), true);
+    assert.equal(onSavedCalls, 1);
+    assert.equal(trainer.isOpen(), false);
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+    if (originalElement === undefined) delete globalThis.Element; else globalThis.Element = originalElement;
+    if (originalMutationObserver === undefined) delete globalThis.MutationObserver; else globalThis.MutationObserver = originalMutationObserver;
+  }
 });
