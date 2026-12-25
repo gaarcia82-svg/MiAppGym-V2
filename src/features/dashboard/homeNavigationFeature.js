@@ -11,6 +11,7 @@ const categories = [
       ['📋', 'Catálogo', 'Lista de ejercicios', 'Explora y organiza tus ejercicios', 'ejercicios', 'indigo'],
       ['🧗', 'Parque', 'Calistenia de Parque', 'Filtra por material y sigue progresiones', 'calistenia', 'emerald'],
       ['🏋️', 'Carga · Volumen', 'Hipertrofia', 'Rutinas, series, repeticiones y kg', 'rutinas', 'blue'],
+      ['🏅', '88 Retos', 'Retos sin material', 'Peso corporal, carrera y récords PB', 'retos', 'indigo'],
       ['⏱️', 'HIIT · Tábata', 'Temporizador Tábata', 'Intervalos, series, voz y ritmo', 'tabata', 'blue-deep'],
       ['🔥', 'Funcional', 'WODs y funcional', 'Entrenamientos y retos de intensidad', 'wods', 'rose'],
       ['💪', 'Estabilidad', 'Abdominales y core', 'Control, fuerza y trabajo del tronco', 'core', 'amber'],

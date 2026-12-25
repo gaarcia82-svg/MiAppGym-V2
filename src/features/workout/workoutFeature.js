@@ -533,17 +533,29 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
 
       const footerControls = document.createElement('div');
       footerControls.className = 'hy-live-card-footer';
+      const setAdjustWrap = document.createElement('div');
+      setAdjustWrap.style.display = 'inline-flex';
+      setAdjustWrap.style.gap = '0.4rem';
+      setAdjustWrap.style.alignItems = 'center';
       const addSetBtn = makeButton('＋ Añadir serie', 'add-set', 'hy-1rm-badge', {
         'data-exercise-index': String(exerciseIndex)
       });
       addSetBtn.style.border = '0';
       addSetBtn.style.cursor = 'pointer';
+      const removeLastSetBtn = makeButton('− Quitar serie', 'remove-last-set', 'btn-ghost-sm', {
+        'data-exercise-index': String(exerciseIndex),
+        'aria-label': `Quitar última serie de ${exercise.nombre || 'ejercicio'}`,
+        disabled: exercise.sets.length <= 1
+      });
+      removeLastSetBtn.style.color = 'var(--hy-danger)';
+      removeLastSetBtn.style.fontWeight = '700';
+      setAdjustWrap.append(addSetBtn, removeLastSetBtn);
       const completeAllBtn = makeButton('Completar todas', 'complete-exercise-sets', 'btn-ghost-sm', {
         'data-exercise-index': String(exerciseIndex)
       });
       completeAllBtn.style.color = 'var(--hy-blue)';
       completeAllBtn.style.fontWeight = '700';
-      footerControls.append(addSetBtn, completeAllBtn);
+      footerControls.append(setAdjustWrap, completeAllBtn);
       sideContainer.append(setList, footerControls);
       card.append(sideContainer);
 
@@ -765,6 +777,17 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     if (!exercise) return;
     const previous = exercise.sets[exercise.sets.length - 1] || { done: false, peso: 0, reps: 10 };
     exercise.sets.push({ done: false, peso: previous.peso, reps: previous.reps });
+    render();
+  }
+
+  function removeLastSet(exerciseIndex) {
+    const exercise = workout.exercises[exerciseIndex];
+    if (!exercise || exercise.sets.length <= 1) {
+      throw new Error('Un ejercicio debe conservar al menos una serie.');
+    }
+    const lastIndex = exercise.sets.length - 1;
+    if (sameTimedSet(exerciseIndex, lastIndex)) clearTimedSet();
+    exercise.sets.pop();
     render();
   }
 
@@ -1114,6 +1137,7 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
         render();
       }
       if (action === 'add-set') addSet(exerciseIndex);
+      if (action === 'remove-last-set') removeLastSet(exerciseIndex);
       if (action === 'remove-set') removeSet(exerciseIndex, setIndex);
       if (action === 'remove-exercise') removeExercise(exerciseIndex);
       if (action === 'move-up') moveGroupByStep(exerciseIndex, -1);

@@ -28,6 +28,7 @@ import { createShiftsFeature } from './shifts/shiftsFeature.js';
 import { createStudyFeature } from './study/studyFeature.js';
 import { createWorkoutFeature } from './workout/workoutFeature.js';
 import { createPillsFeature } from './pillsFeature.js';
+import { createRetosFeature } from '../modules/retos/retosView.js';
 import { createTabataFeature } from './tabata/tabataFeature.js';
 import { createWodsFeature } from './wodsFeature.js';
 import { addAgendaNote, addAgendaReminder, copyAgendaTaskToPage, deleteAgendaNote, deleteAgendaPage, deleteAgendaReminder, moveAgendaTask, saveAgendaPage, toggleAgendaReminder } from '../services/agendaRepository.js';
@@ -321,6 +322,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     showScreen
   });
   const tabataFeature = createTabataFeature({ runAction });
+  const retosFeature = createRetosFeature({ runAction });
 
   /** Actualiza el resumen principal con la base local ya leída. */
   function renderDashboardFeature({ database, trainingData }) {
@@ -421,6 +423,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     tabataFeature.render();
   }
 
+  /** Renderiza el catálogo, adaptador y récords PB del módulo Retos. */
+  function renderRetosFeature() {
+    retosFeature.render();
+  }
+
   /** Renderiza la tarjeta anatómica desde la misma fotografía local que el resto. */
   function renderAnatomyFeature({ database }) {
     anatomyFeature.render(database);
@@ -461,6 +468,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     core: [renderCoreFeature],
     wods: [renderWodsFeature],
     tabata: [renderTabataFeature],
+    retos: [renderRetosFeature],
     informe: [renderReportFeature]
   };
 
@@ -469,7 +477,8 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     mente: [() => breathingFeature.onHide?.(), () => hypopressiveFeature.onHide?.()],
     core: [() => coreTrainingFeature.onHide?.(), () => coreFeature.onHide?.()],
     wods: [() => wodsFeature.onHide?.()],
-    tabata: [() => tabataFeature.onHide?.()]
+    tabata: [() => tabataFeature.onHide?.()],
+    retos: [() => retosFeature.onHide?.()]
   };
 
   let latestContext = null;
