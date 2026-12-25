@@ -9,7 +9,7 @@ import {
   formatRetoTargetShort,
   isNewPersonalBest
 } from './retosData.js';
-import { resolveRetoExerciseImage } from './retosExercises.js';
+import { compressRetoExercisePhoto, resolveRetoExerciseImage } from './retosExercises.js';
 import { createVoiceCoach } from '../../services/voiceCoach.js';
 import { createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
@@ -26,6 +26,8 @@ export function createRetosPlayer({
   runAction,
   getDatabase,
   getHistory,
+  getCustomPhotos = () => ({}),
+  onSaveExercisePhoto = () => {},
   onSaveAttempt
 }) {
   const voiceCoach = createVoiceCoach();
@@ -64,7 +66,7 @@ export function createRetosPlayer({
 
   function renderHeroMedia(container, exercise, database) {
     container.replaceChildren();
-    const imgSrc = resolveRetoExerciseImage(exercise, database);
+    const imgSrc = resolveRetoExerciseImage(exercise, database, getCustomPhotos());
     if (imgSrc) {
       const img = document.createElement('img');
       img.src = imgSrc;
@@ -72,21 +74,21 @@ export function createRetosPlayer({
       img.addEventListener('error', () => {
         container.replaceChildren(
           createElement('span', 'rt-hero-initials', exerciseInitials(exercise.nombre)),
-          createElement('small', 'muted', 'Sin foto cargada aún')
+          createElement('small', 'muted', 'Sin foto · Toca para añadir o ver guía')
         );
       }, { once: true });
       container.append(img);
     } else {
       container.append(
         createElement('span', 'rt-hero-initials', exerciseInitials(exercise.nombre)),
-        createElement('small', 'muted', 'Toca para ampliar guía')
+        createElement('small', 'muted', 'Sin foto · Toca para añadir o ver guía')
       );
     }
   }
 
   function renderMiniThumb(exercise, database) {
     const box = createElement('div', 'rt-thumb');
-    const imgSrc = resolveRetoExerciseImage(exercise, database);
+    const imgSrc = resolveRetoExerciseImage(exercise, database, getCustomPhotos());
     if (imgSrc) {
       const img = document.createElement('img');
       img.src = imgSrc;
@@ -398,7 +400,8 @@ export function createRetosPlayer({
     mediaBox.addEventListener('click', () => {
       zoomTitle.textContent = step.exercise.nombre;
       zoomBody.replaceChildren();
-      const imgSrc = resolveRetoExerciseImage(step.exercise, db);
+      const photos = getCustomPhotos();
+      const imgSrc = resolveRetoExerciseImage(step.exercise, db, photos);
       if (imgSrc) {
         const bigImg = document.createElement('img');
         bigImg.src = imgSrc;
@@ -407,12 +410,45 @@ export function createRetosPlayer({
         bigImg.style.maxHeight = '55vh';
         bigImg.style.objectFit = 'contain';
         bigImg.style.borderRadius = '14px';
+        bigImg.addEventListener('error', () => { bigImg.hidden = true; }, { once: true });
         zoomBody.append(bigImg);
       }
       zoomBody.append(
         createElement('p', '', step.exercise.tecnica || 'Ejecuta con control y respiración constante.'),
         createElement('small', 'muted', `Grupo: ${step.exercise.grupoMuscular}`)
       );
+
+      const uploadLabel = createElement('label', 'btn-outline-full', photos[step.exercise.id] ? '📷 Cambiar foto de este ejercicio' : '📷 Añadir foto a este ejercicio');
+      uploadLabel.style.textAlign = 'center';
+      uploadLabel.style.cursor = 'pointer';
+      const fileInput = document.createElement('input');
+      fileInput.type = 'file';
+      fileInput.accept = 'image/*';
+      fileInput.hidden = true;
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files?.[0];
+        if (!file) return;
+        runAction(async () => {
+          const dataUrl = await compressRetoExercisePhoto(file);
+          onSaveExercisePhoto(step.exercise.id, dataUrl);
+          zoomDialog.close();
+          renderPlayer();
+        });
+      });
+      uploadLabel.append(fileInput);
+      zoomBody.append(uploadLabel);
+
+      if (photos[step.exercise.id]) {
+        const removeBtn = createElement('button', 'btn-ghost-sm', '🗑️ Quitar foto propia');
+        removeBtn.type = 'button';
+        removeBtn.addEventListener('click', () => runAction(() => {
+          onSaveExercisePhoto(step.exercise.id, '');
+          zoomDialog.close();
+          renderPlayer();
+        }));
+        zoomBody.append(removeBtn);
+      }
+
       zoomDialog.showModal();
     });
 
@@ -438,11 +474,11 @@ export function createRetosPlayer({
       const stepTimerBox = createElement('div', 'rt-step-timer-box');
       const left = createElement('div', '');
       left.style.textAlign = 'left';
+      const stepClockEl = createElement('div', 'rt-step-timer-clock', formatRetoClock(session.stepRemainingSeg));
+      stepClockEl.dataset.rtStepClock = 'true';
       left.append(
         createElement('small', 'muted', 'Temporizador del ejercicio'),
-        Object.assign(createElement('div', 'rt-step-timer-clock', formatRetoClock(session.stepRemainingSeg)), {
-          dataset: { rtStepClock: 'true' }
-        })
+        stepClockEl
       );
       const runStepBtn = createElement(
         'button',
@@ -488,30 +524,27 @@ export function createRetosPlayer({
     pauseBtn.type = 'button';
     pauseBtn.dataset.rtAction = 'toggle-pause';
 
-    const secondBtn = session.reto.formato === 'amrap'
-      ? Object.assign(createElement('button', 'btn-outline-full', `＋1 Ronda (${session.amrapRounds})`), {
-        type: 'button',
-        dataset: { rtAction: 'add-amrap-round' }
-      })
-      : Object.assign(createElement('button', 'btn-outline-full', '🏁 Finalizar'), {
-        type: 'button',
-        dataset: { rtAction: 'finish' }
-      });
+    const secondBtn = createElement(
+      'button',
+      'btn-outline-full',
+      session.reto.formato === 'amrap' ? `＋1 Ronda (${session.amrapRounds})` : '🏁 Finalizar'
+    );
+    secondBtn.type = 'button';
+    secondBtn.dataset.rtAction = session.reto.formato === 'amrap' ? 'add-amrap-round' : 'finish';
     row1.append(pauseBtn, secondBtn);
 
     const row2 = createElement('div', 'rt-controls-row');
     const voiceBtn = createElement('button', 'btn-ghost-sm', voiceCoach.enabled ? '🔊 Voz activa' : '🔇 Voz silenciada');
     voiceBtn.type = 'button';
     voiceBtn.dataset.rtAction = 'toggle-voice';
-    const extraBtn = session.reto.formato === 'amrap'
-      ? Object.assign(createElement('button', 'btn-ghost-sm', '🏁 Finalizar ahora'), {
-        type: 'button',
-        dataset: { rtAction: 'finish' }
-      })
-      : Object.assign(createElement('button', 'btn-ghost-sm', '🔔 Probar sonido'), {
-        type: 'button',
-        dataset: { rtAction: 'test-sound' }
-      });
+
+    const extraBtn = createElement(
+      'button',
+      'btn-ghost-sm',
+      session.reto.formato === 'amrap' ? '🏁 Finalizar ahora' : '🔔 Probar sonido'
+    );
+    extraBtn.type = 'button';
+    extraBtn.dataset.rtAction = session.reto.formato === 'amrap' ? 'finish' : 'test-sound';
     row2.append(voiceBtn, extraBtn);
 
     controls.append(row1, row2);

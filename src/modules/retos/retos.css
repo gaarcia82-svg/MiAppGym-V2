@@ -250,6 +250,30 @@ body.retos-view-active > .topbar {
 
 #view-retos .rt-ex-row:last-child { border-bottom: 0; }
 
+#view-retos .rt-ex-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+#view-retos .rt-photo-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  border: 1px solid var(--rt-border);
+  background: var(--rt-bg);
+  cursor: pointer;
+  font-size: 1rem;
+}
+
+#view-retos .rt-photo-btn:hover {
+  border-color: var(--rt-blue);
+  background: var(--rt-blue-soft);
+}
+
 /* ---- Modal ficha previa y zoom ---- */
 #view-retos .rt-modal {
   max-width: 560px;

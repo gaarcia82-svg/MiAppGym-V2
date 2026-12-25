@@ -20,6 +20,7 @@ import {
   isBilateralRetoExercise,
   resolveRetoExerciseImage
 } from '../src/modules/retos/retosExercises.js';
+import { createRetosPlayer } from '../src/modules/retos/retosPlayer.js';
 
 test('el catálogo contiene exactamente 88 retos (76 peso corporal + 12 carrera) sin IDs ni nombres duplicados', () => {
   const stats = getCatalogStats();
@@ -132,4 +133,99 @@ test('expande escaleras, pirámides, EMOM, secuencias personalizadas y calcula r
   const generalSession = createRetoGeneralSession(history[1], new Date(2026, 11, 25, 22, 0));
   assert.equal(generalSession.disciplina, 'Retos');
   assert.equal(generalSession.segundos, 495);
+});
+
+test('prioriza fotos propias subidas en Retos sobre el catálogo y la ruta base', () => {
+  const custom = { sentadillas: 'data:image/jpeg;base64,Rk9UT19SRVRPUw==' };
+  assert.equal(resolveRetoExerciseImage('sentadillas', {}, custom), 'data:image/jpeg;base64,Rk9UT19SRVRPUw==');
+  assert.equal(
+    resolveRetoExerciseImage('sentadillas', { retosData: { exercisePhotos: custom } }),
+    'data:image/jpeg;base64,Rk9UT19SRVRPUw=='
+  );
+});
+
+test('retosPlayer renderiza sin fallar cuando element.dataset es solo lectura (como en navegadores reales)', () => {
+  const originalDocument = globalThis.document;
+  const originalElement = globalThis.Element;
+
+  class StrictDomElement {
+    constructor(tag) {
+      this.tagName = tag.toUpperCase();
+      this.className = '';
+      this.textContent = '';
+      this.hidden = false;
+      this.type = '';
+      this.title = '';
+      this.src = '';
+      this.alt = '';
+      this.children = [];
+      this.parentNode = null;
+      this.style = {};
+      this._dataset = {};
+      this.listeners = new Map();
+    }
+    get dataset() {
+      return this._dataset;
+    }
+    // Sin setter: exactamente como HTMLElement.prototype.dataset en Chrome/Safari/Firefox
+    append(...nodes) {
+      nodes.forEach((n) => {
+        if (n && typeof n === 'object') {
+          n.parentNode = this;
+          this.children.push(n);
+        }
+      });
+    }
+    replaceChildren(...nodes) {
+      this.children = [];
+      this.append(...nodes);
+    }
+    remove() {
+      if (this.parentNode) {
+        this.parentNode.children = this.parentNode.children.filter((c) => c !== this);
+      }
+    }
+    setAttribute() {}
+    addEventListener(type, fn) {
+      if (!this.listeners.has(type)) this.listeners.set(type, []);
+      this.listeners.get(type).push(fn);
+    }
+    removeEventListener() {}
+    querySelector() { return null; }
+  }
+
+  globalThis.Element = StrictDomElement;
+  globalThis.document = {
+    hidden: false,
+    createElement: (tag) => new StrictDomElement(tag),
+    addEventListener() {},
+    removeEventListener() {}
+  };
+
+  try {
+    const root = new StrictDomElement('section');
+    const player = createRetosPlayer({
+      root,
+      runAction: (fn) => fn(),
+      getDatabase: () => ({}),
+      getHistory: () => [],
+      onSaveAttempt: () => {}
+    });
+
+    // Prueba reto Por tiempo con ejercicio por segundos (Roble) y reto AMRAP (Horizonte)
+    const roble = RETOS_CATALOG.find((r) => r.id === 'reto-03-roble');
+    player.start(roble);
+    assert.equal(player.isRunning(), true);
+    assert.ok(root.children[0].children.length > 0, 'El reproductor no debe quedar en blanco');
+
+    const horizonte = RETOS_CATALOG.find((r) => r.id === 'reto-08-horizonte');
+    player.start(horizonte);
+    assert.equal(player.isRunning(), true);
+    assert.ok(root.children[0].children.length > 0, 'El reproductor AMRAP no debe quedar en blanco');
+
+    player.destroy();
+  } finally {
+    if (originalDocument === undefined) delete globalThis.document; else globalThis.document = originalDocument;
+    if (originalElement === undefined) delete globalThis.Element; else globalThis.Element = originalElement;
+  }
 });

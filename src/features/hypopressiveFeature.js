@@ -22,6 +22,7 @@ import { createVoiceCoach, syncVoiceToggleButton } from '../services/voiceCoach.
 import { createElement } from '../ui/dom.js';
 import { confirmAction } from '../ui/confirmAction.js';
 import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
+import { showToast } from '../ui/toast.js';
 
 const el = (tag, className = '', text = '') => createElement(tag, className, text);
 
@@ -56,6 +57,7 @@ export function createHypopressiveFeature({
   let stepIndex = 0;
   let remainingMs = 0;
   let elapsedPracticeMs = 0;
+  let intervalElapsedSec = 0;
   let timer = null;
   let phaseDeadline = 0;
   let lastTick = 0;
@@ -103,7 +105,30 @@ export function createHypopressiveFeature({
         if (timer) pausePractice('Pausado al iniciar el temporizador de intervalos.');
       }
     });
+    intervalWidget.engine.suscribir((state) => {
+      if (!state) return;
+      if (state.estado === 'running' || state.estado === 'paused' || state.estado === 'completed') {
+        const doneSec = Math.max(0, Math.round((Number(state.tiempoTotalSegundos) || 0) - (Number(state.tiempoTotalRestanteSegundos) || 0)));
+        if (doneSec > intervalElapsedSec) {
+          intervalElapsedSec = doneSec;
+          updatePracticeDisplay();
+        }
+      }
+    });
     return intervalSlot;
+  }
+
+  function totalElapsedSeconds() {
+    return Math.floor(elapsedPracticeMs / 1000) + intervalElapsedSec;
+  }
+
+  function plannedPracticeSeconds() {
+    try {
+      const preview = timeline.length ? timeline : createHypopressiveTimeline(practiceConfig(), sequence.length, exerciseIndex);
+      return Math.max(1, preview.reduce((sum, item) => sum + item.duration, 0));
+    } catch {
+      return 60;
+    }
   }
 
   const getExercises = () => getHypopressiveExercises(database);
@@ -379,11 +404,24 @@ export function createHypopressiveFeature({
     controls.append(voiceBtn);
     controls.append(actionButton('🔔 Probar sonido', 'test-voice', {}, 'btn-ghost-sm'));
     const saveButton = actionButton('Guardar práctica', 'save-session', {}, 'btn-primary-full');
-    saveButton.disabled = elapsedPracticeMs < 1000;
     controls.append(saveButton);
     panel.append(controls);
+    const savedSessions = (Array.isArray(database?.sesiones) ? database.sesiones : [])
+      .filter((item) => item?.disciplina === 'Hipopresivos')
+      .slice(0, 5);
+    const historyCard = el('section', 'card mt-1');
+    historyCard.append(el('h4', '', 'Últimas prácticas guardadas'));
+    if (!savedSessions.length) {
+      historyCard.append(el('p', 'muted', 'Todavía no has guardado ninguna práctica de Hipopresivos.'));
+    } else {
+      const histList = el('div', 'list-stack');
+      savedSessions.forEach((item) => {
+        histList.append(el('div', 'item-row', `${item.fecha || ''} ${item.hora || ''} · ${item.nombre || 'Hipopresivos'} (${clockText((Number(item.segundos) || (Number(item.minutos) || 1) * 60) * 1000)})`));
+      });
+      historyCard.append(histList);
+    }
     const practiceLayout = el('div', 'hypopressive-layout');
-    practiceLayout.append(panel, ensureIntervalWidget());
+    practiceLayout.append(panel, ensureIntervalWidget(), historyCard);
     content.replaceChildren(practiceLayout);
     updatePracticeDisplay();
   }
@@ -488,8 +526,11 @@ export function createHypopressiveFeature({
       drawBreathingGuide(guide, breathingGuideProgress(guidePhase, fraction));
     }
     if (saveButton) {
-      saveButton.textContent = `Guardar práctica (${clockText(Math.floor(elapsedPracticeMs / 1000) * 1000)})`;
-      saveButton.disabled = elapsedPracticeMs < 1000;
+      const recordedSec = totalElapsedSeconds();
+      saveButton.textContent = recordedSec >= 1
+        ? `💾 Guardar práctica (${clockText(recordedSec * 1000)})`
+        : `💾 Guardar práctica (${clockText(plannedPracticeSeconds() * 1000)} aprox.)`;
+      saveButton.disabled = false;
     }
   }
 
@@ -646,7 +687,29 @@ export function createHypopressiveFeature({
     else if (action === 'next-exercise') { resetPracticeState(false); exerciseIndex = (exerciseIndex + 1) % sequence.length; renderPractice(); }
     else if (action === 'toggle-voice') { voiceEnabled = !voiceEnabled; voiceCoach.setEnabled(voiceEnabled); if (!voiceEnabled) voiceInUse = false; renderPractice(); }
     else if (action === 'test-voice') { voiceCoach.testSound(); voiceInUse = true; }
-    else if (action === 'save-session') runAction(() => { saveSession({ seconds: Math.floor(elapsedPracticeMs / 1000), exercises: sequence.map((id) => getExercises().find((item) => item.id === id)?.nombre).filter(Boolean) }); elapsedPracticeMs = 0; renderPractice(); });
+    else if (action === 'save-session') {
+      if (timer) {
+        tickPractice();
+        if (timer) { clearInterval(timer); timer = null; }
+      }
+      pauseIntervalWidget();
+      stopPracticeVoice();
+      const recordedSec = totalElapsedSeconds();
+      const secondsToSave = recordedSec >= 1 ? recordedSec : plannedPracticeSeconds();
+      const exerciseNames = sequence
+        .map((id) => getExercises().find((item) => item.id === id)?.nombre)
+        .filter(Boolean);
+      const finalExercises = exerciseNames.length ? exerciseNames : [activeExercise().nombre];
+      saveSession({ seconds: secondsToSave, exercises: finalExercises });
+      elapsedPracticeMs = 0;
+      intervalElapsedSec = 0;
+      timeline = [];
+      stepIndex = 0;
+      remainingMs = 0;
+      practiceNotice = `✓ Práctica guardada (${finalExercises.join(', ')} · ${clockText(secondsToSave * 1000)})`;
+      showToast('✓ Práctica de Hipopresivos guardada');
+      renderPractice();
+    }
     else if (action === 'load-week') {
       const week = HIPO_PLAN_8_SEMANAS.find((item) => item.sem === Number(button.dataset.week));
       if (week) { resetPracticeState(false); sequence = week.ejercicios.slice(); exerciseIndex = 0; activeTab = 'practica'; renderActiveTab(); }
@@ -727,7 +790,10 @@ export function createHypopressiveFeature({
     stopPracticeVoice();
     timeline = []; stepIndex = 0; remainingMs = 0;
     practiceNotice = '';
-    if (clearElapsed) elapsedPracticeMs = 0;
+    if (clearElapsed) {
+      elapsedPracticeMs = 0;
+      intervalElapsedSec = 0;
+    }
   }
 
   root.addEventListener('click', (event) => runAction(() => handleClick(event)));

@@ -501,14 +501,49 @@ function safeRetoImageSource(source) {
 }
 
 /**
- * Resuelve la foto del ejercicio priorizando:
- * 1) Catálogo general de la app (database.catalogoEjercicios) si el usuario ya tiene foto/GIF.
- * 2) Fotos subidas en Calistenia (database.calisteniaData.fotos).
- * 3) Ruta propia del diccionario (ej. ./src/modules/retos/img/burpees.webp).
+ * Comprime una imagen elegida desde el dispositivo (máx. 900 px JPEG) para guardarla localmente.
  */
-export function resolveRetoExerciseImage(exerciseOrId, database = {}) {
+export function compressRetoExercisePhoto(file) {
+  return new Promise((resolve, reject) => {
+    if (!file || !String(file.type || '').startsWith('image/')) {
+      reject(new Error('Selecciona un archivo de imagen válido.'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('No se pudo leer la imagen seleccionada.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('El archivo no contiene una imagen válida.'));
+      img.onload = () => {
+        const scale = Math.min(1, 900 / Math.max(img.naturalWidth || img.width || 1, img.naturalHeight || img.height || 1));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
+        canvas.height = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
+        canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.src = String(reader.result || '');
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Resuelve la foto del ejercicio priorizando:
+ * 1) Foto propia subida en Retos (customPhotos o database.retosData.exercisePhotos).
+ * 2) Catálogo general de la app (database.catalogoEjercicios) si el usuario ya tiene foto/GIF.
+ * 3) Fotos subidas en Calistenia (database.calisteniaData.fotos).
+ * 4) Ruta propia del diccionario (ej. ./src/modules/retos/img/burpees.webp).
+ */
+export function resolveRetoExerciseImage(exerciseOrId, database = {}, customPhotos = null) {
   const exercise = typeof exerciseOrId === 'string' ? getRetoExercise(exerciseOrId) : exerciseOrId;
   if (!exercise) return '';
+
+  const ownPhoto = customPhotos?.[exercise.id] || database?.retosData?.exercisePhotos?.[exercise.id];
+  if (ownPhoto) {
+    const safeOwn = safeRetoImageSource(ownPhoto);
+    if (safeOwn) return safeOwn;
+  }
 
   const targets = [exercise.nombre, ...(exercise.aliases || [])]
     .map((v) => normalizeText(v))

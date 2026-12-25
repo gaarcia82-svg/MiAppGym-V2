@@ -18,7 +18,12 @@ import {
   normalizeRetoAttempt,
   saveRetosStorage
 } from './retosData.js';
-import { getRetoExercise, isBilateralRetoExercise, resolveRetoExerciseImage } from './retosExercises.js';
+import {
+  compressRetoExercisePhoto,
+  getRetoExercise,
+  isBilateralRetoExercise,
+  resolveRetoExerciseImage
+} from './retosExercises.js';
 import { createRetosPlayer } from './retosPlayer.js';
 import { normalizeText } from '../../domain/text.js';
 import { loadDatabase, saveDatabase } from '../../services/localDatabase.js';
@@ -60,32 +65,38 @@ export function createRetosFeature({ runAction }) {
   syncTopbarVisibility();
 
   // Estado local + sincronización con base principal
-  function loadInitialHistory() {
+  function loadInitialState() {
+    const stored = loadRetosStorage();
     try {
       const db = loadDatabase();
-      if (Array.isArray(db?.retosData?.history)) {
-        return db.retosData.history.map(normalizeRetoAttempt);
-      }
+      const dbHistory = Array.isArray(db?.retosData?.history)
+        ? db.retosData.history.map(normalizeRetoAttempt)
+        : stored.history;
+      const dbPhotos = db?.retosData?.exercisePhotos && typeof db.retosData.exercisePhotos === 'object'
+        ? { ...stored.exercisePhotos, ...db.retosData.exercisePhotos }
+        : { ...stored.exercisePhotos };
+      return { history: dbHistory, exercisePhotos: dbPhotos };
     } catch {
-      // Usa respaldo local MiAppGym_Retos.
+      return stored;
     }
-    return loadRetosStorage().history;
   }
 
-  let history = loadInitialHistory();
+  const initial = loadInitialState();
+  let history = initial.history;
+  let exercisePhotos = initial.exercisePhotos;
   let activeTab = 'catalog';
   let searchQuery = '';
   let selectedCategory = 'Todos';
   let selectedDifficulty = 'Todas';
   const activeAdaptFilters = new Set();
 
-  function persistHistory(newAttempt = null) {
-    saveRetosStorage({ history });
+  function persistState(newAttempt = null) {
+    saveRetosStorage({ history, exercisePhotos });
     try {
       const db = loadDatabase() ?? {};
       const nextDb = {
         ...db,
-        retosData: { history }
+        retosData: { history, exercisePhotos }
       };
       if (newAttempt) {
         const prevSessions = Array.isArray(db.sesiones) ? db.sesiones : [];
@@ -95,6 +106,20 @@ export function createRetosFeature({ runAction }) {
     } catch {
       // Mantiene persistencia dedicada en MiAppGym_Retos.
     }
+  }
+
+  function saveExercisePhoto(exerciseId, dataUrl) {
+    if (!exerciseId) return;
+    if (dataUrl) {
+      exercisePhotos = { ...exercisePhotos, [exerciseId]: dataUrl };
+      showToast('✓ Foto guardada para este ejercicio');
+    } else {
+      const next = { ...exercisePhotos };
+      delete next[exerciseId];
+      exercisePhotos = next;
+      showToast('Foto eliminada');
+    }
+    persistState();
   }
 
   // Construcción del layout principal
@@ -151,9 +176,11 @@ export function createRetosFeature({ runAction }) {
       try { return loadDatabase() ?? {}; } catch { return {}; }
     },
     getHistory: () => history,
+    getCustomPhotos: () => exercisePhotos,
+    onSaveExercisePhoto: saveExercisePhoto,
     onSaveAttempt(attempt) {
       history = [normalizeRetoAttempt(attempt), ...history].slice(0, 300);
-      persistHistory(attempt);
+      persistState(attempt);
       showToast(`✓ Reto "${attempt.retoNombre}" guardado`);
       renderActiveTab();
     }
@@ -194,7 +221,7 @@ export function createRetosFeature({ runAction }) {
       const row = createElement('div', 'rt-ex-row');
 
       const thumb = createElement('div', 'rt-thumb');
-      const src = resolveRetoExerciseImage(ex, db);
+      const src = resolveRetoExerciseImage(ex, db, exercisePhotos);
       if (src) {
         const img = document.createElement('img');
         img.src = src;
@@ -217,9 +244,30 @@ export function createRetosFeature({ runAction }) {
       }
       info.append(titleLine, createElement('div', 'muted', subParts.filter(Boolean).join(' · ')));
 
+      const rightCol = createElement('div', 'rt-ex-right');
       const qty = createElement('strong', '', formatRetoTargetShort(step));
       qty.style.color = 'var(--rt-blue)';
-      row.append(thumb, info, qty);
+
+      const photoBtn = createElement('label', 'rt-photo-btn', '📷');
+      photoBtn.title = exercisePhotos[ex.id] ? `Cambiar foto de ${ex.nombre}` : `Añadir foto a ${ex.nombre}`;
+      photoBtn.setAttribute('aria-label', photoBtn.title);
+      const photoInput = document.createElement('input');
+      photoInput.type = 'file';
+      photoInput.accept = 'image/*';
+      photoInput.hidden = true;
+      photoInput.addEventListener('change', () => {
+        const file = photoInput.files?.[0];
+        if (!file) return;
+        runAction(async () => {
+          const dataUrl = await compressRetoExercisePhoto(file);
+          saveExercisePhoto(ex.id, dataUrl);
+          openRetoPreview(reto, { adapted, substitutionsCount });
+        });
+      });
+      photoBtn.append(photoInput);
+
+      rightCol.append(qty, photoBtn);
+      row.append(thumb, info, rightCol);
       detailList.append(row);
     });
 
@@ -441,6 +489,9 @@ export function createRetosFeature({ runAction }) {
       const db = loadDatabase();
       if (Array.isArray(db?.retosData?.history)) {
         history = db.retosData.history.map(normalizeRetoAttempt);
+      }
+      if (db?.retosData?.exercisePhotos && typeof db.retosData.exercisePhotos === 'object') {
+        exercisePhotos = { ...exercisePhotos, ...db.retosData.exercisePhotos };
       }
     } catch {
       // Mantiene historial en memoria.

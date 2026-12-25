@@ -821,13 +821,17 @@ export function createRetoGeneralSession(attempt, now = new Date()) {
 export function loadRetosStorage() {
   try {
     const raw = globalThis.localStorage?.getItem(RETOS_STORAGE_KEY);
-    if (!raw) return { history: [] };
+    if (!raw) return { history: [], exercisePhotos: {} };
     const parsed = JSON.parse(raw);
+    const photos = parsed?.exercisePhotos && typeof parsed.exercisePhotos === 'object' && !Array.isArray(parsed.exercisePhotos)
+      ? parsed.exercisePhotos
+      : {};
     return {
-      history: Array.isArray(parsed?.history) ? parsed.history.map(normalizeRetoAttempt) : []
+      history: Array.isArray(parsed?.history) ? parsed.history.map(normalizeRetoAttempt) : [],
+      exercisePhotos: photos
     };
   } catch {
-    return { history: [] };
+    return { history: [], exercisePhotos: {} };
   }
 }
 
