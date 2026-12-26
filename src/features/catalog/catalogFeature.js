@@ -7,6 +7,7 @@ import { OPEN_EXERCISE_MUSCLES } from '../../data/openExerciseMuscles.js';
 import { createButton } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 import { imageSourceForApp } from './exerciseMedia.js';
+import { crearControlesFotoApp, resolverFotoApp } from '../../services/appMediaAndSync.js';
 
 /** Crea el módulo de catálogo y conecta sus controles con las operaciones que recibe del registro central. */
 export function createCatalogFeature({
@@ -290,9 +291,12 @@ export function createCatalogFeature({
       const details = document.createElement('div');
       details.className = 'exercise-list-details';
 
-      const images = [exercise.img1, exercise.img2]
-        .map(imageSourceForApp)
-        .filter(Boolean);
+      const images = ['img1', 'img2'].map((slot) => {
+        const original = String(exercise[slot] || '').trim();
+        const fixed = original && !original.startsWith('data:image/') ? imageSourceForApp(original) : '';
+        const legacy = original.startsWith('data:image/') ? original : '';
+        return resolverFotoApp({ database: data.database, modulo: 'ejercicios', id: exercise.id, slot, fotoFija: fixed, fotoLegada: legacy });
+      }).filter(Boolean);
       if (images.length) {
         const thumbs = document.createElement('div');
         thumbs.className = 'ej-thumb-pair';
@@ -327,6 +331,31 @@ export function createCatalogFeature({
         description.append(notes);
       }
       details.append(description);
+
+      const photoEditor = document.createElement('details');
+      photoEditor.className = 'catalog-photo-editor';
+      const photoSummary = document.createElement('summary');
+      photoSummary.textContent = 'Añadir o cambiar fotos';
+      photoEditor.append(photoSummary);
+      ['img1', 'img2'].forEach((slot) => {
+        const original = String(exercise[slot] || '').trim();
+        const fixed = original && !original.startsWith('data:image/') ? imageSourceForApp(original) : '';
+        const legacy = original.startsWith('data:image/') ? original : '';
+        photoEditor.append(crearControlesFotoApp({
+          modulo: 'ejercicios', id: exercise.id, slot, database: data.database,
+          fotoFija: fixed, fotoLegada: legacy,
+          removeLegacy: () => {
+            const current = getTrainingData();
+            const exercises = current.exercises.map((item) => item.id === exercise.id ? { ...item, [slot]: '' } : item);
+            saveTrainingData({ ...current, exercises });
+          },
+          alt: `${exercise.nombre}, ${slot === 'img1' ? 'foto 1' : 'foto 2'}`,
+          runAction,
+          onChange: () => renderExerciseList(getTrainingData()),
+          className: 'app-photo-controls catalog-photo-slot'
+        }));
+      });
+      details.append(photoEditor);
 
       const actions = document.createElement('div');
       actions.className = 'exercise-row-actions';

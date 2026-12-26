@@ -58,6 +58,17 @@ export function saveCalisteniaPhoto(exerciseId, dataUrl) {
   saveDatabase({ ...database, calisteniaData: { ...state, fotos: { ...state.fotos, [exerciseId]: dataUrl } } });
 }
 
+export function removeCalisteniaPhoto(exerciseId) {
+  const validIds = new Set(EXERCISE_BLOCKS.flatMap((block) => block.ejercicios.map((exercise) => exercise.id)));
+  if (!validIds.has(exerciseId)) throw new Error('El ejercicio de Calistenia no existe.');
+  const database = loadDatabase() ?? {};
+  const state = readCalisteniaData(database);
+  const fotos = { ...state.fotos };
+  if (!Object.hasOwn(fotos, exerciseId)) return;
+  delete fotos[exerciseId];
+  saveDatabase({ ...database, calisteniaData: { ...state, fotos } });
+}
+
 export function selectCalisteniaPark(id) {
   const database = loadDatabase() ?? {};
   const state = readCalisteniaData(database);

@@ -20,6 +20,7 @@ import { createHypopressiveTimeline, hypopressiveRemainingMs } from '../domain/h
 import { createEditableIntervalConfig, mountIntervalSequenceWidget } from '../services/intervalSequenceEngine.js';
 import { createVoiceCoach, syncVoiceToggleButton } from '../services/voiceCoach.js';
 import { createElement } from '../ui/dom.js';
+import { crearControlesFotoApp, guardarFotoApp, quitarFotoApp, resolverFotoApp } from '../services/appMediaAndSync.js';
 import { confirmAction } from '../ui/confirmAction.js';
 import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
 import { showToast } from '../ui/toast.js';
@@ -315,7 +316,14 @@ export function createHypopressiveFeature({
       head.append(title, el('span', 'badge-blue', exercise.nivel)); card.append(head);
       const photoRow = el('div', 'hypopressive-photo-grid');
       [1, 2].forEach((slot) => {
-        const url = data.fotos[exercise.id]?.[`img${slot}`] || exercise[`img${slot}`] || '';
+        const url = resolverFotoApp({
+          database,
+          modulo: 'hipopresivos',
+          id: exercise.id,
+          slot: `img${slot}`,
+          fotoFija: exercise[`img${slot}`] || '',
+          fotoLegada: data.fotos[exercise.id]?.[`img${slot}`] || ''
+        });
         const wrapper = el('div', 'hypo-photo-slot');
         if (url) {
           const image = document.createElement('img'); image.src = url; image.alt = `${exercise.nombre}, imagen ${slot}`; image.loading = 'lazy';
@@ -332,13 +340,16 @@ export function createHypopressiveFeature({
       const photoFields = el('div', 'form-grid');
       [1, 2].forEach((slot) => {
         const label = el('label', '', `Foto ${slot}: cargar archivo o indicar URL`);
-        const file = document.createElement('input'); file.type = 'file'; file.accept = 'image/*';
-        file.dataset.hypopressivePhoto = exercise.id; file.dataset.photoSlot = String(slot);
-        const link = document.createElement('input'); link.type = 'url'; link.placeholder = 'https://…';
+        const link = document.createElement('input'); link.type = 'url'; link.placeholder = 'https://...';
         link.value = data.fotos[exercise.id]?.[`img${slot}`]?.startsWith('http') ? data.fotos[exercise.id][`img${slot}`] : '';
         link.dataset.photoUrl = exercise.id; link.dataset.photoSlot = String(slot);
-        label.append(file, link, actionButton('Guardar URL', 'save-photo-url', { exerciseId: exercise.id, slot }, 'btn-ghost-sm'));
-        photoFields.append(label);
+        label.append(link, actionButton('Guardar URL', 'save-photo-url', { exerciseId: exercise.id, slot }, 'btn-ghost-sm'));
+        photoFields.append(label, crearControlesFotoApp({
+          modulo: 'hipopresivos', id: exercise.id, slot: `img${slot}`, database,
+          fotoFija: exercise[`img${slot}`] || '', fotoLegada: data.fotos[exercise.id]?.[`img${slot}`] || '',
+          removeLegacy: () => savePhoto(exercise.id, Number(String(slot).replace('img', '')), ''),
+          alt: `${exercise.nombre}, foto ${slot}`, runAction, onChange: renderPostures
+        }));
       });
       photos.append(photoFields); card.append(photos, actionButton('▶ Practicar esta postura', 'practice-exercise', { exerciseId: exercise.id }, 'btn-primary-full'));
       if (exercise.id.startsWith('hipo-custom-')) card.append(actionButton('Eliminar postura propia', 'delete-exercise', { exerciseId: exercise.id }, 'btn-ghost-sm'));
@@ -720,7 +731,15 @@ export function createHypopressiveFeature({
     else if (action === 'delete-exercise') confirmAction('¿Eliminar esta postura personal y sus fotos?', () => { deleteCustomExercise(button.dataset.exerciseId); renderPostures(); }, runAction);
     else if (action === 'save-photo-url') {
       const input = content.querySelector(`[data-photo-url="${CSS.escape(button.dataset.exerciseId)}"][data-photo-slot="${button.dataset.slot}"]`);
-      if (input) runAction(() => { savePhoto(button.dataset.exerciseId, Number(button.dataset.slot), input.value); renderPostures(); });
+      if (input) runAction(() => {
+        const slotNum = Number(button.dataset.slot);
+        const slotKey = `img${slotNum}`;
+        const url = String(input.value || '').trim();
+        savePhoto(button.dataset.exerciseId, slotNum, url);
+        if (url) guardarFotoApp('hipopresivos', button.dataset.exerciseId, slotKey, url);
+        else quitarFotoApp('hipopresivos', button.dataset.exerciseId, slotKey);
+        renderPostures();
+      });
     } else if (action === 'delete-link') runAction(() => { deleteLink(button.dataset.id); renderVideos(); });
     else if (action === 'toggle-youtube') {
       const slot = content.querySelector(`[data-youtube-slot="${CSS.escape(button.dataset.id)}"]`);

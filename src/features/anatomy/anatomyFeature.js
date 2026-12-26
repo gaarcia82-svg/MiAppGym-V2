@@ -7,6 +7,7 @@ import { buscarEstiramientosPorMusculo } from '../../modules/estiramientos/estir
 import { tipoLabel } from '../../modules/estiramientos/estiramientosCatalogo.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
+import { crearControlesFotoApp, resolverFotoApp } from '../../services/appMediaAndSync.js';
 
 const MAX_PHOTO_BYTES = 2 * 1024 * 1024;
 const PHOTO_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
@@ -25,6 +26,7 @@ export function createAnatomyFeature({
   saveCard,
   deleteCard,
   savePhoto,
+  removePhoto,
   setStudyStatus,
   selectMentePanel,
   showScreen,
@@ -204,7 +206,7 @@ export function createAnatomyFeature({
       face.append(facts);
     } else {
       face.append(createElement('span', 'badge-blue', card.region));
-      const photo = photos[card.id];
+      const photo = resolverFotoApp({ database, modulo: 'anatomia', id: card.id, fotoLegada: photos[card.id] || '' });
       if (photo) {
         const image = document.createElement('img');
         image.className = 'anatomy-card-image';
@@ -259,19 +261,17 @@ export function createAnatomyFeature({
           'data-muscle-group': card.grupoApp
         }));
       }
-      const photoInput = document.createElement('input');
-      photoInput.id = 'anatomy-photo-input';
-      photoInput.type = 'file';
-      photoInput.accept = PHOTO_TYPES.join(',');
-      photoInput.className = 'sr-only';
-      photoInput.dataset.anatomyPhotoFor = card.id;
-      const photoLabel = document.createElement('label');
-      photoLabel.className = 'btn-outline-full anatomy-photo-label';
-      photoLabel.htmlFor = photoInput.id;
-      photoLabel.textContent = photos[card.id] ? '📷 Cambiar foto' : '📷 Añadir foto';
-      photoLabel.append(photoInput);
+      actions.append(crearControlesFotoApp({
+        modulo: 'anatomia', id: card.id, database,
+        fotoLegada: photos[card.id] || '',
+        removeLegacy: () => removePhoto?.(card.id),
+        alt: `Imagen de ${card.nombre}`,
+        mostrarVistaPrevia: false,
+        runAction,
+        onChange: () => { database = getDatabase(); render(); },
+        className: 'app-photo-controls anatomy-photo-controls'
+      }));
       actions.append(
-        photoLabel,
         createAnatomyButton('✎ Editar tarjeta', 'edit-card', 'btn-ghost-sm', {
           'data-card-id': card.id
         }),

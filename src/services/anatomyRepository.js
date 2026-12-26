@@ -88,6 +88,17 @@ export function saveAnatomyPhoto(id, dataUrl) {
 }
 
 /** Cambia el estado de repaso de una ficha anatómica en la base local. */
+/** Quita una imagen propia sin alterar el contenido ni el progreso de la ficha. */
+export function removeAnatomyPhoto(id) {
+  const database = loadDatabase() ?? {};
+  const { cards } = readAnatomyData(database);
+  if (!cards.some((card) => card.id === id)) throw new Error('No se encontró la tarjeta anatómica.');
+  const photos = { ...(database.anatomiaFotos ?? {}) };
+  if (!Object.hasOwn(photos, id)) return;
+  delete photos[id];
+  saveDatabase({ ...database, anatomiaFotos: photos });
+}
+
 export function setAnatomyStudyStatus(id, status) {
   if (typeof id !== 'string' || !id.trim()) {
     throw new Error('El identificador de la ficha anatómica no es válido.');

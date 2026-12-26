@@ -93,7 +93,7 @@ El código de acceso está en la ruta de la petición y no constituye una contra
 | [`src/services/dictation.js`](../../src/services/dictation.js) | Servicio de dictado de voz reutilizable por formularios como Diario e Intimo. |
 | [`src/services/fasciaRepository.js`](../../src/services/fasciaRepository.js) | Guarda prácticas, entradas y favoritos del diario de fascia. |
 | [`src/services/sharedRealtimeSync.js`](../../src/services/sharedRealtimeSync.js) | Lee, escribe y escucha la copia compartida V2 en Firebase Realtime Database. |
-| [`src/services/firebaseSync.js`](../../src/services/firebaseSync.js) | Integración anterior de Google Auth con Firestore y Storage por UID; ya no la usa el arranque actual. |
+| [`src/services/appMediaAndSync.js`](../../src/services/appMediaAndSync.js) | Compresión y gestión compartida de fotos; persiste en la base local y se replica mediante la única conexión RTDB del arranque. |
 | [`src/services/hypopressiveRepository.js`](../../src/services/hypopressiveRepository.js) | Guarda semanas, posturas/fotos propias, enlaces, evaluaciones y sesiones en hipoData o en el historial común. |
 | [`src/services/intervalTicker.js`](../../src/services/intervalTicker.js) | Gestiona ticks de temporizadores y limpieza para modulos con intervalos. |
 | [`src/services/intimateRepository.js`](../../src/services/intimateRepository.js) | Persiste ciclo, notas y registros privados; intimateFeature.js utiliza sus operaciones. |

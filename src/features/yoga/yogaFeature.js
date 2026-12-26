@@ -1,13 +1,14 @@
 import { YOGA_CATEGORIES, YOGA_POSTURES, normalizeYogaPostures } from '../../domain/yoga.js';
 import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoach.js';
 import { createIntervalTicker } from '../../services/intervalTicker.js';
+import { crearControlesFotoApp, resolverFotoApp } from '../../services/appMediaAndSync.js';
 import { createButton, createElement } from '../../ui/dom.js';
 
 function createYogaButton(label, action, className = 'quick-chip', attributes = {}) {
   return createButton(label, className, { ...attributes, 'data-yoga-action': action });
 }
 
-export function createYogaFeature({ showScreen, selectMentePanel }) {
+export function createYogaFeature({ showScreen, selectMentePanel, getDatabase, runAction }) {
   const root = document.getElementById('mente-yoga-panel');
   const categoryList = document.getElementById('yoga-categories');
   const searchInput = document.getElementById('yoga-search');
@@ -138,6 +139,15 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
         createElement('em', 'muted', posture.sanscrito),
         createElement('small', 'badge-blue', posture.categoria)
       );
+      const photo = resolverFotoApp({ database: getDatabase?.(), modulo: 'yoga', id: posture.id, fotoFija: posture.img1 || posture.imagen || '' });
+      if (photo) {
+        const image = document.createElement('img');
+        image.className = 'yoga-posture-image';
+        image.src = photo;
+        image.alt = `Foto de ${posture.nombre}`;
+        image.loading = 'lazy';
+        button.firstElementChild?.replaceWith(image);
+      }
       grid.append(button);
     });
   }
@@ -153,6 +163,22 @@ export function createYogaFeature({ showScreen, selectMentePanel }) {
       createElement('div', 'yoga-detail-image', '🧘'),
       createElement('p', 'yoga-alignment', posture.alineacion)
     );
+
+    const currentDatabase = getDatabase?.();
+    const photo = resolverFotoApp({ database: currentDatabase, modulo: 'yoga', id: posture.id, fotoFija: posture.img1 || posture.imagen || '' });
+    if (photo) {
+      const image = document.createElement('img');
+      image.className = 'yoga-detail-image';
+      image.src = photo;
+      image.alt = `Foto de ${posture.nombre}`;
+      article.querySelector('.yoga-detail-image')?.replaceWith(image);
+    }
+    article.append(crearControlesFotoApp({
+      modulo: 'yoga', id: posture.id, database: currentDatabase,
+      fotoFija: posture.img1 || posture.imagen || '', alt: `Foto de ${posture.nombre}`,
+      mostrarVistaPrevia: false,
+      runAction, onChange: render
+    }));
 
     const timer = createElement('div', 'yoga-timer');
     const clock = createElement('div', 'yoga-timer-clock', formatClock(remaining));

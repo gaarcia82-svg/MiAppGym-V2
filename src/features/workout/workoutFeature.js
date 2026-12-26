@@ -15,6 +15,7 @@ import { createVoiceCoach, syncVoiceToggleButton } from '../../services/voiceCoa
 import { createButton } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 import { imageSourceForApp } from '../catalog/exerciseMedia.js';
+import { resolverFotoApp } from '../../services/appMediaAndSync.js';
 import {
   estimateOneRepMax,
   formatExerciseTitleWithEquipment,
@@ -160,7 +161,16 @@ export function createWorkoutFeature({ getTrainingData, saveWorkout, showAnatomy
     const media = document.createElement('div');
     media.className = solo ? 'solo-exercise-media' : 'routine-workout-media';
     const name = exercise.nombre || exercise.name || 'Ejercicio';
-    const sources = [exercise.img1, exercise.img2].map(imageSourceForApp).filter(Boolean);
+    const currentDb = getTrainingData?.()?.database;
+    const exerciseId = exercise.catalogExerciseId || exercise.id || '';
+    const sources = ['img1', 'img2'].map((slot) => {
+      const raw = String(exercise[slot] || '').trim();
+      const fixed = raw && !raw.startsWith('data:image/') ? imageSourceForApp(raw) : '';
+      const legacy = raw.startsWith('data:image/') ? raw : '';
+      return exerciseId
+        ? resolverFotoApp({ database: currentDb, modulo: 'ejercicios', id: exerciseId, slot, fotoFija: fixed, fotoLegada: legacy })
+        : (fixed || legacy);
+    }).filter(Boolean);
     if (!sources.length) {
       if (!solo) return null;
       media.textContent = '🏋️ Sin imagen de referencia';

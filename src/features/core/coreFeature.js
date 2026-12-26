@@ -12,6 +12,7 @@ import {
 import { extractCoreYoutubeId, readCoreVideoLinks } from '../../domain/coreVideos.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
+import { crearControlesFotoApp, resolverFotoApp } from '../../services/appMediaAndSync.js';
 
 const CORE_IMAGE_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif'];
 const MAX_CORE_IMAGE_BYTES = 8 * 1024 * 1024;
@@ -180,45 +181,42 @@ export function createCoreFeature({
     heading.append(headingText, badge);
     article.append(heading);
 
-    const photos = createElement('div', 'ej-photos-grid core-library-photos');
-    [exercise.img1, exercise.img2]
-      .filter((source) => source && !source.startsWith('./assets/core/'))
-      .forEach((source, index) => {
-        const image = document.createElement('img');
-        image.className = 'core-library-image';
-        image.src = source;
-        image.alt = `${exercise.nombre}, imagen ${index + 1}`;
-        image.loading = 'lazy';
-        image.addEventListener('error', () => image.remove());
-        photos.append(image);
-      });
-    if (photos.childElementCount) article.append(photos);
-
     const savedPhotos = database.coreData?.fotos?.[exercise.id] ?? {};
+    const visiblePhotos = createElement('div', 'ej-photos-grid core-library-photos');
+    [1, 2].forEach((slot) => {
+      const slotName = `img${slot}`;
+      const source = exercise[slotName] || '';
+      const fixed = source && !source.startsWith('data:image/') ? source : '';
+      const legacy = savedPhotos[slotName] || (source.startsWith('data:image/') ? source : '');
+      const resolved = resolverFotoApp({ database, modulo: 'core', id: exercise.id, slot: slotName, fotoFija: fixed, fotoLegada: legacy });
+      if (!resolved || resolved.startsWith('./assets/core/')) return;
+      const image = document.createElement('img');
+      image.className = 'core-library-image';
+      image.src = resolved;
+      image.alt = `${exercise.nombre}, imagen ${slot}`;
+      image.loading = 'lazy';
+      image.addEventListener('error', () => image.remove(), { once: true });
+      visiblePhotos.append(image);
+    });
+    if (visiblePhotos.childElementCount) article.append(visiblePhotos);
+
     const photoEditor = createElement('details', 'guia-box mt-1 core-photo-editor');
     const photoSummary = createElement('summary', '', 'Añadir o cambiar fotos');
     const photoControls = createElement('div', 'form-grid mt-1');
     [1, 2].forEach((slot) => {
       const slotName = `img${slot}`;
-      const field = createElement('div', 'photo-upload-box');
-      const inputId = `core-photo-${exercise.id}-${slot}`;
-      const label = createElement('label', '', `Foto ${slot}`);
-      label.htmlFor = inputId;
-      const input = document.createElement('input');
-      input.id = inputId;
-      input.type = 'file';
-      input.accept = CORE_IMAGE_TYPES.join(',');
-      input.dataset.corePhotoFor = exercise.id;
-      input.dataset.photoSlot = String(slot);
-      field.append(label, input);
-      if (typeof savedPhotos[slotName] === 'string' && savedPhotos[slotName]) {
-        field.append(createButton('Quitar foto', 'btn-ghost-sm', {
-          'data-core-action': 'remove-photo',
-          'data-exercise-id': exercise.id,
-          'data-photo-slot': slotName
-        }));
-      }
-      photoControls.append(field);
+      const source = exercise[slotName] || '';
+      const fixed = source && !source.startsWith('data:image/') ? source : '';
+      const legacy = savedPhotos[slotName] || (source.startsWith('data:image/') ? source : '');
+      photoControls.append(crearControlesFotoApp({
+        modulo: 'core', id: exercise.id, slot: slotName, database,
+        fotoFija: fixed, fotoLegada: legacy,
+        removeLegacy: () => removePhoto(exercise.id, slotName),
+        alt: `${exercise.nombre}, foto ${slot}`,
+        runAction,
+        onChange: renderLibrary,
+        className: 'app-photo-controls photo-upload-box'
+      }));
     });
     photoEditor.append(photoSummary, photoControls);
     article.append(photoEditor);

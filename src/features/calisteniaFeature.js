@@ -12,26 +12,15 @@ import { createCalisteniaTrainer } from './calistenia/calisteniaTrainer.js';
 import { createElement } from '../ui/dom.js';
 import { normalizeText } from '../domain/text.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
-import { readCalisteniaData, saveCalisteniaAdaptationDay, saveCalisteniaPhoto, saveCalisteniaSession } from '../services/calisteniaRepository.js';
+import { crearControlesFotoApp, resolverFotoApp } from '../services/appMediaAndSync.js';
+import {
+  readCalisteniaData,
+  removeCalisteniaPhoto,
+  saveCalisteniaAdaptationDay,
+  saveCalisteniaPhoto,
+  saveCalisteniaSession
+} from '../services/calisteniaRepository.js';
 import { loadTrainingData } from '../services/trainingRepository.js';
-
-async function compressExercisePhoto(file) {
-  if (!file.type.startsWith('image/')) throw new Error('Selecciona un archivo de imagen.');
-  const source = await new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => resolve(reader.result);
-    reader.onerror = () => reject(new Error('No se pudo leer la foto.'));
-    reader.readAsDataURL(file);
-  });
-  const image = await new Promise((resolve, reject) => {
-    const element = new Image(); element.onload = () => resolve(element); element.onerror = () => reject(new Error('La imagen no es válida.')); element.src = source;
-  });
-  const scale = Math.min(1, 1000 / Math.max(image.naturalWidth, image.naturalHeight));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(image.naturalWidth * scale); canvas.height = Math.round(image.naturalHeight * scale);
-  canvas.getContext('2d').drawImage(image, 0, 0, canvas.width, canvas.height);
-  return canvas.toDataURL('image/jpeg', 0.78);
-}
 
 function normalizeExerciseName(value) {
   return normalizeText(value)
@@ -47,8 +36,14 @@ export function resolveCalisteniaExerciseMedia(exerciseOrName, database = {}) {
   const exerciseId = typeof exerciseOrName === 'object' ? exerciseOrName?.id : '';
   const name = typeof exerciseOrName === 'object' ? exerciseOrName?.nombre : exerciseOrName;
   const calisteniaPhotos = readCalisteniaData(database).fotos;
-  if (exerciseId && calisteniaPhotos?.[exerciseId]) {
-    return { img1: calisteniaPhotos[exerciseId], img2: '' };
+  if (exerciseId) {
+    const ownResolved = resolverFotoApp({
+      database,
+      modulo: 'calistenia',
+      id: exerciseId,
+      fotoLegada: calisteniaPhotos?.[exerciseId] || ''
+    });
+    if (ownResolved) return { img1: ownResolved, img2: '' };
   }
   if (typeof exerciseOrName === 'object' && (exerciseOrName?.img1 || exerciseOrName?.img2)) {
     return { img1: exerciseOrName.img1 || '', img2: exerciseOrName.img2 || '' };
@@ -85,7 +80,8 @@ export function resolveCalisteniaExerciseMedia(exerciseOrName, database = {}) {
 
 export function createCalisteniaFeature({
   getDatabase, savePark, selectPark, toggleChallengeDay, setAdaptation, runAction,
-  saveAdaptationDay = saveCalisteniaAdaptationDay, saveSession = saveCalisteniaSession, savePhoto = saveCalisteniaPhoto
+  saveAdaptationDay = saveCalisteniaAdaptationDay, saveSession = saveCalisteniaSession,
+  savePhoto = saveCalisteniaPhoto, removePhoto = removeCalisteniaPhoto
 }) {
   const root = document.getElementById('view-calistenia');
   const equipment = document.getElementById('calistenia-equipment');
@@ -205,17 +201,15 @@ export function createCalisteniaFeature({
             createElement('span', 'calistenia-start-label', '▶ Realizar')
           );
           item.append(row);
-          const photo = current.fotos?.[exercise.id];
-          if (photo) {
-            const image = createElement('img', 'calistenia-exercise-photo');
-            image.src = photo;
-            image.alt = `Foto de referencia: ${exercise.nombre}`;
-            item.append(image);
-          }
-          const photoLabel = createElement('label', 'calistenia-photo-label', photo ? 'Cambiar foto' : 'Añadir foto');
-          const photoInput = document.createElement('input');
-          photoInput.type = 'file'; photoInput.accept = 'image/*'; photoInput.dataset.exercisePhoto = exercise.id;
-          photoLabel.append(photoInput); item.append(photoLabel);
+          item.append(crearControlesFotoApp({
+            modulo: 'calistenia', id: exercise.id, database,
+            fotoLegada: current.fotos?.[exercise.id] || '',
+            removeLegacy: () => removePhoto(exercise.id),
+            alt: `Foto de referencia: ${exercise.nombre}`,
+            runAction,
+            onChange: () => { database = getDatabase?.() ?? database; renderExercises(); },
+            className: 'app-photo-controls calistenia-photo-controls'
+          }));
           card.append(item);
         });
       if (available.length) exercises.append(card);
@@ -424,17 +418,6 @@ export function createCalisteniaFeature({
         toggleChallengeDay(Number(action.dataset.challengeDay));
         database = getDatabase(); renderChallenge();
       }
-    });
-  });
-
-  root.addEventListener('change', (event) => {
-    const input = event.target;
-    if (!(input instanceof HTMLInputElement) || !input.matches('[data-exercise-photo]') || !input.files?.[0]) return;
-    const file = input.files[0];
-    runAction(async () => {
-      const dataUrl = await compressExercisePhoto(file);
-      savePhoto(input.dataset.exercisePhoto, dataUrl);
-      database = getDatabase(); renderExercises();
     });
   });
 

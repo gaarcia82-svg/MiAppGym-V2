@@ -4,6 +4,7 @@
  */
 import { ANATOMY_CARDS, readAnatomyData } from '../../domain/anatomy.js';
 import { normalizeText } from '../../domain/text.js';
+import { resolverFotoApp } from '../../services/appMediaAndSync.js';
 import { ESTIRAMIENTOS_CATALOGO } from './estiramientosCatalogo.js';
 
 /**
@@ -124,7 +125,7 @@ export function buscarTarjetaMusculo(nombreMusculo, database = null) {
     if (cardKeys.some((k) => querySet.has(k))) {
       return {
         ...card,
-        imagen: photos?.[card.id] || card.imagen || ''
+        imagen: resolverFotoApp({ database, modulo: 'anatomia', id: card.id, fotoFija: card.imagen || '', fotoLegada: photos?.[card.id] || '' })
       };
     }
   }
@@ -136,7 +137,7 @@ export function buscarTarjetaMusculo(nombreMusculo, database = null) {
     if (cardBase && baseQuery && cardBase === baseQuery) {
       return {
         ...card,
-        imagen: photos?.[card.id] || card.imagen || ''
+        imagen: resolverFotoApp({ database, modulo: 'anatomia', id: card.id, fotoFija: card.imagen || '', fotoLegada: photos?.[card.id] || '' })
       };
     }
   }

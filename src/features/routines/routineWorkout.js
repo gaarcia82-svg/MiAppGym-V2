@@ -8,6 +8,7 @@ export function createRoutineEntries(exercise, count, reps, weight, catalog, gro
   const catalogExercise = matches.length === 1 ? matches[0] : null;
   const group = {
     id: groupId,
+    catalogExerciseId: exercise.catalogExerciseId || catalogExercise?.id || '',
     name: exercise.nombre || 'Ejercicio',
     equipo: exercise.equipo || catalogExercise?.equipo || '',
     descansoSeg: Number.isFinite(Number(exercise.descansoSeg)) ? Math.max(0, Math.round(Number(exercise.descansoSeg))) : 90,

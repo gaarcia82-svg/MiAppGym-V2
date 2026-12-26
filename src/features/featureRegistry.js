@@ -56,6 +56,7 @@ import { saveBreathingSession } from '../services/breathingRepository.js';
 import { saveApneaPersonalBest, saveApneaSession } from '../services/apneaRepository.js';
 import {
   readCalisteniaData,
+  removeCalisteniaPhoto,
   saveCalisteniaPark,
   selectCalisteniaPark,
   toggleCalisteniaChallengeDay,
@@ -102,7 +103,7 @@ import {
   saveCoreWorkoutSession,
   saveCoreQuizScore
 } from '../services/coreRepository.js';
-import { deleteAnatomyCard, saveAnatomyCard, saveAnatomyPhoto, setAnatomyStudyStatus } from '../services/anatomyRepository.js';
+import { deleteAnatomyCard, removeAnatomyPhoto, saveAnatomyCard, saveAnatomyPhoto, setAnatomyStudyStatus } from '../services/anatomyRepository.js';
 import { loadDatabase } from '../services/localDatabase.js';
 import {
   downloadOpenExerciseImage,
@@ -133,7 +134,9 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   const mindNavigationFeature = createMindNavigationFeature();
   const yogaFeature = createYogaFeature({
     showScreen,
-    selectMentePanel: mindNavigationFeature.select
+    selectMentePanel: mindNavigationFeature.select,
+    getDatabase: loadDatabase,
+    runAction
   });
   const homeNavigationFeature = createHomeNavigationFeature({
     root: document.getElementById('home-navigation'),
@@ -146,6 +149,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     saveCard: saveAnatomyCard,
     deleteCard: deleteAnatomyCard,
     savePhoto: saveAnatomyPhoto,
+    removePhoto: removeAnatomyPhoto,
     setStudyStatus: setAnatomyStudyStatus,
     selectMentePanel: mindNavigationFeature.select,
     showScreen,
@@ -266,6 +270,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     selectPark: selectCalisteniaPark,
     toggleChallengeDay: toggleCalisteniaChallengeDay,
     setAdaptation: setCalisteniaAdaptation,
+    removePhoto: removeCalisteniaPhoto,
     runAction
   });
   const bjjFeature = createBjjFeature({

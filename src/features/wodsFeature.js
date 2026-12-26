@@ -15,6 +15,7 @@ import {
 import { matchesSearch } from '../domain/text.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
 import { createVoiceCoach } from '../services/voiceCoach.js';
+import { crearControlesFotoApp } from '../services/appMediaAndSync.js';
 import { createButton, createElement } from '../ui/dom.js';
 import { confirmAction } from '../ui/confirmAction.js';
 
@@ -319,15 +320,6 @@ export function createWodsFeature({
         createElement('small', 'muted', `${exercise.zona} · ${exercise.nivel}`)
       );
       const photoData = photos[exercise.id] ?? {};
-      ['img1', 'img2'].forEach((slot) => {
-        if (!/^(data:image\/|https?:\/\/|\.{0,2}\/)/i.test(photoData[slot] ?? '')) return;
-        const image = document.createElement('img');
-        image.className = 'wods-exercise-photo';
-        image.src = photoData[slot];
-        image.alt = `${exercise.nombre} · ${slot === 'img1' ? 'foto 1' : 'foto 2'}`;
-        image.addEventListener('error', () => image.remove(), { once: true });
-        card.append(image);
-      });
       card.append(
         createElement('p', '', `Cómo hacerlo: ${exercise.comoHacerlo}`),
         createElement('p', 'muted', `Errores a evitar: ${exercise.errores}`),
@@ -335,14 +327,15 @@ export function createWodsFeature({
         createElement('p', 'muted', `Respiración: ${exercise.respiracion}`)
       );
       ['img1', 'img2'].forEach((slot) => {
-        const label = createElement('label', 'btn-outline-full wods-photo-picker', `Añadir foto ${slot === 'img1' ? '1' : '2'}`);
-        const picker = document.createElement('input');
-        picker.type = 'file';
-        picker.accept = 'image/*';
-        picker.dataset.wodsPhotoId = exercise.id;
-        picker.dataset.wodsPhotoSlot = slot;
-        label.append(picker);
-        card.append(label);
+        card.append(crearControlesFotoApp({
+          modulo: 'wods', id: exercise.id, slot, database,
+          fotoFija: exercise[slot] || '', fotoLegada: photoData[slot] || '',
+          removeLegacy: () => saveExercisePhoto(exercise.id, slot, ''),
+          alt: `${exercise.nombre}, ${slot === 'img1' ? 'foto 1' : 'foto 2'}`,
+          runAction,
+          onChange: renderExercises,
+          className: 'app-photo-controls wods-photo-picker'
+        }));
       });
       exerciseList.append(card);
     });
