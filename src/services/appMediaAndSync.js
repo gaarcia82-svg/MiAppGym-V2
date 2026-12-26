@@ -1,4 +1,4 @@
-import { loadDatabase, saveDatabase } from './localDatabase.js';
+import { DATABASE_KEY, loadDatabase, saveDatabase } from './localDatabase.js';
 
 const MEDIA_KEY = 'appMediaFotos';
 
@@ -130,13 +130,26 @@ export function guardarFotoApp(modulo, id, slot, dataUrl, storage = window.local
   const current = modulePhotos[idKey];
   const slots = isMediaMap(current) ? current : (typeof current === 'string' ? { default: current } : {});
   const removedSlots = Array.isArray(slots.removedSlots) ? slots.removedSlots.filter((item) => item !== slotKey) : [];
-  saveDatabase({
+  const nextDatabase = {
     ...database,
     [MEDIA_KEY]: {
       ...appMediaFotos,
       [moduleKey]: { ...modulePhotos, [idKey]: { ...slots, [slotKey]: normalizedUrl, removedSlots, updatedAt: Date.now() } }
     }
-  }, storage);
+  };
+  try {
+    saveDatabase(nextDatabase, storage);
+  } catch (error) {
+    // Si localStorage está al límite, libera la copia rotativa opcional y reintenta una vez.
+    try {
+      storage.removeItem?.(`${DATABASE_KEY}_prev`);
+      saveDatabase(nextDatabase, storage);
+      return;
+    } catch {
+      const detail = error instanceof Error ? error.message : String(error);
+      throw new Error(`No se pudo guardar la foto en este dispositivo (memoria local llena o bloqueada): ${detail}`);
+    }
+  }
 }
 
 /** Quita una foto sin tocar el resto de slots, módulos ni registros. */
@@ -154,6 +167,136 @@ export function quitarFotoApp(modulo, id, slot = 'default', storage = window.loc
   if (Object.keys(modulePhotos).length) appMediaFotos[moduleKey] = modulePhotos;
   else delete appMediaFotos[moduleKey];
   saveDatabase({ ...database, [MEDIA_KEY]: appMediaFotos }, storage);
+}
+
+/** Extrae una imagen (Blob/File o URL) desde un evento nativo `paste`. */
+export function extraerImagenDeEventoPaste(event) {
+  const clipboard = event?.clipboardData;
+  if (!clipboard) return null;
+  const items = Array.from(clipboard.items || []);
+  for (const item of items) {
+    if (String(item?.type || '').startsWith('image/')) {
+      const file = item.getAsFile?.();
+      if (file) return { file };
+    }
+  }
+  const files = Array.from(clipboard.files || []);
+  const imageFile = files.find((file) => String(file?.type || '').startsWith('image/'));
+  if (imageFile) return { file: imageFile };
+
+  const text = String(clipboard.getData?.('text/plain') || '').trim();
+  if (/^(?:data:image\/(?:webp|jpeg|png|gif);base64,|https?:\/\/)/i.test(text)) {
+    return { url: text };
+  }
+  return null;
+}
+
+/** Lee una imagen copiada del portapapeles (Recortes Win+Shift+S o "Copiar imagen"). */
+export async function leerFotoDelPortapapeles() {
+  const clip = globalThis.navigator?.clipboard;
+  if (!clip || typeof clip.read !== 'function') {
+    return { needsManualPaste: true };
+  }
+  let items;
+  try {
+    items = await clip.read();
+  } catch (error) {
+    // En Firefox o contextos sin permiso explícito, ofrecemos Ctrl+V directo.
+    const name = String(error?.name || '');
+    if (name === 'NotAllowedError' || name === 'SecurityError') {
+      return { needsManualPaste: true };
+    }
+    throw new Error('No se pudo leer el portapapeles. Prueba pulsando Ctrl + V sobre el recuadro de la foto.');
+  }
+
+  for (const item of items || []) {
+    const types = Array.isArray(item?.types) ? item.types : [];
+    const imageType = types.find((t) => String(t).startsWith('image/'));
+    if (imageType) {
+      const blob = await item.getType(imageType);
+      if (blob && blob.size > 0) return { file: blob };
+    }
+  }
+
+  for (const item of items || []) {
+    const types = Array.isArray(item?.types) ? item.types : [];
+    if (types.includes('text/plain')) {
+      const textBlob = await item.getType('text/plain');
+      const text = String(await textBlob.text()).trim();
+      if (/^(?:data:image\/(?:webp|jpeg|png|gif);base64,|https?:\/\/)/i.test(text)) {
+        return { url: text };
+      }
+    }
+  }
+
+  throw new Error('No hay ninguna imagen copiada en el portapapeles. Copia una imagen o haz un recorte (Win+Shift+S) y vuelve a pulsar Pegar.');
+}
+
+/** Convierte el contenido pegado (Blob/File o URL) en una foto comprimida lista para guardar. */
+export async function prepararFotoPegada(payload, compressOptions = {}) {
+  if (!payload) {
+    throw new Error('No se encontró ninguna imagen en el portapapeles.');
+  }
+  if (payload.file) {
+    const { dataUrl } = await comprimirFotoApp(payload.file, compressOptions);
+    return dataUrl;
+  }
+  if (typeof payload.url === 'string' && payload.url.trim()) {
+    const url = payload.url.trim();
+    if (url.startsWith('data:image/')) {
+      const blob = await (await fetch(url)).blob();
+      const { dataUrl } = await comprimirFotoApp(blob, compressOptions);
+      return dataUrl;
+    }
+    if (/^https?:\/\//i.test(url)) {
+      try {
+        const res = await fetch(url);
+        if (res.ok) {
+          const blob = await res.blob();
+          if (String(blob.type || '').startsWith('image/')) {
+            const { dataUrl } = await comprimirFotoApp(blob, compressOptions);
+            return dataUrl;
+          }
+        }
+      } catch {
+        // Si el sitio bloquea CORS, guardamos la URL segura directamente.
+      }
+      return url;
+    }
+  }
+  throw new Error('El contenido pegado no es una imagen válida.');
+}
+
+/** Habilita pegar con Ctrl+V y arrastrar/soltar imágenes directamente sobre un elemento. */
+export function conectarPegadoEnElemento(element, onDataUrl, { runAction = (fn) => fn(), compressOptions = {} } = {}) {
+  if (!element || typeof element.addEventListener !== 'function') return;
+  if (!element.hasAttribute?.('tabindex')) element.tabIndex = 0;
+
+  element.addEventListener('paste', (event) => {
+    const payload = extraerImagenDeEventoPaste(event);
+    if (!payload) return;
+    event.preventDefault();
+    void runAction(async () => {
+      const dataUrl = await prepararFotoPegada(payload, compressOptions);
+      await onDataUrl(dataUrl);
+    });
+  });
+
+  element.addEventListener('dragover', (event) => {
+    if (event.dataTransfer?.types?.includes('Files')) {
+      event.preventDefault();
+    }
+  });
+
+  element.addEventListener('drop', (event) => {
+    const file = Array.from(event.dataTransfer?.files || []).find((f) => String(f?.type || '').startsWith('image/'));
+    if (!file) return;
+    event.preventDefault();
+    void runAction(async () => {
+      const dataUrl = await prepararFotoPegada({ file }, compressOptions);
+      await onDataUrl(dataUrl);
+    });
+  });
 }
 
 /** Construye controles homogéneos de foto para cualquier tarjeta/ejercicio. */
@@ -174,6 +317,7 @@ export function crearControlesFotoApp({
 }) {
   const wrapper = document.createElement('div');
   wrapper.className = className;
+  wrapper.title = 'Puedes subir una foto, pulsar 📋 Pegar o hacer clic aquí y pulsar Ctrl + V';
   const entry = getMediaEntry(database, modulo, id);
   const canonicalPhoto = typeof entry === 'string' ? entry : entry?.[slot];
   const isRemoved = Array.isArray(entry?.removedSlots) && entry.removedSlots.includes(slot);
@@ -191,6 +335,16 @@ export function crearControlesFotoApp({
     wrapper.append(image);
   }
 
+  const persistAndRefresh = (dataUrl) => {
+    guardarFotoApp(modulo, id, slot, dataUrl);
+    onChange();
+  };
+
+  conectarPegadoEnElemento(wrapper, persistAndRefresh, { runAction });
+
+  const primaryRow = document.createElement('div');
+  primaryRow.className = 'app-photo-primary-row';
+
   const pickerLabel = document.createElement('label');
   pickerLabel.className = 'btn-outline-full app-photo-picker';
   pickerLabel.append(document.createTextNode(source ? 'Cambiar foto' : label));
@@ -204,12 +358,38 @@ export function crearControlesFotoApp({
     if (!file) return;
     void runAction(async () => {
       const compressed = await comprimirFotoApp(file);
-      guardarFotoApp(modulo, id, slot, compressed.dataUrl);
-      onChange();
+      persistAndRefresh(compressed.dataUrl);
     });
   });
   pickerLabel.append(input);
-  wrapper.append(pickerLabel);
+
+  const pasteHint = document.createElement('small');
+  pasteHint.className = 'muted app-photo-paste-hint';
+  pasteHint.hidden = true;
+
+  const pasteBtn = document.createElement('button');
+  pasteBtn.type = 'button';
+  pasteBtn.className = 'btn-outline-full app-photo-paste-btn';
+  pasteBtn.textContent = '📋 Pegar';
+  pasteBtn.title = 'Pegar imagen copiada de internet o recortada con Recortes (Win+Shift+S)';
+  pasteBtn.setAttribute('aria-label', `Pegar foto desde el portapapeles: ${alt}`);
+  pasteBtn.addEventListener('click', () => {
+    void runAction(async () => {
+      const payload = await leerFotoDelPortapapeles();
+      if (payload?.needsManualPaste) {
+        wrapper.focus?.();
+        pasteHint.textContent = 'Pulsa ahora Ctrl + V para pegar la imagen copiada.';
+        pasteHint.hidden = false;
+        return;
+      }
+      pasteHint.hidden = true;
+      const dataUrl = await prepararFotoPegada(payload);
+      persistAndRefresh(dataUrl);
+    });
+  });
+
+  primaryRow.append(pickerLabel, pasteBtn);
+  wrapper.append(primaryRow, pasteHint);
 
   if (source) {
     const actions = document.createElement('div');

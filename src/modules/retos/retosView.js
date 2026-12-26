@@ -27,6 +27,11 @@ import {
 import { createRetosPlayer } from './retosPlayer.js';
 import { normalizeText } from '../../domain/text.js';
 import { loadDatabase, saveDatabase } from '../../services/localDatabase.js';
+import {
+  conectarPegadoEnElemento,
+  leerFotoDelPortapapeles,
+  prepararFotoPegada
+} from '../../services/appMediaAndSync.js';
 import { createElement } from '../../ui/dom.js';
 import { getActiveScreen, onScreenChange } from '../../ui/navigation.js';
 import { showToast } from '../../ui/toast.js';
@@ -266,7 +271,30 @@ export function createRetosFeature({ runAction }) {
       });
       photoBtn.append(photoInput);
 
-      rightCol.append(qty, photoBtn);
+      const pastePhotoBtn = createElement('button', 'rt-photo-btn', '📋');
+      pastePhotoBtn.type = 'button';
+      pastePhotoBtn.title = `Pegar foto copiada en ${ex.nombre}`;
+      pastePhotoBtn.setAttribute('aria-label', pastePhotoBtn.title);
+      pastePhotoBtn.addEventListener('click', () => {
+        void runAction(async () => {
+          const payload = await leerFotoDelPortapapeles();
+          if (payload?.needsManualPaste) {
+            row.focus();
+            showToast('Pulsa ahora Ctrl + V para pegar la imagen copiada');
+            return;
+          }
+          const dataUrl = await prepararFotoPegada(payload);
+          saveExercisePhoto(ex.id, dataUrl);
+          openRetoPreview(reto, { adapted, substitutionsCount });
+        });
+      });
+
+      conectarPegadoEnElemento(row, (dataUrl) => {
+        saveExercisePhoto(ex.id, dataUrl);
+        openRetoPreview(reto, { adapted, substitutionsCount });
+      }, { runAction });
+
+      rightCol.append(qty, photoBtn, pastePhotoBtn);
       row.append(thumb, info, rightCol);
       detailList.append(row);
     });

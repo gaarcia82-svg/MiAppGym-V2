@@ -361,7 +361,9 @@ test('conecta voiceCoach en Yoga con motivación 30 s, cuenta atrás 10..1, prue
     append(...nodes) { this.children.push(...nodes); }
     replaceChildren(...nodes) { this.children = [...nodes]; }
     setAttribute() {}
-    addEventListener(type, fn) { rootListeners[type] = fn; }
+    addEventListener(type, fn) {
+      if (this === root) rootListeners[type] = fn;
+    }
     closest() { return this; }
   }
 

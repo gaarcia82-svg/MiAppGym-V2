@@ -5,7 +5,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  extraerImagenDeEventoPaste,
   guardarFotoApp,
+  leerFotoDelPortapapeles,
   quitarFotoApp,
   resolverFotoApp
 } from '../src/services/appMediaAndSync.js';
@@ -126,4 +128,54 @@ test('createRoutineEntries conserva catalogExerciseId para resolver fotos compar
     'grp-1'
   );
   assert.equal(entries[0].routineGroup.catalogExerciseId, 'ej-sentadilla');
+});
+
+test('extraerImagenDeEventoPaste y leerFotoDelPortapapeles soportan recortes binarios, URLs y fallback Ctrl+V', async () => {
+  const fakeFile = new Blob(['png-bytes'], { type: 'image/png' });
+  const fromItems = extraerImagenDeEventoPaste({
+    clipboardData: {
+      items: [{ type: 'image/png', getAsFile: () => fakeFile }],
+      files: [],
+      getData: () => ''
+    }
+  });
+  assert.equal(fromItems.file, fakeFile);
+
+  const fromUrl = extraerImagenDeEventoPaste({
+    clipboardData: {
+      items: [],
+      files: [],
+      getData: () => 'https://example.com/ejercicio.webp'
+    }
+  });
+  assert.equal(fromUrl.url, 'https://example.com/ejercicio.webp');
+
+  // Sin navigator.clipboard.read -> pide Ctrl+V manual sin fallar
+  const originalNavigator = globalThis.navigator;
+  Object.defineProperty(globalThis, 'navigator', {
+    value: {},
+    configurable: true
+  });
+  try {
+    const fallback = await leerFotoDelPortapapeles();
+    assert.equal(fallback.needsManualPaste, true);
+
+    // Con clipboard.read devolviendo una imagen recortada (Win+Shift+S)
+    Object.defineProperty(globalThis, 'navigator', {
+      value: {
+        clipboard: {
+          read: async () => [{
+            types: ['image/png'],
+            getType: async () => fakeFile
+          }]
+        }
+      },
+      configurable: true
+    });
+    const pasted = await leerFotoDelPortapapeles();
+    assert.equal(pasted.file, fakeFile);
+  } finally {
+    if (originalNavigator === undefined) delete globalThis.navigator;
+    else Object.defineProperty(globalThis, 'navigator', { value: originalNavigator, configurable: true });
+  }
 });

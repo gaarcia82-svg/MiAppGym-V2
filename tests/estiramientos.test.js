@@ -28,6 +28,13 @@ import {
   buscarTarjetaMusculo,
   calcularCoberturaAnatomia
 } from '../src/modules/estiramientos/estiramientosAnatomiaBridge.js';
+import {
+  ESTIRAMIENTOS_STORAGE_KEY,
+  loadEstiramientosState,
+  resolveEstiramientoImage,
+  saveEstiramientoPhoto
+} from '../src/modules/estiramientos/estiramientosStorage.js';
+import { DATABASE_CHANGED_EVENT, DATABASE_KEY, loadDatabase } from '../src/services/localDatabase.js';
 
 test('incluye los 68 estiramientos completos, 8 rutinas y 8 deportes sin IDs duplicados ni rotos', () => {
   assert.equal(ESTIRAMIENTOS_CATALOGO.length, 68);
@@ -220,4 +227,54 @@ test('puente Estiramientos <-> Anatomía resuelve tildes, sinónimos, cobertura 
   assert.equal(cobertura.porcentaje, 100);
   assert.equal(cobertura.totalTarjetas, 93);
   assert.ok(cobertura.tarjetasConEstiramientos >= 50);
+});
+
+test('saveEstiramientoPhoto guarda en appMediaFotos sin duplicar en localStorage, dispara sync RTDB y persiste al reentrar', () => {
+  const originalWindow = globalThis.window;
+  const events = [];
+  const store = new Map([
+    [DATABASE_KEY, JSON.stringify({ sesiones: [{ id: 's1' }] })]
+  ]);
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  globalThis.window = {
+    localStorage: storage,
+    dispatchEvent: (ev) => events.push(ev)
+  };
+
+  try {
+    const webp = 'data:image/webp;base64,ESTIRAMIENTO_OK';
+    const afterSave = saveEstiramientoPhoto('cuello_inclinacion_lateral', webp, storage);
+    assert.equal(afterSave.fotos.cuello_inclinacion_lateral, webp);
+
+    // Persiste en appMediaFotos.estiramientos y dispara evento de sincronización RTDB
+    const db = loadDatabase(storage);
+    assert.equal(db.appMediaFotos.estiramientos.cuello_inclinacion_lateral.default, webp);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].type, DATABASE_CHANGED_EVENT);
+    assert.equal(events[0].detail.sync, true);
+
+    // No duplica la foto base64 en el espejo secundario MiAppGym_Estiramientos
+    const mirror = storage.getItem(ESTIRAMIENTOS_STORAGE_KEY);
+    assert.ok(!mirror || !mirror.includes('ESTIRAMIENTO_OK'));
+
+    // Al salir y volver a entrar (loadEstiramientosState), la foto sigue ahí
+    const reloaded = loadEstiramientosState(storage);
+    assert.equal(reloaded.fotos.cuello_inclinacion_lateral, webp);
+    assert.equal(
+      resolveEstiramientoImage(getEstiramientoById('cuello_inclinacion_lateral'), reloaded.fotos, db),
+      webp
+    );
+
+    // Al eliminarla desaparece limpiamente sin tocar las sesiones
+    const afterDelete = saveEstiramientoPhoto('cuello_inclinacion_lateral', '', storage);
+    assert.equal(afterDelete.fotos.cuello_inclinacion_lateral, undefined);
+    assert.equal(loadDatabase(storage).sesiones.length, 1);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+  }
 });

@@ -2233,6 +2233,9 @@
 
 .app-photo-picker { cursor: pointer; }
 .app-photo-picker input[type="file"] { display: none; }
+.app-photo-primary-row { display: grid; grid-template-columns: 1fr auto; gap: 0.45rem; align-items: stretch; }
+.app-photo-paste-btn { width: auto; white-space: nowrap; padding-inline: 0.85rem; }
+.app-photo-paste-hint { display: block; font-size: 0.8rem; }
 .app-photo-actions { display: flex; flex-wrap: wrap; gap: 0.45rem; }
 .catalog-photo-editor { margin-top: 0.6rem; }
 .catalog-photo-editor > summary { cursor: pointer; color: var(--text-muted, #64748b); }

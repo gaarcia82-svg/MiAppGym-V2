@@ -74,6 +74,7 @@ export function createHypertrophyEditor({
       return;
     }
 
+    const currentDb = getTrainingData?.()?.database ?? null;
     draftExercises.forEach((exercise, index) => {
       const timed = isTimedExercise(exercise);
       const unilateral = isUnilateralExercise(exercise);
@@ -89,7 +90,7 @@ export function createHypertrophyEditor({
       grip.dataset.index = String(index);
       grip.setAttribute('aria-label', `Arrastrar ${exercise.nombre} para reordenar`);
 
-      const thumb = buildExerciseThumb(exercise);
+      const thumb = buildExerciseThumb(exercise, 'hy-thumb', currentDb);
       const info = createElement('div', '');
       info.append(
         createElement('strong', '', formatExerciseTitleWithEquipment(exercise)),

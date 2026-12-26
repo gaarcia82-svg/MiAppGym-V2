@@ -25,10 +25,16 @@ import {
   createEstiramientoGeneralSession,
   loadEstiramientosState,
   resolveEstiramientoImage,
+  saveEstiramientoPhoto,
   saveEstiramientosState
 } from './estiramientosStorage.js';
 import { createEstiramientosPlayer } from './estiramientosPlayer.js';
 import { buscarTarjetaMusculo } from './estiramientosAnatomiaBridge.js';
+import {
+  conectarPegadoEnElemento,
+  leerFotoDelPortapapeles,
+  prepararFotoPegada
+} from '../../services/appMediaAndSync.js';
 import { normalizeText } from '../../domain/text.js';
 import { createElement } from '../../ui/dom.js';
 import { getActiveScreen, onScreenChange } from '../../ui/navigation.js';
@@ -228,16 +234,8 @@ export function createEstiramientosFeature({
   }
 
   function savePhoto(exerciseId, dataUrl) {
-    const nextFotos = { ...state.fotos };
-    if (dataUrl) {
-      nextFotos[exerciseId] = dataUrl;
-      showToast('✓ Foto guardada');
-    } else {
-      delete nextFotos[exerciseId];
-      showToast('Foto eliminada');
-    }
-    state = { ...state, fotos: nextFotos };
-    persist();
+    state = saveEstiramientoPhoto(exerciseId, dataUrl);
+    showToast(dataUrl ? '✓ Foto guardada y sincronizando' : 'Foto eliminada');
     renderActiveTab();
   }
 
@@ -272,8 +270,24 @@ export function createEstiramientosFeature({
     }
   });
 
+  function pastePhotoFromClipboard(exerciseId, { onAfter = () => {}, onManualNeeded = () => {} } = {}) {
+    return runAction(async () => {
+      const payload = await leerFotoDelPortapapeles();
+      if (payload?.needsManualPaste) {
+        showToast('Pulsa ahora Ctrl + V para pegar la imagen copiada');
+        onManualNeeded();
+        return;
+      }
+      const dataUrl = await prepararFotoPegada(payload);
+      savePhoto(exerciseId, dataUrl);
+      onAfter();
+    });
+  }
+
   function buildMediaSlot(ex) {
     const slot = createElement('div', 'es-media-slot');
+    slot.title = 'Haz clic para pegar una foto copiada (o pulsa Ctrl + V / arrastra una imagen)';
+    slot.style.cursor = 'pointer';
     const src = resolveEstiramientoImage(ex, state.fotos);
     if (src) {
       const img = document.createElement('img');
@@ -290,9 +304,14 @@ export function createEstiramientosFeature({
     } else {
       slot.append(
         createElement('span', 'es-camera-icon', '📷'),
-        createElement('span', '', formatFuenteBadge(ex.fuente))
+        createElement('span', '', formatFuenteBadge(ex.fuente)),
+        createElement('small', 'muted', 'Clic: pegar')
       );
     }
+    conectarPegadoEnElemento(slot, (dataUrl) => savePhoto(ex.id, dataUrl), { runAction });
+    slot.addEventListener('click', () => {
+      void pastePhotoFromClipboard(ex.id, { onManualNeeded: () => slot.focus() });
+    });
     return slot;
   }
 
@@ -305,6 +324,8 @@ export function createEstiramientosFeature({
       const imgSrc = resolveEstiramientoImage(ex, state.fotos);
       const preview = createElement('div', 'es-hero-media');
       preview.style.minHeight = '140px';
+      preview.style.cursor = 'pointer';
+      preview.title = 'Clic para pegar imagen del portapapeles (o Ctrl + V)';
       if (imgSrc) {
         const img = document.createElement('img');
         img.src = imgSrc;
@@ -313,9 +334,17 @@ export function createEstiramientosFeature({
       } else {
         preview.append(
           createElement('span', 'es-camera-icon', '📷'),
-          createElement('strong', '', formatFuenteBadge(ex.fuente))
+          createElement('strong', '', formatFuenteBadge(ex.fuente)),
+          createElement('small', 'muted', 'Clic o Ctrl + V para pegar imagen copiada')
         );
       }
+      conectarPegadoEnElemento(preview, (dataUrl) => {
+        savePhoto(ex.id, dataUrl);
+        renderGuide();
+      }, { runAction });
+      preview.addEventListener('click', () => {
+        void pastePhotoFromClipboard(ex.id, { onAfter: renderGuide, onManualNeeded: () => preview.focus() });
+      });
       guideBody.append(preview);
 
       const badges = createElement('div', 'es-badges');
@@ -370,6 +399,7 @@ export function createEstiramientosFeature({
       fileInput.hidden = true;
       fileInput.addEventListener('change', () => {
         const file = fileInput.files?.[0];
+        fileInput.value = '';
         if (!file) return;
         runAction(async () => {
           const dataUrl = await compressEstiramientoPhoto(file);
@@ -378,7 +408,22 @@ export function createEstiramientosFeature({
         });
       });
       uploadLabel.append(fileInput);
-      refRow.append(copyBtn, uploadLabel);
+      const pasteBtn = createElement('button', 'es-btn-soft', '📋 Pegar foto');
+      pasteBtn.type = 'button';
+      pasteBtn.title = 'Pega una imagen copiada de internet o recortada (Win+Shift+S)';
+      pasteBtn.addEventListener('click', () => {
+        void pastePhotoFromClipboard(ex.id, { onAfter: renderGuide, onManualNeeded: () => preview.focus() });
+      });
+      refRow.append(copyBtn, uploadLabel, pasteBtn);
+      if (state.fotos[ex.id]) {
+        const removeBtn = createElement('button', 'es-btn-soft', '🗑️ Quitar foto');
+        removeBtn.type = 'button';
+        removeBtn.addEventListener('click', () => runAction(() => {
+          savePhoto(ex.id, '');
+          renderGuide();
+        }));
+        refRow.append(removeBtn);
+      }
       guideBody.append(refRow);
 
       const startBtn = createElement('button', 'es-btn-primary mt-1', `▶ Practicar (${customSec} s${ex.bilateral ? ' / lado' : ''})`);
@@ -530,7 +575,12 @@ export function createEstiramientosFeature({
         });
       });
       uploadLabel.append(fileInput);
-      actions.append(uploadLabel);
+      const quickPasteBtn = createElement('button', 'es-btn-soft', '📋 Pegar');
+      quickPasteBtn.type = 'button';
+      quickPasteBtn.addEventListener('click', () => {
+        void pastePhotoFromClipboard(ex.id, { onManualNeeded: () => mediaSlot.focus() });
+      });
+      actions.append(uploadLabel, quickPasteBtn);
     }
 
     body.append(head, badges);

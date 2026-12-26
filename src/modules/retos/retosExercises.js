@@ -550,10 +550,16 @@ export function resolveRetoExerciseImage(exerciseOrId, database = {}, customPhot
     .filter(Boolean);
 
   const catalog = Array.isArray(database?.catalogoEjercicios) ? database.catalogoEjercicios : [];
-  const withMedia = catalog.filter((item) => item && (item.img1 || item.img2));
+  const sharedExPhotos = database?.appMediaFotos?.ejercicios || {};
+  const photoFromCatalog = (item) => {
+    const shared = sharedExPhotos?.[item?.id];
+    const sharedImg = typeof shared === 'string' ? shared : (shared?.img1 || shared?.img2 || '');
+    return sharedImg || item?.img1 || item?.img2 || '';
+  };
+  const withMedia = catalog.filter((item) => item && photoFromCatalog(item));
   for (const target of targets) {
     const exact = withMedia.find((item) => normalizeText(item.nombre) === target);
-    if (exact) return safeRetoImageSource(exact.img1 || exact.img2);
+    if (exact) return safeRetoImageSource(photoFromCatalog(exact));
   }
   for (const target of targets) {
     if (target.length < 5) continue;
@@ -561,14 +567,16 @@ export function resolveRetoExerciseImage(exerciseOrId, database = {}, customPhot
       const cand = normalizeText(item.nombre);
       return cand && (cand.includes(target) || target.includes(cand));
     });
-    if (partial) return safeRetoImageSource(partial.img1 || partial.img2);
+    if (partial) return safeRetoImageSource(photoFromCatalog(partial));
   }
 
   const calisteniaFotos = database?.calisteniaData?.fotos;
-  if (calisteniaFotos && typeof calisteniaFotos === 'object') {
-    for (const alias of exercise.aliases || []) {
-      if (calisteniaFotos[alias]) return safeRetoImageSource(calisteniaFotos[alias]);
-    }
+  const sharedCalPhotos = database?.appMediaFotos?.calistenia || {};
+  for (const alias of exercise.aliases || []) {
+    const shared = sharedCalPhotos?.[alias];
+    const sharedImg = typeof shared === 'string' ? shared : (shared?.default || '');
+    if (sharedImg) return safeRetoImageSource(sharedImg);
+    if (calisteniaFotos?.[alias]) return safeRetoImageSource(calisteniaFotos[alias]);
   }
 
   return safeRetoImageSource(exercise.imagen || '');

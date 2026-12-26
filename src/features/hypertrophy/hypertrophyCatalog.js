@@ -13,13 +13,28 @@ import {
 import { normalizeText } from '../../domain/text.js';
 import { isTimedExercise, isUnilateralExercise } from '../../domain/workout.js';
 import { imageSourceForApp } from '../catalog/exerciseMedia.js';
+import { crearControlesFotoApp, resolverFotoApp } from '../../services/appMediaAndSync.js';
 import { createElement } from '../../ui/dom.js';
 import { showToast } from '../../ui/toast.js';
 
+function resolveHypertrophyExerciseMedia(exercise, database = null) {
+  const id = exercise?.catalogExerciseId || exercise?.id || '';
+  for (const slot of ['img1', 'img2']) {
+    const raw = String(exercise?.[slot] || '').trim();
+    const fixed = raw && !raw.startsWith('data:image/') ? imageSourceForApp(raw) : '';
+    const legacy = raw.startsWith('data:image/') ? raw : '';
+    const resolved = id
+      ? resolverFotoApp({ database, modulo: 'ejercicios', id, slot, fotoFija: fixed, fotoLegada: legacy })
+      : (fixed || legacy);
+    if (resolved) return resolved;
+  }
+  return '';
+}
+
 /** Crea una miniatura cuadrada con foto/GIF o iniciales (ej. ET) si no hay imagen. */
-export function buildExerciseThumb(exercise, className = 'hy-thumb') {
+export function buildExerciseThumb(exercise, className = 'hy-thumb', database = null) {
   const box = createElement('div', className);
-  const src = imageSourceForApp(exercise?.img1 || exercise?.img2 || '');
+  const src = resolveHypertrophyExerciseMedia(exercise, database);
   if (src) {
     const isVideo = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(src);
     const media = document.createElement(isVideo ? 'video' : 'img');
@@ -91,7 +106,7 @@ export function createExercisePickerSheet({ root, getTrainingData, getDatabase, 
     confirmBtn.disabled = selectedIds.size === 0;
   }
 
-  function buildRow(exercise) {
+  function buildRow(exercise, db) {
     const isSelected = selectedIds.has(exercise.id);
     const row = document.createElement('button');
     row.type = 'button';
@@ -99,7 +114,7 @@ export function createExercisePickerSheet({ root, getTrainingData, getDatabase, 
     row.dataset.pickId = exercise.id;
 
     const circle = createElement('span', 'hy-radio-circle', isSelected ? '✓' : '');
-    const thumb = buildExerciseThumb(exercise);
+    const thumb = buildExerciseThumb(exercise, 'hy-thumb', db);
     const info = createElement('div', '');
     info.append(
       createElement('strong', '', formatExerciseTitleWithEquipment(exercise)),
@@ -141,13 +156,13 @@ export function createExercisePickerSheet({ root, getTrainingData, getDatabase, 
     list.replaceChildren();
     if (recentItems.length) {
       list.append(createElement('p', 'hy-section-kicker', 'RECIENTE'));
-      recentItems.forEach((ex) => list.append(buildRow(ex)));
+      recentItems.forEach((ex) => list.append(buildRow(ex, db)));
       if (others.length) list.append(createElement('p', 'hy-section-kicker', 'TODOS LOS EJERCICIOS'));
     }
     if (!filtered.length) {
       list.append(createElement('p', 'muted', 'No se encontraron ejercicios con ese filtro.'));
     } else {
-      others.forEach((ex) => list.append(buildRow(ex)));
+      others.forEach((ex) => list.append(buildRow(ex, db)));
     }
     updateConfirmLabel();
   }
@@ -323,7 +338,7 @@ export function createNewExerciseDialog({ root, getTrainingData, saveTrainingDat
 }
 
 /** Ficha de ejercicio individual con foto/GIF, progreso de 1RM/peso/volumen y arranque suelto. */
-export function createExerciseDetailDialog({ root, getDatabase, onStartSolo }) {
+export function createExerciseDetailDialog({ root, getDatabase, runAction = (fn) => fn(), onPhotoChanged = () => {}, onStartSolo }) {
   const dialog = document.createElement('dialog');
   dialog.className = 'editor-dialog hy-sheet';
   dialog.setAttribute('aria-labelledby', 'hy-ex-detail-title');
@@ -340,98 +355,124 @@ export function createExerciseDetailDialog({ root, getDatabase, onStartSolo }) {
   dialog.append(head, body);
   root.append(dialog);
 
+  function renderDetail(exercise) {
+    title.textContent = formatExerciseTitleWithEquipment(exercise);
+    body.replaceChildren();
+
+    const db = getDatabase?.() ?? {};
+    const meta = createElement(
+      'p',
+      'muted',
+      `${exercise.musculo || 'General'} · ${isTimedExercise(exercise) ? 'Por tiempo' : 'Por repeticiones'} · ${isUnilateralExercise(exercise) ? 'Unilateral (Izq/Der)' : 'Bilateral'}`
+    );
+    body.append(meta);
+
+    const src = resolveHypertrophyExerciseMedia(exercise, db);
+    if (src) {
+      const isVideo = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(src);
+      const media = document.createElement(isVideo ? 'video' : 'img');
+      media.src = src;
+      media.style.width = '100%';
+      media.style.maxHeight = '220px';
+      media.style.objectFit = 'contain';
+      media.style.borderRadius = '14px';
+      media.style.background = '#F5F6FA';
+      if (isVideo) {
+        media.controls = true;
+        media.loop = true;
+        media.muted = true;
+        media.playsInline = true;
+      } else {
+        media.alt = exercise.nombre || 'Referencia';
+      }
+      body.append(media);
+    }
+
+    if (exercise.id) {
+      const rawImg1 = String(exercise.img1 || '').trim();
+      const fixedImg1 = rawImg1 && !rawImg1.startsWith('data:image/') ? imageSourceForApp(rawImg1) : '';
+      const legacyImg1 = rawImg1.startsWith('data:image/') ? rawImg1 : '';
+      body.append(crearControlesFotoApp({
+        modulo: 'ejercicios',
+        id: exercise.id,
+        slot: 'img1',
+        database: db,
+        fotoFija: fixedImg1,
+        fotoLegada: legacyImg1,
+        alt: exercise.nombre || 'Ejercicio',
+        label: '📷 Añadir foto del ejercicio',
+        mostrarVistaPrevia: false,
+        runAction,
+        onChange: () => {
+          renderDetail(exercise);
+          onPhotoChanged();
+          showToast('✓ Foto guardada');
+        }
+      }));
+    }
+
+    if (exercise.notas) {
+      body.append(createElement('p', '', exercise.notas));
+    }
+
+    const stats = getHistoricalExerciseStats(db.sesiones, exercise.nombre);
+    const statsBox = createElement('div', 'hy-card');
+    statsBox.style.marginBottom = '0';
+    statsBox.append(createElement('strong', '', 'Progreso histórico'));
+    if (!stats.history.length) {
+      statsBox.append(createElement('p', 'muted', 'Aún no hay registros previos de este ejercicio.'));
+    } else {
+      const kpis = createElement('div', 'hy-kpi-grid');
+      [
+        ['Mejor 1RM', `${stats.best1RM} kg`],
+        ['Peso máx.', `${stats.maxWeight} kg`],
+        ['Sesiones', String(stats.history.length)]
+      ].forEach(([lbl, val]) => {
+        const cell = createElement('div', '');
+        cell.append(createElement('span', 'hy-kpi-label', lbl), createElement('span', 'hy-kpi-value', val));
+        kpis.append(cell);
+      });
+      statsBox.append(kpis);
+
+      const maxVal = Math.max(1, ...stats.history.map((h) => h.oneRM || h.volume));
+      const bars = createElement('div', 'hy-bar-chart');
+      bars.style.gridTemplateColumns = `repeat(${Math.min(6, stats.history.length)}, 1fr)`;
+      bars.style.height = '85px';
+      stats.history.slice(-6).forEach((entry) => {
+        const col = createElement('div', 'hy-bar-col');
+        const fill = createElement('div', 'hy-bar-fill');
+        const pct = Math.max(12, Math.round(((entry.oneRM || entry.volume) / maxVal) * 100));
+        fill.style.height = `${pct}%`;
+        fill.title = `${entry.fecha}: 1RM ${entry.oneRM} kg · Vol ${Math.round(entry.volume)} kg`;
+        col.append(fill, createElement('span', 'hy-bar-label', entry.fecha.slice(5)));
+        bars.append(col);
+      });
+      statsBox.append(bars);
+    }
+    body.append(statsBox);
+
+    const startRow = createElement('div', 'btn-row-2');
+    const startReps = createElement('button', 'btn-primary-full', '▶ Entrenar (Reps)');
+    startReps.type = 'button';
+    startReps.style.background = '#2B4EE6';
+    startReps.addEventListener('click', () => {
+      dialog.close();
+      onStartSolo(exercise.id, 'reps');
+    });
+
+    const startTime = createElement('button', 'btn-outline-full', '⏱️ Por tiempo');
+    startTime.type = 'button';
+    startTime.addEventListener('click', () => {
+      dialog.close();
+      onStartSolo(exercise.id, 'tiempo');
+    });
+    startRow.append(startReps, startTime);
+    body.append(startRow);
+  }
+
   return {
     open(exercise) {
-      title.textContent = formatExerciseTitleWithEquipment(exercise);
-      body.replaceChildren();
-
-      const meta = createElement(
-        'p',
-        'muted',
-        `${exercise.musculo || 'General'} · ${isTimedExercise(exercise) ? 'Por tiempo' : 'Por repeticiones'} · ${isUnilateralExercise(exercise) ? 'Unilateral (Izq/Der)' : 'Bilateral'}`
-      );
-      body.append(meta);
-
-      const src = imageSourceForApp(exercise.img1 || exercise.img2 || '');
-      if (src) {
-        const isVideo = /\.(mp4|webm|mov)(?:[?#]|$)/i.test(src);
-        const media = document.createElement(isVideo ? 'video' : 'img');
-        media.src = src;
-        media.style.width = '100%';
-        media.style.maxHeight = '220px';
-        media.style.objectFit = 'contain';
-        media.style.borderRadius = '14px';
-        media.style.background = '#F5F6FA';
-        if (isVideo) {
-          media.controls = true;
-          media.loop = true;
-          media.muted = true;
-          media.playsInline = true;
-        } else {
-          media.alt = exercise.nombre || 'Referencia';
-        }
-        body.append(media);
-      }
-
-      if (exercise.notas) {
-        body.append(createElement('p', '', exercise.notas));
-      }
-
-      const db = getDatabase?.() ?? {};
-      const stats = getHistoricalExerciseStats(db.sesiones, exercise.nombre);
-      const statsBox = createElement('div', 'hy-card');
-      statsBox.style.marginBottom = '0';
-      statsBox.append(createElement('strong', '', 'Progreso histórico'));
-      if (!stats.history.length) {
-        statsBox.append(createElement('p', 'muted', 'Aún no hay registros previos de este ejercicio.'));
-      } else {
-        const kpis = createElement('div', 'hy-kpi-grid');
-        [
-          ['Mejor 1RM', `${stats.best1RM} kg`],
-          ['Peso máx.', `${stats.maxWeight} kg`],
-          ['Sesiones', String(stats.history.length)]
-        ].forEach(([lbl, val]) => {
-          const cell = createElement('div', '');
-          cell.append(createElement('span', 'hy-kpi-label', lbl), createElement('span', 'hy-kpi-value', val));
-          kpis.append(cell);
-        });
-        statsBox.append(kpis);
-
-        const maxVal = Math.max(1, ...stats.history.map((h) => h.oneRM || h.volume));
-        const bars = createElement('div', 'hy-bar-chart');
-        bars.style.gridTemplateColumns = `repeat(${Math.min(6, stats.history.length)}, 1fr)`;
-        bars.style.height = '85px';
-        stats.history.slice(-6).forEach((entry) => {
-          const col = createElement('div', 'hy-bar-col');
-          const fill = createElement('div', 'hy-bar-fill');
-          const pct = Math.max(12, Math.round(((entry.oneRM || entry.volume) / maxVal) * 100));
-          fill.style.height = `${pct}%`;
-          fill.title = `${entry.fecha}: 1RM ${entry.oneRM} kg · Vol ${Math.round(entry.volume)} kg`;
-          col.append(fill, createElement('span', 'hy-bar-label', entry.fecha.slice(5)));
-          bars.append(col);
-        });
-        statsBox.append(bars);
-      }
-      body.append(statsBox);
-
-      const startRow = createElement('div', 'btn-row-2');
-      const startReps = createElement('button', 'btn-primary-full', '▶ Entrenar (Reps)');
-      startReps.type = 'button';
-      startReps.style.background = '#2B4EE6';
-      startReps.addEventListener('click', () => {
-        dialog.close();
-        onStartSolo(exercise.id, 'reps');
-      });
-
-      const startTime = createElement('button', 'btn-outline-full', '⏱️ Por tiempo');
-      startTime.type = 'button';
-      startTime.addEventListener('click', () => {
-        dialog.close();
-        onStartSolo(exercise.id, 'tiempo');
-      });
-      startRow.append(startReps, startTime);
-      body.append(startRow);
-
+      renderDetail(exercise);
       dialog.showModal();
     },
     destroy() {
@@ -494,7 +535,7 @@ export function renderHypertrophyCatalogTab(container, {
     const row = document.createElement('button');
     row.type = 'button';
     row.className = 'hy-picker-row catalog-row';
-    const thumb = buildExerciseThumb(exercise);
+    const thumb = buildExerciseThumb(exercise, 'hy-thumb', database);
     const info = createElement('div', '');
     info.append(
       createElement('strong', '', formatExerciseTitleWithEquipment(exercise)),

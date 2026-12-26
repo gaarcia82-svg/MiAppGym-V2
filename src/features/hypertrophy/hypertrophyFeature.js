@@ -125,6 +125,10 @@ export function createHypertrophyFeature({
   const exerciseDetailDialog = createExerciseDetailDialog({
     root,
     getDatabase,
+    runAction,
+    onPhotoChanged() {
+      render(getTrainingData());
+    },
     onStartSolo(exerciseId, mode) {
       runAction(() => startSoloWorkout(exerciseId, mode));
     }

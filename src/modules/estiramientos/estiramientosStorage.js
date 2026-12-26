@@ -1,10 +1,17 @@
 /**
  * Persistencia encapsulada del módulo Estiramientos:
- * guarda favoritos, historial, tiempos personalizados y fotos en localStorage (`MiAppGym_Estiramientos`)
- * y sincroniza limpiamente con la base local principal (`estiramientosData`).
+ * guarda favoritos, historial y tiempos personalizados en `MiAppGym_Estiramientos` + `estiramientosData`,
+ * y delega las fotos comprimidas (WebP ≤ 80 KB) a la capa compartida `appMediaAndSync.js`
+ * para no duplicarlas en localStorage ni perderlas al sincronizar con Firebase RTDB.
  */
 import { toLocalISODate } from '../../domain/date.js';
 import { loadDatabase, saveDatabase } from '../../services/localDatabase.js';
+import {
+  comprimirFotoApp,
+  guardarFotoApp,
+  quitarFotoApp,
+  resolverFotoApp
+} from '../../services/appMediaAndSync.js';
 
 export const ESTIRAMIENTOS_STORAGE_KEY = 'MiAppGym_Estiramientos';
 
@@ -38,56 +45,124 @@ function sanitizeState(raw = {}) {
   return { favoritos, tiemposPersonalizados, fotos, historial };
 }
 
-export function loadEstiramientosState() {
+function stripInlinePhotos(state) {
+  const lightFotos = {};
+  Object.entries(state.fotos || {}).forEach(([id, val]) => {
+    const s = String(val || '').trim();
+    if (s && !s.startsWith('data:image/')) lightFotos[id] = s;
+  });
+  return {
+    favoritos: state.favoritos,
+    tiemposPersonalizados: state.tiemposPersonalizados,
+    fotos: lightFotos,
+    historial: state.historial
+  };
+}
+
+function collectResolvedPhotos(db, legacyFotos = {}) {
+  const merged = {};
+  const sharedMap = db?.appMediaFotos?.estiramientos;
+  const candidateIds = new Set([
+    ...Object.keys(legacyFotos || {}),
+    ...(sharedMap && typeof sharedMap === 'object' ? Object.keys(sharedMap) : [])
+  ]);
+  candidateIds.forEach((id) => {
+    const resolved = resolverFotoApp({
+      database: db,
+      modulo: 'estiramientos',
+      id,
+      slot: 'default',
+      fotoLegada: legacyFotos?.[id] || ''
+    });
+    if (resolved) merged[id] = resolved;
+  });
+  return merged;
+}
+
+export function loadEstiramientosState(storage = globalThis.localStorage) {
   let fromLocal = DEFAULT_STATE;
   try {
-    const raw = globalThis.localStorage?.getItem(ESTIRAMIENTOS_STORAGE_KEY);
+    const raw = storage?.getItem(ESTIRAMIENTOS_STORAGE_KEY);
     if (raw) fromLocal = sanitizeState(JSON.parse(raw));
   } catch {
     fromLocal = { ...DEFAULT_STATE };
   }
 
+  let db = null;
   try {
-    const db = loadDatabase();
-    if (db?.estiramientosData && typeof db.estiramientosData === 'object') {
-      const fromDb = sanitizeState(db.estiramientosData);
-      return {
-        favoritos: fromDb.favoritos.length ? fromDb.favoritos : fromLocal.favoritos,
-        tiemposPersonalizados: { ...fromLocal.tiemposPersonalizados, ...fromDb.tiemposPersonalizados },
-        fotos: { ...fromLocal.fotos, ...fromDb.fotos },
-        historial: fromDb.historial.length ? fromDb.historial : fromLocal.historial
-      };
-    }
+    db = loadDatabase(storage);
   } catch {
-    // Mantiene almacenamiento local dedicado.
+    db = null;
+  }
+
+  if (db && typeof db === 'object') {
+    const fromDb = db.estiramientosData && typeof db.estiramientosData === 'object'
+      ? sanitizeState(db.estiramientosData)
+      : DEFAULT_STATE;
+    const legacyFotos = { ...fromLocal.fotos, ...fromDb.fotos };
+    return {
+      favoritos: fromDb.favoritos.length ? fromDb.favoritos : fromLocal.favoritos,
+      tiemposPersonalizados: { ...fromLocal.tiemposPersonalizados, ...fromDb.tiemposPersonalizados },
+      fotos: collectResolvedPhotos(db, legacyFotos),
+      historial: fromDb.historial.length ? fromDb.historial : fromLocal.historial
+    };
   }
 
   return fromLocal;
 }
 
-export function saveEstiramientosState(nextState, { appendGeneralSession = null } = {}) {
+export function saveEstiramientosState(nextState, { appendGeneralSession = null, storage = globalThis.localStorage } = {}) {
   const clean = sanitizeState(nextState);
+  // Nunca duplicamos fotos base64 pesadas dentro del espejo ligero ni de estiramientosData:
+  // las fotos se persisten una sola vez en appMediaFotos.estiramientos.
+  const light = stripInlinePhotos(clean);
   try {
-    globalThis.localStorage?.setItem(ESTIRAMIENTOS_STORAGE_KEY, JSON.stringify(clean));
+    storage?.setItem(ESTIRAMIENTOS_STORAGE_KEY, JSON.stringify(light));
   } catch {
-    // Ignora si no hay cuota local o navegación privada.
+    // El almacén principal (MiAppGym_Pro_v5) es la fuente de verdad sincronizada.
   }
 
-  try {
-    const db = loadDatabase() ?? {};
-    const nextDb = {
-      ...db,
-      estiramientosData: clean
-    };
-    if (appendGeneralSession) {
-      const existing = Array.isArray(db.sesiones) ? db.sesiones : [];
-      nextDb.sesiones = [appendGeneralSession, ...existing];
-    }
-    saveDatabase(nextDb);
-  } catch {
-    // Mantiene respaldo en MiAppGym_Estiramientos.
+  const db = loadDatabase(storage) ?? {};
+  const nextDb = {
+    ...db,
+    estiramientosData: light
+  };
+  if (appendGeneralSession) {
+    const existing = Array.isArray(db.sesiones) ? db.sesiones : [];
+    nextDb.sesiones = [appendGeneralSession, ...existing];
   }
-  return clean;
+  saveDatabase(nextDb, storage);
+  return {
+    ...light,
+    fotos: collectResolvedPhotos(nextDb, clean.fotos)
+  };
+}
+
+/** Guarda o elimina una foto de estiramiento en la capa compartida appMediaFotos (sincronizada con RTDB). */
+export function saveEstiramientoPhoto(exerciseId, dataUrl, storage = globalThis.localStorage) {
+  const id = String(exerciseId || '').trim();
+  if (!id) throw new Error('Identificador de estiramiento no válido.');
+  if (dataUrl) {
+    guardarFotoApp('estiramientos', id, 'default', dataUrl, storage);
+  } else {
+    quitarFotoApp('estiramientos', id, 'default', storage);
+  }
+
+  // Limpia cualquier copia duplicada antigua en MiAppGym_Estiramientos para ahorrar cuota localStorage.
+  try {
+    const raw = storage?.getItem(ESTIRAMIENTOS_STORAGE_KEY);
+    if (raw) {
+      const parsed = sanitizeState(JSON.parse(raw));
+      if (parsed.fotos[id]) {
+        delete parsed.fotos[id];
+        storage.setItem(ESTIRAMIENTOS_STORAGE_KEY, JSON.stringify(stripInlinePhotos(parsed)));
+      }
+    }
+  } catch {
+    // Limpieza secundaria opcional.
+  }
+
+  return loadEstiramientosState(storage);
 }
 
 export function createEstiramientoGeneralSession({ titulo, duracionSeg, totalEjercicios }, now = new Date()) {
@@ -110,35 +185,27 @@ export function createEstiramientoGeneralSession({ titulo, duracionSeg, totalEje
   };
 }
 
-export function resolveEstiramientoImage(exercise, storedFotos = {}) {
+export function resolveEstiramientoImage(exercise, storedFotos = {}, database = null) {
   if (!exercise) return '';
-  const custom = String(storedFotos?.[exercise.id] || '').trim();
-  if (custom) return custom;
-  return String(exercise.imagen || '').trim();
+  const db = database ?? (() => {
+    try { return loadDatabase(); } catch { return null; }
+  })();
+  return resolverFotoApp({
+    database: db,
+    modulo: 'estiramientos',
+    id: exercise.id,
+    slot: 'default',
+    fotoFija: String(exercise.imagen || '').trim(),
+    fotoLegada: String(storedFotos?.[exercise.id] || '').trim()
+  });
 }
 
-/** Comprime una imagen local para guardarla en el dispositivo sin llenar el almacenamiento. */
-export function compressEstiramientoPhoto(file) {
-  return new Promise((resolve, reject) => {
-    if (!file || !String(file.type || '').startsWith('image/')) {
-      reject(new Error('Selecciona un archivo de imagen válido.'));
-      return;
-    }
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error('No se pudo leer la imagen.'));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error('El archivo no es una imagen válida.'));
-      img.onload = () => {
-        const scale = Math.min(1, 900 / Math.max(img.naturalWidth || img.width || 1, img.naturalHeight || img.height || 1));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.max(1, Math.round((img.naturalWidth || img.width) * scale));
-        canvas.height = Math.max(1, Math.round((img.naturalHeight || img.height) * scale));
-        canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
-        resolve(canvas.toDataURL('image/jpeg', 0.78));
-      };
-      img.src = String(reader.result || '');
-    };
-    reader.readAsDataURL(file);
+/** Comprime una imagen local a WebP ligero (≤ 80 KB) usando el servicio compartido de la app. */
+export async function compressEstiramientoPhoto(file) {
+  const { dataUrl } = await comprimirFotoApp(file, {
+    maxAncho: 600,
+    calidad: 0.72,
+    maxKB: 80
   });
+  return dataUrl;
 }
