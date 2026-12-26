@@ -28,6 +28,7 @@ import { createShiftsFeature } from './shifts/shiftsFeature.js';
 import { createStudyFeature } from './study/studyFeature.js';
 import { createWorkoutFeature } from './workout/workoutFeature.js';
 import { createPillsFeature } from './pillsFeature.js';
+import { createEstiramientosFeature } from '../modules/estiramientos/estiramientosView.js';
 import { createRetosFeature } from '../modules/retos/retosView.js';
 import { createTabataFeature } from './tabata/tabataFeature.js';
 import { createWodsFeature } from './wodsFeature.js';
@@ -151,6 +152,9 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     showExercisesByMuscle(muscle) {
       showScreen('ejercicios');
       catalogFeature.filterByMuscle(muscle);
+    },
+    practiceStretch(stretchId) {
+      estiramientosFeature.practiceExercise(stretchId);
     },
     runAction
   });
@@ -323,6 +327,14 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
   });
   const tabataFeature = createTabataFeature({ runAction });
   const retosFeature = createRetosFeature({ runAction });
+  const estiramientosFeature = createEstiramientosFeature({
+    runAction,
+    getDatabase: loadDatabase,
+    showScreen,
+    openInAnatomy(cardId) {
+      anatomyFeature.openCard(cardId);
+    }
+  });
 
   /** Actualiza el resumen principal con la base local ya leída. */
   function renderDashboardFeature({ database, trainingData }) {
@@ -428,6 +440,11 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     retosFeature.render();
   }
 
+  /** Renderiza el catálogo, rutinas, deportes y favoritos del módulo Estiramientos. */
+  function renderEstiramientosFeature() {
+    estiramientosFeature.render();
+  }
+
   /** Renderiza la tarjeta anatómica desde la misma fotografía local que el resto. */
   function renderAnatomyFeature({ database }) {
     anatomyFeature.render(database);
@@ -469,6 +486,7 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     wods: [renderWodsFeature],
     tabata: [renderTabataFeature],
     retos: [renderRetosFeature],
+    estiramientos: [renderEstiramientosFeature],
     informe: [renderReportFeature]
   };
 
@@ -478,7 +496,8 @@ export function createFeatureRegistry({ dashboardContainer, showScreen, reportEr
     core: [() => coreTrainingFeature.onHide?.(), () => coreFeature.onHide?.()],
     wods: [() => wodsFeature.onHide?.()],
     tabata: [() => tabataFeature.onHide?.()],
-    retos: [() => retosFeature.onHide?.()]
+    retos: [() => retosFeature.onHide?.()],
+    estiramientos: [() => estiramientosFeature.onHide?.()]
   };
 
   let latestContext = null;

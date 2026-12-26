@@ -3,6 +3,8 @@
  */
 import { matchesSearch } from '../../domain/text.js';
 import { ANATOMY_GROUPS, readAnatomyData } from '../../domain/anatomy.js';
+import { buscarEstiramientosPorMusculo } from '../../modules/estiramientos/estiramientosAnatomiaBridge.js';
+import { tipoLabel } from '../../modules/estiramientos/estiramientosCatalogo.js';
 import { createButton, createElement } from '../../ui/dom.js';
 import { confirmAction } from '../../ui/confirmAction.js';
 
@@ -27,6 +29,7 @@ export function createAnatomyFeature({
   selectMentePanel,
   showScreen,
   showExercisesByMuscle,
+  practiceStretch = null,
   runAction
 }) {
   const root = document.getElementById('view-mente');
@@ -62,6 +65,50 @@ export function createAnatomyFeature({
   let currentId = '';
   let flipped = false;
   let returnToWorkout = false;
+
+  // Modal rápida de estiramientos asociados al músculo actual
+  const stretchesDialog = document.createElement('dialog');
+  stretchesDialog.className = 'editor-dialog';
+  stretchesDialog.setAttribute('aria-labelledby', 'anatomy-stretches-title');
+  const stretchesHead = createElement('div', 'flex-between');
+  const stretchesTitle = createElement('h3', '', 'Estiramientos relacionados');
+  stretchesTitle.id = 'anatomy-stretches-title';
+  const stretchesClose = createElement('button', 'btn-ghost-sm', 'Cerrar ✕');
+  stretchesClose.type = 'button';
+  stretchesClose.addEventListener('click', () => stretchesDialog.close());
+  stretchesHead.append(stretchesTitle, stretchesClose);
+  const stretchesList = createElement('div', 'list-stack mt-1');
+  stretchesList.style.maxHeight = '60vh';
+  stretchesList.style.overflowY = 'auto';
+  stretchesDialog.append(stretchesHead, stretchesList);
+  root.append(stretchesDialog);
+
+  function openStretchesForCard(card) {
+    const matches = buscarEstiramientosPorMusculo(card.nombre);
+    if (!matches.length) return;
+    stretchesTitle.textContent = `🤸 Estiramientos · ${card.nombre}`;
+    stretchesList.replaceChildren();
+    matches.forEach((stretch) => {
+      const row = createElement('div', 'item-row');
+      const info = createElement('div', '');
+      info.append(
+        createElement('strong', '', stretch.nombre),
+        createElement('div', 'muted', `${tipoLabel(stretch.tipo)} · ${stretch.duracionBaseSeg} s${stretch.bilateral ? ' · Bilateral' : ''}`)
+      );
+      row.append(info);
+      if (typeof practiceStretch === 'function') {
+        const playBtn = createElement('button', 'btn-pill', '▶ Practicar');
+        playBtn.type = 'button';
+        playBtn.addEventListener('click', () => {
+          stretchesDialog.close();
+          runAction(() => practiceStretch(stretch.id));
+        });
+        row.append(playBtn);
+      }
+      stretchesList.append(row);
+    });
+    stretchesDialog.showModal();
+  }
 
   /** Devuelve tarjetas que coinciden con la región, el músculo y el texto buscado. */
   function getVisibleCards() {
@@ -193,6 +240,18 @@ export function createAnatomyFeature({
       )
     );
     article.append(studyActions);
+
+    const relatedStretches = buscarEstiramientosPorMusculo(card.nombre);
+    if (relatedStretches.length) {
+      const stretchBtn = createAnatomyButton(
+        `🤸 Estiramientos (${relatedStretches.length})`,
+        'show-stretches',
+        'btn-outline-full mt-1',
+        { 'data-card-id': card.id }
+      );
+      article.append(stretchBtn);
+    }
+
     if (flipped) {
       const actions = createElement('div', 'anatomy-card-actions');
       if (card.grupoApp && !returnToWorkout) {
@@ -362,6 +421,21 @@ export function createAnatomyFeature({
     selectMentePanel('anatomy');
   }
 
+  /** Abre directamente una tarjeta concreta de Anatomía por su identificador. */
+  function openCard(cardId) {
+    database = getDatabase();
+    relatedGroup = '';
+    returnToWorkout = false;
+    selectedRegion = 'Todas';
+    selectedStatus = 'Todos';
+    searchInput.value = '';
+    currentId = String(cardId || '');
+    flipped = true;
+    render();
+    showScreen('mente');
+    selectMentePanel('anatomy');
+  }
+
   /** Gestiona las acciones de filtros, tarjetas, navegación y enlaces cruzados. */
   function handleClick(event) {
     if (!(event.target instanceof Element)) return;
@@ -408,6 +482,10 @@ export function createAnatomyFeature({
         showScreen('entreno-vivo');
       }
       if (action === 'show-exercises') showExercisesByMuscle(button.dataset.muscleGroup);
+      if (action === 'show-stretches') {
+        const card = cards.find((item) => item.id === button.dataset.cardId);
+        if (card) openStretchesForCard(card);
+      }
     });
   }
 
@@ -430,6 +508,7 @@ export function createAnatomyFeature({
       database = nextDatabase;
       render();
     },
-    showForMuscle: openForMuscle
+    showForMuscle: openForMuscle,
+    openCard
   };
 }

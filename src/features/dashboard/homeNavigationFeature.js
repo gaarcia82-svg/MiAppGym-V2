@@ -21,6 +21,7 @@ const categories = [
   {
     id: 'health', title: 'Salud, fascia y movimiento', kicker: 'CUIDA · RECUPERA',
     cards: [
+      ['🤸', 'Movilidad · PNF', 'Estiramientos', 'Estáticos, dinámicos, PNF y deportes', 'estiramientos', 'sky'],
       ['🌀', 'Descarga', 'Fascia', 'Prácticas y seguimiento de fascia', 'mente', 'indigo', 'fascia'],
       ['🌬️', 'Control', 'Hipopresivos', 'Postura, respiración y control del core', 'mente', 'blue-deep', 'hypopressive'],
       ['🧘', 'Movimiento', 'Yoga', 'Posturas y práctica guiada', 'mente', 'emerald', 'yoga']
