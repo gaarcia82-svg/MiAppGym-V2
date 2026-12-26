@@ -23,8 +23,12 @@ import { ESTIRAMIENTOS_DEPORTES } from './estiramientosDeportes.js';
 import {
   compressEstiramientoPhoto,
   createEstiramientoGeneralSession,
+  deleteCustomEstiramiento,
+  findEstiramientoById,
+  getAllEstiramientos,
   loadEstiramientosState,
   resolveEstiramientoImage,
+  saveCustomEstiramiento,
   saveEstiramientoPhoto,
   saveEstiramientosState
 } from './estiramientosStorage.js';
@@ -37,6 +41,7 @@ import {
 } from '../../services/appMediaAndSync.js';
 import { normalizeText } from '../../domain/text.js';
 import { createElement } from '../../ui/dom.js';
+import { confirmAction } from '../../ui/confirmAction.js';
 import { getActiveScreen, onScreenChange } from '../../ui/navigation.js';
 import { showToast } from '../../ui/toast.js';
 
@@ -44,7 +49,8 @@ const TABS = [
   { id: 'ejercicios', label: 'Ejercicios' },
   { id: 'rutinas', label: 'Rutinas' },
   { id: 'deportes', label: 'Deportes' },
-  { id: 'favoritos', label: 'Favoritos / Fotos' }
+  { id: 'favoritos', label: 'Favoritos / Fotos' },
+  { id: 'crear', label: '➕ Añadir' }
 ];
 
 export function createEstiramientosFeature({
@@ -75,6 +81,24 @@ export function createEstiramientosFeature({
   let sportPhase = 'antes';
   let sportDraftItems = [];
   let onlyMissingPhotos = false;
+  let customDraft = createEmptyDraft();
+
+  function createEmptyDraft(ex = null) {
+    return {
+      id: ex?.id || '',
+      nombre: ex?.nombre || '',
+      musculo: ex?.musculo || 'pecho_hombros',
+      tipo: ex?.tipo || 'estatico',
+      duracionBaseSeg: ex?.duracionBaseSeg ?? 30,
+      bilateral: Boolean(ex?.bilateral),
+      bloques: Array.isArray(ex?.bloques) ? [...ex.bloques] : [],
+      musculosAnatomia: Array.isArray(ex?.musculosAnatomia) ? ex.musculosAnatomia.join(', ') : '',
+      resena: ex?.resena || '',
+      libro: ex?.fuente?.libro || 'Personal',
+      pagina: ex?.fuente?.pagina || 'Propio',
+      photoDataUrl: ex ? resolveEstiramientoImage(ex, state.fotos) : ''
+    };
+  }
 
   // Estructura de cabecera y contenido
   root.replaceChildren();
@@ -254,6 +278,7 @@ export function createEstiramientosFeature({
   const player = createEstiramientosPlayer({
     root,
     runAction,
+    getCatalog: () => getAllEstiramientos(state),
     getFotos: () => state.fotos,
     onSavePhoto: savePhoto,
     onComplete(summary) {
@@ -544,6 +569,7 @@ export function createEstiramientosFeature({
       createElement('span', 'es-badge', `${getExerciseDuration(ex)} s`)
     );
     if (ex.bilateral) badges.append(createElement('span', 'es-badge es-badge-accent', 'Bilateral'));
+    if (ex.esPersonalizado) badges.append(createElement('span', 'es-badge es-badge-custom', 'Propio'));
 
     const resena = createElement('p', 'es-resena', ex.resena);
     const anatChips = buildAnatomyChips(ex);
@@ -647,7 +673,8 @@ export function createEstiramientosFeature({
 
   function renderExerciseList(listWrap) {
     const q = normalizeText(searchQuery);
-    const filtered = ESTIRAMIENTOS_CATALOGO.filter((ex) => {
+    const allCatalog = getAllEstiramientos(state);
+    const filtered = allCatalog.filter((ex) => {
       if (selectedTipo !== 'todos' && ex.tipo !== selectedTipo) return false;
       if (selectedBloque && !(ex.bloques || []).includes(selectedBloque)) return false;
       if (selectedMusculo !== 'Todos') {
@@ -808,7 +835,7 @@ export function createEstiramientosFeature({
 
     // Bloque 1: Favoritos
     const favExercises = state.favoritos
-      .map((id) => getEstiramientoById(id))
+      .map((id) => findEstiramientoById(id, state))
       .filter(Boolean);
 
     const favCard = createElement('section', 'es-card');
@@ -833,12 +860,13 @@ export function createEstiramientosFeature({
     favExercises.forEach((ex) => content.append(buildExerciseCard(ex, { showQuickUpload: true })));
 
     // Bloque 2: Fotos pendientes (Libro · Pág.)
-    const withoutPhoto = ESTIRAMIENTOS_CATALOGO.filter((ex) => !resolveEstiramientoImage(ex, state.fotos));
+    const allItems = getAllEstiramientos(state);
+    const withoutPhoto = allItems.filter((ex) => !resolveEstiramientoImage(ex, state.fotos));
     const photosCard = createElement('section', 'es-card');
     const photosHead = createElement('div', 'flex-between');
     photosHead.append(
       createElement('h3', 'es-ex-title', `📷 Fotos del catálogo`),
-      createElement('span', 'es-badge', `${withoutPhoto.length} de ${ESTIRAMIENTOS_CATALOGO.length} sin foto`)
+      createElement('span', 'es-badge', `${withoutPhoto.length} de ${allItems.length} sin foto`)
     );
     const toggleBtn = createElement(
       'button',
@@ -862,6 +890,289 @@ export function createEstiramientosFeature({
     }
   }
 
+  function renderCrearTab() {
+    content.replaceChildren();
+    const editing = Boolean(customDraft.id);
+
+    const formCard = createElement('section', 'es-card');
+    const titleHead = createElement('div', 'flex-between');
+    titleHead.append(
+      createElement('h3', 'es-ex-title', editing ? '✎ Editar estiramiento propio' : '➕ Añadir estiramiento manual'),
+      createElement('span', 'es-badge', 'Sincronizado en la nube')
+    );
+
+    const form = document.createElement('form');
+    form.className = 'es-form-stack mt-1';
+
+    // Zona de foto con Pegar (Win+Shift+S / internet) + subir archivo + Ctrl+V
+    const preview = createElement('div', 'es-hero-media');
+    preview.style.minHeight = '140px';
+    preview.style.cursor = 'pointer';
+    preview.title = 'Clic para pegar imagen copiada (Win+Shift+S o internet), o pulsa Ctrl + V';
+
+    const renderPreview = () => {
+      preview.replaceChildren();
+      if (customDraft.photoDataUrl) {
+        const img = document.createElement('img');
+        img.src = customDraft.photoDataUrl;
+        img.alt = customDraft.nombre || 'Vista previa';
+        preview.append(img);
+      } else {
+        preview.append(
+          createElement('span', 'es-camera-icon', '📷'),
+          createElement('strong', '', 'Añade o pega una foto (opcional)'),
+          createElement('small', 'muted', 'Clic aquí o 📋 Pegar para usar tu recorte (Win+Shift+S)')
+        );
+      }
+    };
+    renderPreview();
+
+    const applyDraftPhoto = (dataUrl) => {
+      customDraft.photoDataUrl = dataUrl;
+      renderPreview();
+      removePhotoBtn.hidden = !dataUrl;
+      showToast('✓ Foto lista para guardar');
+    };
+
+    conectarPegadoEnElemento(preview, applyDraftPhoto, { runAction });
+
+    const pasteIntoDraft = () => {
+      void runAction(async () => {
+        const payload = await leerFotoDelPortapapeles();
+        if (payload?.needsManualPaste) {
+          preview.focus?.();
+          showToast('Pulsa ahora Ctrl + V para pegar la imagen copiada');
+          return;
+        }
+        const dataUrl = await prepararFotoPegada(payload);
+        applyDraftPhoto(dataUrl);
+      });
+    };
+    preview.addEventListener('click', pasteIntoDraft);
+
+    const photoRow = createElement('div', 'es-actions-row');
+    const fileLabel = createElement('label', 'es-btn-soft', '📷 Elegir archivo');
+    const fileInput = document.createElement('input');
+    fileInput.type = 'file';
+    fileInput.accept = 'image/*';
+    fileInput.hidden = true;
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files?.[0];
+      fileInput.value = '';
+      if (!file) return;
+      void runAction(async () => {
+        const dataUrl = await compressEstiramientoPhoto(file);
+        applyDraftPhoto(dataUrl);
+      });
+    });
+    fileLabel.append(fileInput);
+
+    const pasteBtn = createElement('button', 'es-btn-soft', '📋 Pegar foto');
+    pasteBtn.type = 'button';
+    pasteBtn.addEventListener('click', pasteIntoDraft);
+
+    const removePhotoBtn = createElement('button', 'es-btn-soft', '🗑️ Quitar foto');
+    removePhotoBtn.type = 'button';
+    removePhotoBtn.hidden = !customDraft.photoDataUrl;
+    removePhotoBtn.addEventListener('click', () => {
+      customDraft.photoDataUrl = '';
+      renderPreview();
+      removePhotoBtn.hidden = true;
+    });
+    photoRow.append(fileLabel, pasteBtn, removePhotoBtn);
+
+    // Campos de texto
+    const nameField = createElement('label', 'es-field', 'Nombre del estiramiento *');
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'es-input';
+    nameInput.required = true;
+    nameInput.maxLength = 120;
+    nameInput.placeholder = 'Ej. Estiramiento de muñecas en mesa';
+    nameInput.value = customDraft.nombre;
+    nameInput.addEventListener('input', () => { customDraft.nombre = nameInput.value; });
+    nameField.append(nameInput);
+
+    const grid1 = createElement('div', 'es-form-grid');
+
+    const muscleField = createElement('label', 'es-field', 'Zona muscular');
+    const muscleSelect = document.createElement('select');
+    muscleSelect.className = 'es-select';
+    ESTIRAMIENTOS_MUSCULOS.forEach((m) => muscleSelect.append(new Option(m.label, m.id)));
+    muscleSelect.value = customDraft.musculo;
+    muscleSelect.addEventListener('change', () => { customDraft.musculo = muscleSelect.value; });
+    muscleField.append(muscleSelect);
+
+    const typeField = createElement('label', 'es-field', 'Tipo');
+    const typeSelect = document.createElement('select');
+    typeSelect.className = 'es-select';
+    [
+      ['estatico', 'Estático'],
+      ['dinamico', 'Dinámico'],
+      ['pnf', 'PNF (Activar-Soltar)']
+    ].forEach(([val, lbl]) => typeSelect.append(new Option(lbl, val)));
+    typeSelect.value = customDraft.tipo;
+    typeSelect.addEventListener('change', () => { customDraft.tipo = typeSelect.value; });
+    typeField.append(typeSelect);
+
+    const durField = createElement('label', 'es-field', 'Duración base (segundos)');
+    const durInput = document.createElement('input');
+    durInput.type = 'number';
+    durInput.className = 'es-input';
+    durInput.min = '5';
+    durInput.max = '300';
+    durInput.step = '5';
+    durInput.value = String(customDraft.duracionBaseSeg);
+    durInput.addEventListener('input', () => { customDraft.duracionBaseSeg = Number(durInput.value) || 30; });
+    durField.append(durInput);
+
+    grid1.append(muscleField, typeField, durField);
+
+    // Checkboxes bilateral + bloques rápidos
+    const checkGroup = createElement('div', 'es-check-group');
+    const biLabel = document.createElement('label');
+    const biCb = document.createElement('input');
+    biCb.type = 'checkbox';
+    biCb.checked = customDraft.bilateral;
+    biCb.addEventListener('change', () => { customDraft.bilateral = biCb.checked; });
+    biLabel.append(biCb, document.createTextNode('Bilateral (Izq. y Der.)'));
+    checkGroup.append(biLabel);
+
+    ESTIRAMIENTOS_BLOQUES.forEach((b) => {
+      const bLabel = document.createElement('label');
+      const bCb = document.createElement('input');
+      bCb.type = 'checkbox';
+      bCb.checked = customDraft.bloques.includes(b.id);
+      bCb.addEventListener('change', () => {
+        if (bCb.checked) customDraft.bloques = [...new Set([...customDraft.bloques, b.id])];
+        else customDraft.bloques = customDraft.bloques.filter((item) => item !== b.id);
+      });
+      bLabel.append(bCb, document.createTextNode(b.label));
+      checkGroup.append(bLabel);
+    });
+
+    const anatField = createElement('label', 'es-field', 'Músculos para Anatomía (opcional, separados por coma)');
+    const anatInput = document.createElement('input');
+    anatInput.type = 'text';
+    anatInput.className = 'es-input';
+    anatInput.maxLength = 160;
+    anatInput.placeholder = 'Ej. Pectoral mayor, Deltoides (enlaza con tus tarjetas de Anatomía)';
+    anatInput.value = customDraft.musculosAnatomia;
+    anatInput.addEventListener('input', () => { customDraft.musculosAnatomia = anatInput.value; });
+    anatField.append(anatInput);
+
+    const resenaField = createElement('label', 'es-field', 'Cómo hacerlo (explicación breve)');
+    const resenaArea = document.createElement('textarea');
+    resenaArea.className = 'es-textarea';
+    resenaArea.maxLength = 1200;
+    resenaArea.placeholder = 'Cómo colocarse, qué notar y qué evitar...';
+    resenaArea.value = customDraft.resena;
+    resenaArea.addEventListener('input', () => { customDraft.resena = resenaArea.value; });
+    resenaField.append(resenaArea);
+
+    const sourceGrid = createElement('div', 'es-form-grid');
+    const libroField = createElement('label', 'es-field', 'Fuente / Libro (opcional)');
+    const libroInput = document.createElement('input');
+    libroInput.type = 'text';
+    libroInput.className = 'es-input';
+    libroInput.maxLength = 80;
+    libroInput.value = customDraft.libro;
+    libroInput.addEventListener('input', () => { customDraft.libro = libroInput.value; });
+    libroField.append(libroInput);
+
+    const pagField = createElement('label', 'es-field', 'Página / Referencia (opcional)');
+    const pagInput = document.createElement('input');
+    pagInput.type = 'text';
+    pagInput.className = 'es-input';
+    pagInput.maxLength = 40;
+    pagInput.value = customDraft.pagina;
+    pagInput.addEventListener('input', () => { customDraft.pagina = pagInput.value; });
+    pagField.append(pagInput);
+    sourceGrid.append(libroField, pagField);
+
+    const submitRow = createElement('div', 'es-actions-row');
+    const saveBtn = createElement('button', 'es-btn-primary', editing ? '💾 Actualizar estiramiento' : '💾 Guardar estiramiento');
+    saveBtn.type = 'submit';
+    saveBtn.style.flex = '1';
+    const resetBtn = createElement('button', 'es-btn-soft', editing ? 'Cancelar edición' : 'Limpiar');
+    resetBtn.type = 'button';
+    resetBtn.addEventListener('click', () => {
+      customDraft = createEmptyDraft();
+      renderCrearTab();
+    });
+    submitRow.append(saveBtn, resetBtn);
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      runAction(() => {
+        const result = saveCustomEstiramiento(
+          {
+            id: customDraft.id || undefined,
+            nombre: customDraft.nombre,
+            musculo: customDraft.musculo,
+            tipo: customDraft.tipo,
+            duracionBaseSeg: customDraft.duracionBaseSeg,
+            bilateral: customDraft.bilateral,
+            bloques: customDraft.bloques,
+            musculosAnatomia: customDraft.musculosAnatomia,
+            resena: customDraft.resena,
+            fuente: { libro: customDraft.libro, pagina: customDraft.pagina }
+          },
+          { photoDataUrl: customDraft.photoDataUrl }
+        );
+        state = result.state;
+        customDraft = createEmptyDraft();
+        showToast(editing ? '✓ Estiramiento actualizado' : `✓ "${result.entry.nombre}" añadido a Estiramientos`);
+        renderCrearTab();
+      });
+    });
+
+    form.append(preview, photoRow, nameField, grid1, checkGroup, anatField, resenaField, sourceGrid, submitRow);
+    formCard.append(titleHead, form);
+    content.append(formCard);
+
+    // Listado de estiramientos propios añadidos
+    const customList = state.personalizados || [];
+    const listHeader = createElement('section', 'es-card');
+    listHeader.append(
+      createElement('h3', 'es-ex-title', `✨ Mis estiramientos añadidos (${customList.length})`),
+      createElement(
+        'p',
+        'es-resena',
+        customList.length
+          ? 'También aparecen automáticamente en la pestaña Ejercicios, en Favoritos y en las tarjetas de Anatomía.'
+          : 'Todavía no has creado ningún estiramiento manual. Rellena el formulario de arriba para añadir el primero.'
+      )
+    );
+    content.append(listHeader);
+
+    customList.forEach((ex) => {
+      const card = buildExerciseCard(ex);
+      const customActions = createElement('div', 'es-actions-row mt-1');
+      const editBtn = createElement('button', 'es-btn-soft', '✎ Editar');
+      editBtn.type = 'button';
+      editBtn.addEventListener('click', () => {
+        customDraft = createEmptyDraft(ex);
+        renderCrearTab();
+        content.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      });
+      const delBtn = createElement('button', 'es-btn-soft', '🗑️ Eliminar');
+      delBtn.type = 'button';
+      delBtn.style.color = '#dc2626';
+      delBtn.addEventListener('click', () => {
+        confirmAction(`¿Eliminar tu estiramiento "${ex.nombre}"?`, () => {
+          state = deleteCustomEstiramiento(ex.id);
+          if (customDraft.id === ex.id) customDraft = createEmptyDraft();
+          showToast('Estiramiento eliminado');
+          renderCrearTab();
+        }, runAction);
+      });
+      customActions.append(editBtn, delBtn);
+      card.lastElementChild?.append(customActions);
+      content.append(card);
+    });
+  }
+
   function renderActiveTab() {
     TABS.forEach((tab) => {
       const active = tab.id === activeTab;
@@ -871,6 +1182,7 @@ export function createEstiramientosFeature({
     if (activeTab === 'ejercicios') renderEjerciciosTab();
     else if (activeTab === 'rutinas') renderRutinasTab();
     else if (activeTab === 'deportes') renderDeportesTab();
+    else if (activeTab === 'crear') renderCrearTab();
     else renderFavoritosTab();
   }
 
@@ -893,7 +1205,7 @@ export function createEstiramientosFeature({
   renderActiveTab();
 
   function practiceExercise(exerciseId) {
-    const ex = getEstiramientoById(exerciseId);
+    const ex = findEstiramientoById(exerciseId, state);
     if (!ex) throw new Error('No se encontró el estiramiento seleccionado.');
     if (typeof showScreen === 'function') showScreen('estiramientos');
     syncTopbarVisibility('estiramientos');

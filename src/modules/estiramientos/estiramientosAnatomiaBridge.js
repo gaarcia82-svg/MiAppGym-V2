@@ -6,6 +6,7 @@ import { ANATOMY_CARDS, readAnatomyData } from '../../domain/anatomy.js';
 import { normalizeText } from '../../domain/text.js';
 import { resolverFotoApp } from '../../services/appMediaAndSync.js';
 import { ESTIRAMIENTOS_CATALOGO } from './estiramientosCatalogo.js';
+import { getAllEstiramientos, loadEstiramientosState } from './estiramientosStorage.js';
 
 /**
  * Grupos de equivalencias anatómicas en español (sin tildes ni mayúsculas).
@@ -148,12 +149,15 @@ export function buscarTarjetaMusculo(nombreMusculo, database = null) {
 /**
  * Devuelve todos los estiramientos del catálogo asociados a un músculo de Anatomía.
  */
-export function buscarEstiramientosPorMusculo(nombreMusculo, catalog = ESTIRAMIENTOS_CATALOGO) {
+export function buscarEstiramientosPorMusculo(nombreMusculo, catalog = null) {
   const queryKeys = expandKeys(nombreMusculo);
   if (!queryKeys.length) return [];
   const querySet = new Set(queryKeys);
+  const sourceCatalog = Array.isArray(catalog)
+    ? catalog
+    : getAllEstiramientos(loadEstiramientosState());
 
-  return catalog.filter((ex) => {
+  return sourceCatalog.filter((ex) => {
     const rawNames = [
       ...(Array.isArray(ex.musculosAnatomia) ? ex.musculosAnatomia : []),
       ...String(ex.tecnico || '').split(/[,;]+/).map((s) => s.trim()).filter(Boolean)

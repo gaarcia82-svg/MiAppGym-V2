@@ -1,8 +1,9 @@
 /**
  * Persistencia encapsulada del módulo Estiramientos:
- * guarda favoritos, historial y tiempos personalizados en `MiAppGym_Estiramientos` + `estiramientosData`,
- * y delega las fotos comprimidas (WebP ≤ 80 KB) a la capa compartida `appMediaAndSync.js`
- * para no duplicarlas en localStorage ni perderlas al sincronizar con Firebase RTDB.
+ * guarda favoritos, historial, tiempos personalizados y estiramientos propios en
+ * `MiAppGym_Estiramientos` + `estiramientosData`, y delega las fotos comprimidas
+ * (WebP ≤ 80 KB) a la capa compartida `appMediaAndSync.js` para no duplicarlas
+ * en localStorage ni perderlas al sincronizar con Firebase RTDB.
  */
 import { toLocalISODate } from '../../domain/date.js';
 import { loadDatabase, saveDatabase } from '../../services/localDatabase.js';
@@ -12,15 +13,84 @@ import {
   quitarFotoApp,
   resolverFotoApp
 } from '../../services/appMediaAndSync.js';
+import {
+  ESTIRAMIENTOS_BLOQUES,
+  ESTIRAMIENTOS_CATALOGO,
+  ESTIRAMIENTOS_MUSCULOS
+} from './estiramientosCatalogo.js';
 
 export const ESTIRAMIENTOS_STORAGE_KEY = 'MiAppGym_Estiramientos';
+
+const VALID_MUSCLE_IDS = new Set(ESTIRAMIENTOS_MUSCULOS.map((m) => m.id));
+const VALID_BLOCK_IDS = new Set(ESTIRAMIENTOS_BLOQUES.map((b) => b.id));
+const VALID_TYPES = new Set(['estatico', 'dinamico', 'pnf']);
 
 const DEFAULT_STATE = {
   favoritos: [],
   tiemposPersonalizados: {},
   fotos: {},
-  historial: []
+  historial: [],
+  personalizados: []
 };
+
+export function normalizeCustomEstiramiento(raw = {}, fallbackId = '') {
+  const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+  const nombre = String(src.nombre || '').trim().slice(0, 120);
+  if (!nombre) throw new Error('Escribe un nombre para el estiramiento.');
+
+  const id = String(src.id || fallbackId || `est-custom-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`).trim();
+  const musculo = VALID_MUSCLE_IDS.has(src.musculo) ? src.musculo : 'pecho_hombros';
+  const tipo = VALID_TYPES.has(src.tipo) ? src.tipo : 'estatico';
+  const bilateral = Boolean(src.bilateral);
+  const duracionBaseSeg = Math.max(5, Math.min(300, Math.round(Number(src.duracionBaseSeg) || 30)));
+  const resena = String(src.resena || '').trim().slice(0, 1200)
+    || 'Adopta la postura de forma controlada, mantén respiración fluida y evita dolor agudo.';
+  const bloques = Array.isArray(src.bloques)
+    ? [...new Set(src.bloques.filter((b) => VALID_BLOCK_IDS.has(b)))]
+    : [];
+  const rawAnat = Array.isArray(src.musculosAnatomia)
+    ? src.musculosAnatomia
+    : String(src.musculosAnatomia || '').split(/[,;]+/);
+  const musculosAnatomia = [...new Set(rawAnat.map((s) => String(s || '').trim()).filter(Boolean))].slice(0, 10);
+  const tecnico = String(src.tecnico || '').trim().slice(0, 160) || musculosAnatomia.join(', ');
+  const libro = String(src.fuente?.libro ?? src.libro ?? '').trim().slice(0, 80) || 'Personal';
+  const pagina = String(src.fuente?.pagina ?? src.pagina ?? '').trim().slice(0, 40) || 'Propio';
+
+  return {
+    id,
+    nombre,
+    tecnico,
+    musculo,
+    secundarios: [],
+    bloques,
+    tipo,
+    bilateral,
+    duracionBaseSeg,
+    resena,
+    imagen: '',
+    fuente: { libro, pagina },
+    musculosAnatomia,
+    esPersonalizado: true
+  };
+}
+
+function sanitizeCustomList(list) {
+  if (!Array.isArray(list)) return [];
+  const seen = new Set();
+  const out = [];
+  list.forEach((entry) => {
+    try {
+      const clean = normalizeCustomEstiramiento(entry);
+      if (!seen.has(clean.id)) {
+        seen.add(clean.id);
+        out.push(clean);
+      }
+    } catch {
+      // Ignora entradas corruptas sin romper la carga.
+    }
+  });
+  return out;
+}
 
 function sanitizeState(raw = {}) {
   const src = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
@@ -42,7 +112,8 @@ function sanitizeState(raw = {}) {
     });
   }
   const historial = Array.isArray(src.historial) ? src.historial.slice(0, 200) : [];
-  return { favoritos, tiemposPersonalizados, fotos, historial };
+  const personalizados = sanitizeCustomList(src.personalizados);
+  return { favoritos, tiemposPersonalizados, fotos, historial, personalizados };
 }
 
 function stripInlinePhotos(state) {
@@ -55,7 +126,8 @@ function stripInlinePhotos(state) {
     favoritos: state.favoritos,
     tiemposPersonalizados: state.tiemposPersonalizados,
     fotos: lightFotos,
-    historial: state.historial
+    historial: state.historial,
+    personalizados: state.personalizados || []
   };
 }
 
@@ -79,6 +151,15 @@ function collectResolvedPhotos(db, legacyFotos = {}) {
   return merged;
 }
 
+export function getAllEstiramientos(state = null) {
+  const custom = Array.isArray(state?.personalizados) ? state.personalizados : [];
+  return [...custom, ...ESTIRAMIENTOS_CATALOGO];
+}
+
+export function findEstiramientoById(id, state = null) {
+  return getAllEstiramientos(state).find((item) => item.id === id) || null;
+}
+
 export function loadEstiramientosState(storage = globalThis.localStorage) {
   let fromLocal = DEFAULT_STATE;
   try {
@@ -100,11 +181,16 @@ export function loadEstiramientosState(storage = globalThis.localStorage) {
       ? sanitizeState(db.estiramientosData)
       : DEFAULT_STATE;
     const legacyFotos = { ...fromLocal.fotos, ...fromDb.fotos };
+    const mergedCustom = sanitizeCustomList([
+      ...fromDb.personalizados,
+      ...fromLocal.personalizados
+    ]);
     return {
       favoritos: fromDb.favoritos.length ? fromDb.favoritos : fromLocal.favoritos,
       tiemposPersonalizados: { ...fromLocal.tiemposPersonalizados, ...fromDb.tiemposPersonalizados },
       fotos: collectResolvedPhotos(db, legacyFotos),
-      historial: fromDb.historial.length ? fromDb.historial : fromLocal.historial
+      historial: fromDb.historial.length ? fromDb.historial : fromLocal.historial,
+      personalizados: mergedCustom
     };
   }
 
@@ -136,6 +222,47 @@ export function saveEstiramientosState(nextState, { appendGeneralSession = null,
     ...light,
     fotos: collectResolvedPhotos(nextDb, clean.fotos)
   };
+}
+
+/** Guarda o edita un estiramiento manual propio (y su foto opcional) sincronizado con RTDB. */
+export function saveCustomEstiramiento(input, { photoDataUrl = undefined, storage = globalThis.localStorage } = {}) {
+  const current = loadEstiramientosState(storage);
+  const existingId = String(input?.id || '').trim();
+  const entry = normalizeCustomEstiramiento(input, existingId);
+  const list = [...(current.personalizados || [])];
+  const idx = list.findIndex((item) => item.id === entry.id);
+  if (idx >= 0) list[idx] = entry;
+  else list.unshift(entry);
+
+  let nextState = saveEstiramientosState({ ...current, personalizados: list }, { storage });
+  if (photoDataUrl !== undefined) {
+    nextState = saveEstiramientoPhoto(entry.id, photoDataUrl, storage);
+  }
+  return { entry, state: nextState };
+}
+
+/** Elimina un estiramiento propio (nunca los 68 del catálogo base) y limpia su foto. */
+export function deleteCustomEstiramiento(exerciseId, storage = globalThis.localStorage) {
+  const id = String(exerciseId || '').trim();
+  if (!id.startsWith('est-custom-')) {
+    throw new Error('Solo se pueden eliminar estiramientos creados manualmente.');
+  }
+  const current = loadEstiramientosState(storage);
+  const personalizados = (current.personalizados || []).filter((item) => item.id !== id);
+  const favoritos = (current.favoritos || []).filter((favId) => favId !== id);
+  const tiemposPersonalizados = { ...(current.tiemposPersonalizados || {}) };
+  delete tiemposPersonalizados[id];
+
+  saveEstiramientosState(
+    { ...current, personalizados, favoritos, tiemposPersonalizados },
+    { storage }
+  );
+  try {
+    quitarFotoApp('estiramientos', id, 'default', storage);
+  } catch {
+    // Si no tenía foto, seguimos.
+  }
+  return loadEstiramientosState(storage);
 }
 
 /** Guarda o elimina una foto de estiramiento en la capa compartida appMediaFotos (sincronizada con RTDB). */

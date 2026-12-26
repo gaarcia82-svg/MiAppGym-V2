@@ -30,8 +30,11 @@ import {
 } from '../src/modules/estiramientos/estiramientosAnatomiaBridge.js';
 import {
   ESTIRAMIENTOS_STORAGE_KEY,
+  deleteCustomEstiramiento,
+  getAllEstiramientos,
   loadEstiramientosState,
   resolveEstiramientoImage,
+  saveCustomEstiramiento,
   saveEstiramientoPhoto
 } from '../src/modules/estiramientos/estiramientosStorage.js';
 import { DATABASE_CHANGED_EVENT, DATABASE_KEY, loadDatabase } from '../src/services/localDatabase.js';
@@ -276,5 +279,79 @@ test('saveEstiramientoPhoto guarda en appMediaFotos sin duplicar en localStorage
   } finally {
     if (originalWindow === undefined) delete globalThis.window;
     else globalThis.window = originalWindow;
+  }
+});
+
+test('crear, editar, reproducir, enlazar con Anatomía y eliminar un estiramiento manual propio', () => {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const store = new Map([
+    [DATABASE_KEY, JSON.stringify({ sesiones: [{ id: 's1' }] })]
+  ]);
+  const storage = {
+    getItem: (k) => (store.has(k) ? store.get(k) : null),
+    setItem: (k, v) => { store.set(k, String(v)); },
+    removeItem: (k) => { store.delete(k); }
+  };
+  globalThis.localStorage = storage;
+  globalThis.window = {
+    localStorage: storage,
+    dispatchEvent() {}
+  };
+
+  try {
+    const webp = 'data:image/webp;base64,PROPIO_1';
+    const { entry, state: savedState } = saveCustomEstiramiento(
+      {
+        nombre: 'Estiramiento de pectoral en barra',
+        musculo: 'pecho_hombros',
+        tipo: 'pnf',
+        bilateral: true,
+        duracionBaseSeg: 30,
+        bloques: ['abrir_pecho'],
+        musculosAnatomia: 'Pectoral mayor, Deltoides',
+        resena: 'Agarra la barra y gira suavemente el tronco.',
+        fuente: { libro: 'Mi cuaderno', pagina: 'Pág. 4' }
+      },
+      { photoDataUrl: webp, storage }
+    );
+
+    assert.ok(entry.id.startsWith('est-custom-'));
+    assert.equal(entry.esPersonalizado, true);
+    assert.equal(savedState.personalizados.length, 1);
+    assert.equal(savedState.fotos[entry.id], webp);
+
+    // Persiste al recargar, aparece en catálogo completo y es reproducible (7 pasos: PNF bilateral)
+    const reloaded = loadEstiramientosState(storage);
+    const fullCatalog = getAllEstiramientos(reloaded);
+    assert.equal(fullCatalog.length, 69);
+    const queue = buildEstiramientosQueue([{ id: entry.id, duracionSeg: 30 }], fullCatalog);
+    assert.equal(queue.length, 7);
+
+    // Enlaza automáticamente con Anatomía
+    const matchesPectoral = buscarEstiramientosPorMusculo('Pectoral mayor');
+    assert.ok(matchesPectoral.some((item) => item.id === entry.id));
+
+    // Editar conserva mismo ID sin duplicar
+    const { state: editedState } = saveCustomEstiramiento(
+      { ...entry, nombre: 'Estiramiento pectoral editado' },
+      { storage }
+    );
+    assert.equal(editedState.personalizados.length, 1);
+    assert.equal(editedState.personalizados[0].nombre, 'Estiramiento pectoral editado');
+
+    // No permite borrar estiramientos del catálogo base
+    assert.throws(() => deleteCustomEstiramiento('cuello_inclinacion_lateral', storage));
+
+    // Borrar el propio limpia ejercicio y foto sin tocar sesiones
+    const afterDel = deleteCustomEstiramiento(entry.id, storage);
+    assert.equal(afterDel.personalizados.length, 0);
+    assert.equal(afterDel.fotos[entry.id], undefined);
+    assert.equal(loadDatabase(storage).sesiones.length, 1);
+  } finally {
+    if (originalWindow === undefined) delete globalThis.window;
+    else globalThis.window = originalWindow;
+    if (originalLocalStorage === undefined) delete globalThis.localStorage;
+    else globalThis.localStorage = originalLocalStorage;
   }
 });

@@ -113,6 +113,7 @@ export function buildEstiramientosQueue(items = [], catalog = ESTIRAMIENTOS_CATA
 export function createEstiramientosPlayer({
   root,
   runAction,
+  getCatalog = () => ESTIRAMIENTOS_CATALOGO,
   getFotos = () => ({}),
   onSavePhoto = () => {},
   onComplete = () => {}
@@ -451,7 +452,7 @@ export function createEstiramientosPlayer({
 
   function start({ titulo, items }) {
     stop();
-    const queue = buildEstiramientosQueue(items);
+    const queue = buildEstiramientosQueue(items, getCatalog());
     if (!queue.length) throw new Error('No hay estiramientos válidos para iniciar.');
 
     voiceCoach.setEnabled(true);
