@@ -1,0 +1,400 @@
+/**
+ * Estilos estrictamente encapsulados para la sección educativa de Apneas (.apnea-edu-root).
+ * Estética móvil limpia (#F5F6FA, tarjetas blancas 16px, acentos #2B4EE6).
+ */
+.apnea-edu-root {
+  --ae-bg: #F5F6FA;
+  --ae-surface: #FFFFFF;
+  --ae-text: #182033;
+  --ae-muted: #5F6B84;
+  --ae-border: #E2E8F5;
+  --ae-blue: #2B4EE6;
+  --ae-blue-soft: #EAF0FF;
+  --ae-ok: #15803D;
+  --ae-ok-soft: #DCFCE7;
+  --ae-warn: #B45309;
+  --ae-warn-soft: #FEF3C7;
+  --ae-danger: #B91C1C;
+  --ae-danger-soft: #FEE2E2;
+
+  background: var(--ae-bg);
+  color: var(--ae-text);
+  border-radius: 18px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.apnea-edu-root .ae-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.apnea-edu-root .ae-header h3 {
+  margin: 0;
+  font-size: 1.15rem;
+  font-weight: 800;
+  color: var(--ae-text);
+}
+
+.apnea-edu-root .ae-header p {
+  margin: 0.15rem 0 0;
+  font-size: 0.86rem;
+  color: var(--ae-muted);
+}
+
+.apnea-edu-root .ae-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.apnea-edu-root .ae-tabs {
+  display: flex;
+  gap: 0.35rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 0.15rem;
+}
+
+.apnea-edu-root .ae-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.apnea-edu-root .ae-tab {
+  flex: 0 0 auto;
+  border: 1px solid var(--ae-border);
+  background: var(--ae-surface);
+  color: var(--ae-muted);
+  font-weight: 700;
+  font-size: 0.84rem;
+  padding: 0.55rem 0.85rem;
+  border-radius: 999px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.apnea-edu-root .ae-tab.active {
+  background: var(--ae-blue);
+  border-color: var(--ae-blue);
+  color: #FFFFFF;
+}
+
+.apnea-edu-root .ae-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.apnea-edu-root .ae-card {
+  background: var(--ae-surface);
+  border: 1px solid var(--ae-border);
+  border-radius: 16px;
+  padding: 0.95rem 1rem;
+  box-shadow: 0 3px 10px rgba(24, 32, 51, 0.04);
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+.apnea-edu-root .ae-card h4 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--ae-text);
+}
+
+.apnea-edu-root .ae-card p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--ae-text);
+}
+
+.apnea-edu-root .ae-muted {
+  color: var(--ae-muted);
+  font-size: 0.84rem;
+}
+
+.apnea-edu-root .ae-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.apnea-edu-root .ae-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  background: var(--ae-blue-soft);
+  color: var(--ae-blue);
+}
+
+.apnea-edu-root .ae-badge.ok {
+  background: var(--ae-ok-soft);
+  color: var(--ae-ok);
+}
+
+.apnea-edu-root .ae-badge.warn {
+  background: var(--ae-warn-soft);
+  color: var(--ae-warn);
+}
+
+.apnea-edu-root .ae-badge.danger {
+  background: var(--ae-danger-soft);
+  color: var(--ae-danger);
+}
+
+.apnea-edu-root .ae-btn-primary {
+  border: 0;
+  background: var(--ae-blue);
+  color: #FFFFFF;
+  font-weight: 700;
+  font-size: 0.88rem;
+  padding: 0.65rem 0.95rem;
+  border-radius: 12px;
+  cursor: pointer;
+}
+
+.apnea-edu-root .ae-btn-soft {
+  border: 1px solid var(--ae-border);
+  background: var(--ae-blue-soft);
+  color: var(--ae-blue);
+  font-weight: 700;
+  font-size: 0.84rem;
+  padding: 0.5rem 0.8rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.apnea-edu-root .ae-btn-ghost {
+  border: 1px solid var(--ae-border);
+  background: var(--ae-surface);
+  color: var(--ae-text);
+  font-weight: 600;
+  font-size: 0.82rem;
+  padding: 0.45rem 0.75rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+.apnea-edu-root .ae-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.2rem;
+}
+
+.apnea-edu-root .ae-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 0.75rem;
+}
+
+.apnea-edu-root .ae-gas-card {
+  border-top: 4px solid var(--ae-blue);
+}
+
+.apnea-edu-root .ae-gas-sigla {
+  font-size: 1.55rem;
+  font-weight: 900;
+  line-height: 1;
+}
+
+.apnea-edu-root .ae-visual-bars {
+  display: grid;
+  gap: 0.45rem;
+  background: var(--ae-bg);
+  padding: 0.75rem;
+  border-radius: 12px;
+}
+
+.apnea-edu-root .ae-bar-row {
+  display: grid;
+  grid-template-columns: 92px 1fr;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.apnea-edu-root .ae-bar-track {
+  height: 10px;
+  background: #DCE3F2;
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.apnea-edu-root .ae-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+.apnea-edu-root .ae-sensation-card {
+  border-left: 5px solid var(--ae-blue);
+}
+
+.apnea-edu-root .ae-sensation-card.is-alarm {
+  background: #FFF5F5;
+  border-color: #FCA5A5;
+  border-left-color: var(--ae-danger);
+}
+
+.apnea-edu-root details.ae-accordion {
+  background: var(--ae-surface);
+  border: 1px solid var(--ae-border);
+  border-radius: 14px;
+  padding: 0.75rem 0.9rem;
+}
+
+.apnea-edu-root details.ae-accordion summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: var(--ae-text);
+}
+
+.apnea-edu-root details.ae-accordion p {
+  margin: 0.45rem 0 0;
+  font-size: 0.88rem;
+  line-height: 1.48;
+  color: var(--ae-muted);
+}
+
+.apnea-edu-root .ae-calc-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 0.6rem;
+}
+
+.apnea-edu-root .ae-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: var(--ae-text);
+}
+
+.apnea-edu-root .ae-field input,
+.apnea-edu-root .ae-field select {
+  border: 1px solid var(--ae-border);
+  border-radius: 10px;
+  padding: 0.55rem 0.65rem;
+  font: inherit;
+  font-weight: 600;
+  background: #FFFFFF;
+  color: var(--ae-text);
+}
+
+.apnea-edu-root .ae-table-wrap {
+  overflow-x: auto;
+}
+
+.apnea-edu-root .ae-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+.apnea-edu-root .ae-table th,
+.apnea-edu-root .ae-table td {
+  text-align: left;
+  padding: 0.48rem 0.55rem;
+  border-bottom: 1px solid var(--ae-border);
+}
+
+.apnea-edu-root .ae-table th {
+  color: var(--ae-muted);
+  font-weight: 700;
+  background: var(--ae-bg);
+}
+
+.apnea-edu-root .ae-notice {
+  background: var(--ae-warn-soft);
+  color: var(--ae-warn);
+  border-radius: 12px;
+  padding: 0.65rem 0.8rem;
+  font-size: 0.83rem;
+  font-weight: 600;
+  line-height: 1.4;
+}
+
+.apnea-edu-root .ae-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.apnea-edu-root .ae-check-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  padding: 0.6rem 0.7rem;
+  border: 1px solid var(--ae-border);
+  border-radius: 12px;
+  background: var(--ae-bg);
+  font-size: 0.88rem;
+  cursor: pointer;
+}
+
+.apnea-edu-root .ae-check-item input {
+  margin-top: 0.2rem;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--ae-blue);
+}
+
+.apnea-edu-root .ae-quiz-q {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  border: 1px solid var(--ae-border);
+  background: var(--ae-bg);
+}
+
+.apnea-edu-root .ae-quiz-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.45rem;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.apnea-edu-root .ae-quiz-feedback {
+  font-size: 0.82rem;
+  font-weight: 600;
+  padding: 0.45rem 0.6rem;
+  border-radius: 8px;
+}
+
+.apnea-edu-root .ae-quiz-feedback.ok {
+  background: var(--ae-ok-soft);
+  color: var(--ae-ok);
+}
+
+.apnea-edu-root .ae-quiz-feedback.err {
+  background: var(--ae-danger-soft);
+  color: var(--ae-danger);
+}
+
+.apnea-edu-root .ae-progress-pill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--ae-blue);
+  background: var(--ae-blue-soft);
+  padding: 0.25rem 0.65rem;
+  border-radius: 999px;
+}

@@ -1,8 +1,10 @@
 import { createApneaTable } from '../domain/apnea.js';
+import { createApneaEducacionView } from '../modules/apnea/educacion/apneaEducacionView.js';
 import { createEditableIntervalConfig, mountIntervalSequenceWidget } from '../services/intervalSequenceEngine.js';
 import { createIntervalTicker } from '../services/intervalTicker.js';
 import { createVoiceCoach, syncVoiceToggleButton } from '../services/voiceCoach.js';
 import { breathingGuideProgress, drawBreathingGuide } from '../ui/breathingGuide.js';
+import { showToast } from '../ui/toast.js';
 
 function format(seconds) {
   const total = Math.max(0, Math.ceil(seconds));
@@ -28,6 +30,8 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
   const intervalContainer = document.getElementById('apnea-interval-engine');
   const voiceCoach = createVoiceCoach();
   let intervalWidget = null;
+  let educacionView = null;
+  let apneaMode = 'practice'; // 'practice' | 'education'
   let table = null;
   let step = 0;
   let rest = false;
@@ -292,11 +296,97 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
     });
   }
 
+  if (typeof document.createElement === 'function' && typeof root.append === 'function') {
+    const practiceCard = root.querySelector('.apnea-card');
+    const modeBar = document.createElement('div');
+    modeBar.className = 'btn-row-2 mt-1';
+    modeBar.setAttribute('role', 'tablist');
+    modeBar.setAttribute('aria-label', 'Secciones de Apnea');
+
+    const practiceTabBtn = document.createElement('button');
+    practiceTabBtn.type = 'button';
+    practiceTabBtn.className = 'btn-primary-full';
+    practiceTabBtn.textContent = '🌊 Práctica (Tablas)';
+    practiceTabBtn.setAttribute('role', 'tab');
+
+    const eduTabBtn = document.createElement('button');
+    eduTabBtn.type = 'button';
+    eduTabBtn.className = 'btn-outline-full';
+    eduTabBtn.textContent = '🎓 Academia y Guía';
+    eduTabBtn.setAttribute('role', 'tab');
+
+    modeBar.append(practiceTabBtn, eduTabBtn);
+
+    const eduContainer = document.createElement('div');
+    eduContainer.id = 'apnea-educacion-container';
+    eduContainer.className = 'mt-1';
+    eduContainer.hidden = true;
+
+    if (practiceCard && typeof root.insertBefore === 'function') {
+      root.insertBefore(modeBar, practiceCard);
+    } else {
+      root.append(modeBar);
+    }
+    root.append(eduContainer);
+
+    const setApneaMode = (nextMode) => {
+      apneaMode = nextMode === 'education' ? 'education' : 'practice';
+      const isEdu = apneaMode === 'education';
+      if (isEdu) {
+        pause();
+        pauseIntervalWidget();
+      } else {
+        educacionView?.stopVoice();
+      }
+      if (practiceCard) practiceCard.hidden = isEdu;
+      if (intervalContainer) intervalContainer.hidden = isEdu;
+      eduContainer.hidden = !isEdu;
+
+      practiceTabBtn.className = isEdu ? 'btn-outline-full' : 'btn-primary-full';
+      eduTabBtn.className = isEdu ? 'btn-primary-full' : 'btn-outline-full';
+      practiceTabBtn.setAttribute('aria-selected', String(!isEdu));
+      eduTabBtn.setAttribute('aria-selected', String(isEdu));
+      if (isEdu) educacionView?.render();
+    };
+
+    practiceTabBtn.addEventListener('click', () => setApneaMode('practice'));
+    eduTabBtn.addEventListener('click', () => setApneaMode('education'));
+
+    educacionView = createApneaEducacionView({
+      container: eduContainer,
+      getPersonalBest: () => Number(pbInput?.value) || Number(getDatabase?.()?.apneaPB) || 90,
+      onBackToPractice: () => setApneaMode('practice'),
+      onLaunchPractice: (preset = {}) => {
+        if (preset.pb && pbInput) {
+          pbInput.value = String(Math.max(15, Math.min(600, Math.round(Number(preset.pb)))));
+        }
+        if (preset.intensity && intensityInput) {
+          const val = Math.max(30, Math.min(80, Math.round(Number(preset.intensity))));
+          intensityInput.value = String(val);
+          if (intensityValue) intensityValue.textContent = `${val}%`;
+        }
+        if (preset.preparation && preparationInput) {
+          preparationInput.value = preset.preparation;
+        }
+        if (Number.isFinite(Number(preset.preparationSeconds)) && preparationSecondsInput) {
+          preparationSecondsInput.value = String(Math.max(0, Math.min(600, Math.round(Number(preset.preparationSeconds)))));
+        }
+        setApneaMode('practice');
+        const label = preset.type === 'O2' ? 'Tabla O₂' : 'Tabla CO₂';
+        showToast(`✓ ${label} preparada en el reproductor · pulsa Iniciar cuando estés cómodo`);
+        practiceCard?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      },
+      runAction
+    });
+    setApneaMode('practice');
+  }
+
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) {
       const wasRunning = running;
       pause();
       pauseIntervalWidget();
+      educacionView?.stopVoice();
       if (wasRunning) next.textContent = 'Pausada al salir de la aplicación. Respira con normalidad.';
     }
   });
@@ -305,6 +395,7 @@ export function createApneaFeature({ saveSession, savePersonalBest, getDatabase,
       const wasRunning = running;
       pause();
       pauseIntervalWidget();
+      educacionView?.stopVoice();
       if (wasRunning) next.textContent = 'Pausada al salir de la sección. Respira con normalidad.';
     }
   });
